@@ -1,0 +1,411 @@
+package app.mfilm.sony.probe;
+
+import android.app.ActivityManager;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.os.Debug;
+import android.os.Environment;
+import android.os.StatFs;
+
+import app.mfilm.sony.core.ArwInfo;
+import app.mfilm.sony.core.ArwParser;
+import app.mfilm.sony.core.ByteSource;
+import app.mfilm.sony.core.PreviewDeveloper;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The probe itself. Every step is independent: a failure is written to the
+ * report and the next step still runs. Nothing on the card is changed except
+ * the MFILM folder.
+ */
+final class ProbeRunner {
+    static final String VERSION = "0.1.0";
+    private static final int MB = 1024 * 1024;
+    private static final int HEADROOM_MB = 6;
+
+    interface PreviewListener {
+        void onPreview(Bitmap bmp);
+    }
+
+    private final Context ctx;
+    private final Report r;
+    private final File outDir;
+    private final PreviewListener previewListener;
+
+    ProbeRunner(Context ctx, Report report, File outDir, PreviewListener previewListener) {
+        this.ctx = ctx;
+        this.r = report;
+        this.outDir = outDir;
+        this.previewListener = previewListener;
+    }
+
+    void runAll() {
+        r.line("M-Film Sony probe " + VERSION);
+        step("device", new Step() { public void run() throws Exception { device(); } });
+        step("heap", new Step() { public void run() throws Exception { heap(); } });
+        step("bitmaps", new Step() { public void run() throws Exception { bitmaps(); } });
+        step("storage", new Step() { public void run() throws Exception { storage(); } });
+        final File[] arw = new File[1];
+        step("files", new Step() { public void run() throws Exception { arw[0] = files(); } });
+        if (arw[0] == null) {
+            r.line("RESULT no ARW on the card: shoot 1 photo in RAW (or RAW+JPEG), then run the probe again");
+        } else {
+            final ArwInfo[] info = new ArwInfo[1];
+            step("arw-parse", new Step() { public void run() throws Exception { info[0] = parse(arw[0]); } });
+            if (info[0] != null) {
+                step("arw-read", new Step() { public void run() throws Exception { readSpeed(arw[0], info[0]); } });
+                step("develop-quarter", new Step() { public void run() throws Exception { develop(arw[0], info[0], 4, false); } });
+                step("develop-half", new Step() { public void run() throws Exception { develop(arw[0], info[0], 2, true); } });
+            }
+        }
+        r.line("DONE. Report: " + new File(outDir, "PROBE.TXT"));
+        r.line("Press the trash (delete) button to exit, or turn the camera off.");
+    }
+
+    interface Step {
+        void run() throws Exception;
+    }
+
+    private void step(String name, Step s) {
+        r.line("== " + name);
+        long t = System.currentTimeMillis();
+        try {
+            s.run();
+            r.line("OK " + name + " (" + (System.currentTimeMillis() - t) + " ms)");
+        } catch (Throwable e) {
+            r.line("FAIL " + name + ": " + e);
+            StackTraceElement[] st = e.getStackTrace();
+            for (int i = 0; i < st.length && i < 6; i++) r.line("   at " + st[i]);
+        }
+    }
+
+    // ---- steps ----
+
+    private void device() {
+        r.line("Build: brand=" + Build.BRAND + " model=" + Build.MODEL + " device=" + Build.DEVICE
+                + " product=" + Build.PRODUCT);
+        r.line("Android " + Build.VERSION.RELEASE + " sdk=" + Build.VERSION.SDK_INT + " display=" + Build.DISPLAY);
+        r.line("Sony model.name=" + scalar("model.name") + " model.code=" + scalar("model.code")
+                + " platform=" + scalar("version.platform") + " firmware=" + scalarFirmware());
+        r.line("cpu: " + firstLines("/proc/cpuinfo", 8));
+        r.line("mem: " + firstLines("/proc/meminfo", 4));
+        r.line("kernel: " + firstLines("/proc/version", 1));
+        String[] classes = {
+            "com.sony.scalar.hardware.CameraEx",
+            "com.sony.scalar.graphics.OptimizedImageFactory",
+            "com.sony.scalar.graphics.JpegExporter",
+            "com.sony.scalar.provider.AvindexStore",
+            "com.sony.scalar.sysutil.ScalarInput",
+        };
+        StringBuilder sb = new StringBuilder("sony classes:");
+        for (String c : classes) sb.append(' ').append(c.substring(c.lastIndexOf('.') + 1)).append('=').append(hasClass(c));
+        r.line(sb.toString());
+    }
+
+    private void heap() {
+        Runtime rt = Runtime.getRuntime();
+        ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+        r.line("java heap: max=" + rt.maxMemory() / MB + "MB total=" + rt.totalMemory() / MB + "MB free="
+                + rt.freeMemory() / MB + "MB memoryClass=" + (am != null ? am.getMemoryClass() + "MB" : "?"));
+        r.line("native heap: size=" + Debug.getNativeHeapSize() / MB + "MB allocated="
+                + Debug.getNativeHeapAllocatedSize() / MB + "MB");
+        // Never fill the heap completely: the UI thread shares it and would die
+        // with OutOfMemoryError (seen on the emulator). Stop HEADROOM_MB short.
+        List<byte[]> blocks = new ArrayList<byte[]>();
+        long used0 = rt.totalMemory() - rt.freeMemory();
+        int target = (int) ((rt.maxMemory() - used0) / MB) - HEADROOM_MB;
+        if (target < 1) target = 1;
+        try {
+            while (blocks.size() < target) blocks.add(new byte[MB]);
+            r.line("alloc test: got " + blocks.size() + "MB of java heap (target max-" + HEADROOM_MB + "MB) OK");
+        } catch (OutOfMemoryError e) {
+            int got = blocks.size();
+            blocks.clear();
+            r.line("alloc test: only " + got + "MB of " + target + "MB before OutOfMemoryError");
+        }
+        blocks.clear();
+        Runtime.getRuntime().gc();
+        sleep(300);
+    }
+
+    private void bitmaps() {
+        // 2728x1816 RGB_565 = the half-size a5000 preview (~9.9MB).
+        // On Android 2.3 bitmap pixels count against the same per-app limit as the
+        // java heap, so cap the test to leave HEADROOM_MB for the UI.
+        long each = 2728L * 1816 * 2;
+        Runtime rt = Runtime.getRuntime();
+        Runtime.getRuntime().gc();
+        sleep(500);
+        Runtime.getRuntime().gc();
+        long room = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory()) - HEADROOM_MB * (long) MB;
+        int n = (int) Math.max(1, Math.min(6, room / each));
+        List<Bitmap> list = new ArrayList<Bitmap>();
+        try {
+            for (int i = 0; i < n; i++) list.add(Bitmap.createBitmap(2728, 1816, Bitmap.Config.RGB_565));
+            r.line("bitmap test: " + n + " x 2728x1816 RGB_565 fit (" + n * each / MB + "MB, capped at max-" + HEADROOM_MB + "MB)");
+        } catch (OutOfMemoryError e) {
+            r.line("bitmap test: only " + list.size() + " of " + n + " x 2728x1816 RGB_565 fit before OOM");
+        } finally {
+            for (Bitmap b : list) b.recycle();
+            list.clear();
+            Runtime.getRuntime().gc();
+            sleep(300);
+        }
+    }
+
+    private void storage() throws IOException {
+        File ext = Environment.getExternalStorageDirectory();
+        r.line("external storage: state=" + Environment.getExternalStorageState() + " path=" + ext);
+        StatFs fs = new StatFs(ext.getPath());
+        long free = (long) fs.getAvailableBlocks() * fs.getBlockSize();
+        long total = (long) fs.getBlockCount() * fs.getBlockSize();
+        r.line("card: free=" + free / MB + "MB total=" + total / MB + "MB");
+        if (!outDir.isDirectory() && !outDir.mkdirs()) throw new IOException("cannot create " + outDir);
+        File f = new File(outDir, "SPEED.BIN");
+        byte[] buf = new byte[256 * 1024];
+        for (int i = 0; i < buf.length; i++) buf[i] = (byte) (i * 31);
+        int total8 = 8 * MB;
+        long t = System.nanoTime();
+        FileOutputStream fo = new FileOutputStream(f);
+        try {
+            for (int w = 0; w < total8; w += buf.length) fo.write(buf);
+            fo.getFD().sync();
+        } finally {
+            fo.close();
+        }
+        double wSec = (System.nanoTime() - t) / 1e9;
+        t = System.nanoTime();
+        FileInputStream fi = new FileInputStream(f);
+        try {
+            while (fi.read(buf) > 0) {
+                // read only
+            }
+        } finally {
+            fi.close();
+        }
+        double rSec = (System.nanoTime() - t) / 1e9;
+        boolean deleted = f.delete();
+        r.line(String.format("card speed (8MB): write %.1f MB/s, read %.1f MB/s (read may be cached), cleanup=%s",
+                8 / wSec, 8 / rSec, deleted));
+    }
+
+    private File files() {
+        File dcim = new File(Environment.getExternalStorageDirectory(), "DCIM");
+        r.line("DCIM: " + dcim + " exists=" + dcim.isDirectory());
+        List<File> arws = new ArrayList<File>();
+        int[] counts = new int[3]; // arw, jpg, other
+        scan(dcim, 0, arws, counts);
+        r.line("files: ARW=" + counts[0] + " JPG=" + counts[1] + " other=" + counts[2]);
+        File newest = null;
+        for (File f : arws) if (newest == null || f.lastModified() > newest.lastModified()) newest = f;
+        for (int i = 0; i < arws.size() && i < 5; i++) {
+            File f = arws.get(i);
+            r.line("  " + f.getPath() + " " + f.length() / 1024 + "KB");
+        }
+        if (newest != null) r.line("using newest ARW: " + newest.getPath());
+        return newest;
+    }
+
+    private void scan(File dir, int depth, List<File> arws, int[] counts) {
+        if (depth > 3) return;
+        File[] list = dir.listFiles();
+        if (list == null) return;
+        for (File f : list) {
+            if (f.isDirectory()) {
+                scan(f, depth + 1, arws, counts);
+                continue;
+            }
+            String n = f.getName().toUpperCase();
+            if (n.endsWith(".ARW")) {
+                counts[0]++;
+                arws.add(f);
+            } else if (n.endsWith(".JPG")) {
+                counts[1]++;
+            } else {
+                counts[2]++;
+            }
+        }
+    }
+
+    private ArwInfo parse(File f) throws IOException {
+        RandomAccessFile raf = new RandomAccessFile(f, "r");
+        try {
+            ArwInfo info = ArwParser.parse(new ByteSource.FileSource(raf));
+            r.line("arw: " + info);
+            if (!info.isArw2()) r.line("WARN this raw layout is not ARW2; develop steps will fail");
+            return info;
+        } finally {
+            raf.close();
+        }
+    }
+
+    private void readSpeed(File f, ArwInfo info) throws IOException {
+        InputStream in = openAt(f, info.dataOffset);
+        byte[] buf = new byte[64 * 1024];
+        long left = info.dataBytes;
+        long t = System.nanoTime();
+        try {
+            while (left > 0) {
+                int n = in.read(buf, 0, (int) Math.min(buf.length, left));
+                if (n < 0) throw new IOException("file ended early");
+                left -= n;
+            }
+        } finally {
+            in.close();
+        }
+        double sec = (System.nanoTime() - t) / 1e9;
+        r.line(String.format("raw strip read: %.1f MB in %.2f s = %.1f MB/s",
+                info.dataBytes / (double) MB, sec, info.dataBytes / (double) MB / sec));
+    }
+
+    private void develop(File f, ArwInfo info, int scale, boolean saveJpeg) throws IOException {
+        final int outW = info.cropWidth / scale;
+        final int outH = info.cropHeight / scale;
+        r.line("develop 1/" + scale + ": " + outW + "x" + outH + " (" + String.format("%.1f", outW * outH / 1e6) + " MP)");
+        final Bitmap bmp;
+        try {
+            bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.RGB_565);
+        } catch (OutOfMemoryError e) {
+            r.line("OOM creating " + outW + "x" + outH + " bitmap; skipped");
+            return;
+        }
+        InputStream in = openAt(f, info.dataOffset);
+        PreviewDeveloper.Result res;
+        try {
+            res = PreviewDeveloper.develop(in, info, scale, new PreviewDeveloper.RowSink() {
+                int nextPct = 25;
+
+                public void begin(int width, int height) {
+                    // bitmap already allocated
+                }
+
+                public void row(int y, int[] argb, int width) {
+                    bmp.setPixels(argb, 0, width, 0, y, width, 1);
+                    int pct = (y + 1) * 100 / outH;
+                    if (pct >= nextPct) {
+                        r.line("  " + pct + "%");
+                        nextPct += 25;
+                    }
+                }
+            });
+        } catch (OutOfMemoryError e) {
+            bmp.recycle();
+            r.line("OOM while developing 1/" + scale);
+            return;
+        } finally {
+            in.close();
+        }
+        r.line("develop 1/" + scale + ": total " + res.totalMs + " ms, of which raw decode " + res.decodeMs + " ms");
+        if (saveJpeg) {
+            File jpg = new File(outDir, "PROBE.JPG");
+            long t = System.currentTimeMillis();
+            FileOutputStream fo = new FileOutputStream(jpg);
+            try {
+                bmp.compress(Bitmap.CompressFormat.JPEG, 90, fo);
+                fo.getFD().sync();
+            } finally {
+                fo.close();
+            }
+            r.line("jpeg save: " + (System.currentTimeMillis() - t) + " ms, " + jpg.length() / 1024 + "KB -> " + jpg);
+        }
+        Runtime rt = Runtime.getRuntime();
+        r.line("heap after develop: used=" + (rt.totalMemory() - rt.freeMemory()) / MB + "MB of max " + rt.maxMemory() / MB + "MB");
+        if (previewListener != null) {
+            previewListener.onPreview(bmp);
+        } else {
+            bmp.recycle();
+        }
+    }
+
+    // ---- helpers ----
+
+    private static InputStream openAt(File f, long offset) throws IOException {
+        FileInputStream fin = new FileInputStream(f);
+        long skipped = 0;
+        while (skipped < offset) {
+            long s = fin.skip(offset - skipped);
+            if (s <= 0) {
+                fin.close();
+                throw new IOException("cannot seek to " + offset);
+            }
+            skipped += s;
+        }
+        return new BufferedInputStream(fin, 64 * 1024);
+    }
+
+    private static String scalar(String key) {
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.sysutil.ScalarProperties");
+            Method m = c.getMethod("getString", String.class);
+            return String.valueOf(m.invoke(null, key));
+        } catch (Throwable e) {
+            return "n/a";
+        }
+    }
+
+    private static String scalarFirmware() {
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.sysutil.ScalarProperties");
+            return String.valueOf(c.getMethod("getFirmwareVersion").invoke(null));
+        } catch (Throwable e) {
+            return "n/a";
+        }
+    }
+
+    private static boolean hasClass(String name) {
+        try {
+            Class.forName(name);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static String firstLines(String path, int n) {
+        StringBuilder sb = new StringBuilder();
+        BufferedReader br = null;
+        try {
+            br = new BufferedReader(new FileReader(path), 4096);
+            String l;
+            int i = 0;
+            while (i < n && (l = br.readLine()) != null) {
+                if (l.trim().length() == 0) continue;
+                if (sb.length() > 0) sb.append(" | ");
+                sb.append(l.trim().replaceAll("\\s+", " "));
+                i++;
+            }
+        } catch (IOException e) {
+            sb.append("unreadable: ").append(e.getMessage());
+        } finally {
+            if (br != null) {
+                try {
+                    br.close();
+                } catch (IOException ignored) {
+                    // ignore
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}

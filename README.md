@@ -1,0 +1,44 @@
+# M-Film for Sony (PlayMemories Camera Apps bodies)
+
+Branch `sony/a5000-probe`. First target body: **Sony a5000 (ILCE-5000)**. Not reviewed yet; nothing here is released.
+
+## What is here
+
+| Path | What |
+|---|---|
+| `core/src` | Pure-Java ARW reader: TIFF/SR2 parse, SR2 decrypt, ARW2 decode, streaming preview developer (no Android deps, Java 6 API) |
+| `core/test` | `CoreTests`: 9 unit tests + 4 tests against a real a5000 ARW and a LibRaw reference dump |
+| `probe/` | "M-Film Probe" camera app (Android 2.3 / API 10): measures heap, card speed, ARW decode and develop time on the body, writes `MFILM/PROBE.TXT` + `PROBE.JPG` |
+| `tools/run_core_tests.ps1` | Compile and run the core tests on the PC |
+| `tools/build_probe.ps1` | Build and sign the probe APK without Gradle (javac, d8, aapt2, zipalign, apksigner) |
+| `docs/a5000-probe-th.md` | Thai install and test guide for the a5000 |
+
+## Build and test
+
+```powershell
+# core tests (sample ARW and LibRaw reference are not in the repo)
+tools\run_core_tests.ps1 -Sample path\to\a5000.ARW -Ref path\to\refout\a5000
+
+# probe APK -> build\mfilm-sony-probe-0.1.0.apk
+tools\build_probe.ps1
+```
+
+Needs JDK 17 and Android SDK build-tools 35 + platform android-10 (paths are parameters of the scripts).
+The signing key is a local test key created on first build in `%USERPROFILE%\.mfilm-sony\`, never in the repo.
+
+## Status (2026-12-10)
+
+- PC: 13/13 core tests pass; raw decode is bit-exact against LibRaw on all 20,122,624 pixels of the a5000 sample.
+- Emulator (Android 14, x86_64): probe runs end to end on the sample ARW; preview and JPEG look correct.
+- Real a5000: **not tested yet**. Dalvik speed, heap limit, card access, display colour depth and key codes are the open questions the probe answers.
+
+## Known limits
+
+- Only ARW2 (compressed, 8 bits/pixel) is decoded. Uncompressed ARW and lossless (ARW 4/5) from newer bodies are not.
+- Colour matrix and crop table only have the ILCE-5000 entry; other bodies fall back to identity colour and a generic crop.
+- White level uses the camera tag (15360 on the a5000); LibRaw uses 16383. To be decided with real shots.
+- Bayer handling assumes an RGGB pattern with an even crop origin.
+
+## License
+
+GPL-3.0. See `LICENSE`. Third-party notes are in `THIRD_PARTY.md`.

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M-Film Sony probe: checks whether a PlayMemories camera (a5000 first) can
+     read and develop its own ARW files. uses-sdk comes from the build script. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.mfilm.sony.probe">
+
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <application android:label="M-Film Probe">
+        <!-- The camera sends this when the app should quit (same as Sony's own apps). -->
+        <receiver android:name=".ExitCompletedReceiver">
+            <intent-filter>
+                <action android:name="com.android.server.DAConnectionManagerService.ExitCompleted" />
+                <category android:name="ANDROID.INTENT.CATEGORY.DEFAULT" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".ProbeActivity"
+            android:label="M-Film Probe">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
