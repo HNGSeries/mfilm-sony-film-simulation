@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M-Film Sony shoot probe (phase 1b, round A). Same package and key as the 0.1.x probe,
+     so it installs over it and there is still only one M-Film app on the camera.
+     uses-sdk comes from the build script. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.mfilm.sony.probe">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <application android:label="M-Film Probe">
+        <!-- The camera sends this when the app should quit (same as Sony's own apps). -->
+        <receiver android:name="app.mfilm.sony.shoot.ExitCompletedReceiver">
+            <intent-filter>
+                <action android:name="com.android.server.DAConnectionManagerService.ExitCompleted" />
+                <category android:name="ANDROID.INTENT.CATEGORY.DEFAULT" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name="app.mfilm.sony.shoot.ShootActivity"
+            android:label="M-Film Probe"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
