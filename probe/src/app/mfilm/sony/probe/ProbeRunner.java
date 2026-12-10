@@ -32,7 +32,7 @@ import java.util.List;
  * the MFILM folder.
  */
 final class ProbeRunner {
-    static final String VERSION = "0.1.0";
+    static final String VERSION = "0.1.1";
     private static final int MB = 1024 * 1024;
     private static final int HEADROOM_MB = 6;
     private static final int SPEED_TEST_MB = 8;
@@ -59,9 +59,13 @@ final class ProbeRunner {
 
     void runAll() {
         r.line("M-Film Sony probe " + VERSION);
+        // Order matters on Android 2.3: the big java alloc test grows the heap
+        // footprint, which is not given back for seconds, and bitmap pixels must
+        // fit in (max - footprint). In 0.1.0 the alloc test ran first and every
+        // bitmap after it failed. So bitmaps and develop run first, the alloc
+        // test last, and the bitmap test runs again after it to measure the effect.
         step("device", new Step() { public void run() throws Exception { device(); } });
-        step("heap", new Step() { public void run() throws Exception { heap(); } });
-        step("bitmaps", new Step() { public void run() throws Exception { bitmaps(); } });
+        step("bitmaps", new Step() { public void run() throws Exception { bitmaps("fresh"); } });
         step("storage", new Step() { public void run() throws Exception { storage(); } });
         final File[] arw = new File[1];
         step("files", new Step() { public void run() throws Exception { arw[0] = files(); } });
@@ -72,13 +76,23 @@ final class ProbeRunner {
             step("arw-parse", new Step() { public void run() throws Exception { info[0] = parse(arw[0]); } });
             if (info[0] != null) {
                 step("arw-read", new Step() { public void run() throws Exception { readSpeed(arw[0], info[0]); } });
-                step("develop-quarter", new Step() { public void run() throws Exception { develop(arw[0], info[0], 4, false); } });
-                step("develop-half", new Step() { public void run() throws Exception { develop(arw[0], info[0], 2, true); } });
+                // Half first, while memory is emptiest; it is not kept on screen.
+                // Quarter second; it stays on screen as the preview.
+                step("develop-half", new Step() { public void run() throws Exception { develop(arw[0], info[0], 2, "PROBE.JPG", false); } });
+                step("develop-quarter", new Step() { public void run() throws Exception { develop(arw[0], info[0], 4, "PROBE_Q.JPG", true); } });
             }
         }
+        step("heap", new Step() { public void run() throws Exception { heap(); } });
+        step("bitmaps-after-alloc", new Step() { public void run() throws Exception { bitmaps("after alloc test"); } });
+        step("bitmaps-after-wait", new Step() { public void run() throws Exception {
+            r.line("waiting 6 s so the heap can shrink...");
+            for (int i = 0; i < 12 && !cancelled; i++) sleep(500);
+            Runtime.getRuntime().gc();
+            bitmaps("after 6 s wait");
+        } });
         if (cancelled) r.line("STOPPED by the user before all steps ran");
         r.line("DONE. Report: " + new File(outDir, "PROBE.TXT"));
-        r.line("Press the trash (delete) button to exit, or turn the camera off.");
+        r.line("Next: follow the KEY TEST prompts on screen. Trash button = exit.");
     }
 
     /**
@@ -161,31 +175,42 @@ final class ProbeRunner {
         blocks.clear();
         Runtime.getRuntime().gc();
         sleep(300);
+        r.line("after alloc test: " + heapState());
     }
 
-    private void bitmaps() {
-        // 2728x1816 RGB_565 = the half-size a5000 preview (~9.9MB).
-        // On Android 2.3 bitmap pixels count against the same per-app limit as the
-        // java heap, so cap the test to leave HEADROOM_MB for the UI.
-        long each = 2728L * 1816 * 2;
-        Runtime rt = Runtime.getRuntime();
+    /**
+     * Tries one RGB_565 bitmap at a time, largest first: 1/2, 1/4 and 1/8 of the
+     * a5000 frame (9.4MB, 2.4MB, 0.6MB). On Android 2.3 bitmap pixels count
+     * against the same per-app limit as the java heap.
+     */
+    private void bitmaps(String when) {
+        int[][] sizes = {{2728, 1816}, {1364, 908}, {682, 454}};
         Runtime.getRuntime().gc();
-        sleep(500);
-        Runtime.getRuntime().gc();
-        long room = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory()) - HEADROOM_MB * (long) MB;
-        int n = (int) Math.max(1, Math.min(6, room / each));
-        List<Bitmap> list = new ArrayList<Bitmap>();
-        try {
-            for (int i = 0; i < n; i++) list.add(Bitmap.createBitmap(2728, 1816, Bitmap.Config.RGB_565));
-            r.line("bitmap test: " + n + " x 2728x1816 RGB_565 fit (" + n * each / MB + "MB, capped at max-" + HEADROOM_MB + "MB)");
-        } catch (OutOfMemoryError e) {
-            r.line("bitmap test: only " + list.size() + " of " + n + " x 2728x1816 RGB_565 fit before OOM");
-        } finally {
-            for (Bitmap b : list) b.recycle();
-            list.clear();
+        sleep(300);
+        r.line("bitmap test (" + when + "): " + heapState());
+        StringBuilder sb = new StringBuilder("bitmap test (" + when + "):");
+        for (int[] s : sizes) {
+            Bitmap b = null;
+            try {
+                b = Bitmap.createBitmap(s[0], s[1], Bitmap.Config.RGB_565);
+                sb.append(' ').append(s[0]).append('x').append(s[1]).append("=OK");
+            } catch (OutOfMemoryError e) {
+                sb.append(' ').append(s[0]).append('x').append(s[1]).append("=OOM");
+            } finally {
+                if (b != null) b.recycle();
+            }
             Runtime.getRuntime().gc();
-            sleep(300);
+            sleep(200);
         }
+        r.line(sb.toString());
+    }
+
+    /** Java heap numbers that decide whether a bitmap fits on Android 2.3. */
+    private static String heapState() {
+        Runtime rt = Runtime.getRuntime();
+        return "heap max=" + rt.maxMemory() / MB + "MB footprint=" + rt.totalMemory() / MB + "MB used="
+                + (rt.totalMemory() - rt.freeMemory()) / MB + "MB, native alloc="
+                + Debug.getNativeHeapAllocatedSize() / MB + "MB";
     }
 
     private void storage() throws IOException {
@@ -307,10 +332,12 @@ final class ProbeRunner {
                 info.dataBytes / (double) MB, sec, info.dataBytes / (double) MB / sec));
     }
 
-    private void develop(File f, ArwInfo info, int scale, boolean saveJpeg) throws IOException {
+    private void develop(File f, ArwInfo info, int scale, String jpegName, boolean show) throws IOException {
         final int outW = info.cropWidth / scale;
         final int outH = info.cropHeight / scale;
         r.line("develop 1/" + scale + ": " + outW + "x" + outH + " (" + String.format("%.1f", outW * outH / 1e6) + " MP)");
+        Runtime.getRuntime().gc();
+        r.line("before bitmap: " + heapState());
         final Bitmap bmp;
         try {
             bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.RGB_565);
@@ -349,10 +376,9 @@ final class ProbeRunner {
                 in.close();
             }
             r.line("develop 1/" + scale + ": total " + res.totalMs + " ms, of which raw decode " + res.decodeMs + " ms");
-            if (saveJpeg) saveJpeg(bmp);
-            Runtime rt = Runtime.getRuntime();
-            r.line("heap after develop: used=" + (rt.totalMemory() - rt.freeMemory()) / MB + "MB of max " + rt.maxMemory() / MB + "MB");
-            if (previewListener != null) {
+            saveJpeg(bmp, jpegName);
+            r.line("after develop: " + heapState());
+            if (show && previewListener != null) {
                 previewListener.onPreview(bmp);
                 handedOff = true;
             }
@@ -361,9 +387,9 @@ final class ProbeRunner {
         }
     }
 
-    private void saveJpeg(Bitmap bmp) throws IOException {
+    private void saveJpeg(Bitmap bmp, String name) throws IOException {
         checkCancelled();
-        File jpg = new File(outDir, "PROBE.JPG");
+        File jpg = new File(outDir, name);
         long t = System.currentTimeMillis();
         boolean saved = false;
         try {
@@ -377,7 +403,7 @@ final class ProbeRunner {
             saved = true;
         } finally {
             // Do not leave a half-written JPEG on the card.
-            if (!saved) r.line("removed incomplete PROBE.JPG: " + jpg.delete());
+            if (!saved) r.line("removed incomplete " + name + ": " + jpg.delete());
         }
         r.line("jpeg save: " + (System.currentTimeMillis() - t) + " ms, " + jpg.length() / 1024 + "KB -> " + jpg);
     }
