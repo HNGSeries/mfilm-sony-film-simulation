@@ -9,8 +9,10 @@
 - กล้อง a5000 แบตเต็ม และการ์ดที่มีที่ว่างอย่างน้อย 60 MB (ตัวทดสอบความเร็วการ์ดต้องใช้ 58 MB ถ้าว่างน้อยกว่านั้นจะข้ามข้อนี้ไป)
 - สาย micro-USB ที่ส่งข้อมูลได้ (ไม่ใช่สายชาร์จอย่างเดียว)
 - คอม Windows
-- ไฟล์ `mfilm-sony-probe-0.1.0.apk` (อยู่ที่ `D:\Claude\mfilm-sony\build\`)
-- โปรแกรม Sony-PMCA-RE (ฟรี โอเพนซอร์ส): https://github.com/ma1co/Sony-PMCA-RE/releases ให้โหลด `pmca-console` เวอร์ชัน Windows
+- โฟลเดอร์เดียวบนคอมที่ใช้ติดตั้ง ใส่ไฟล์สองไฟล์นี้ไว้ด้วยกัน
+  - `mfilm-sony-probe-0.1.0.apk` (SHA256 `188E1B42D51A3FD744EF842EEECA8C3640CB14CF0B23298188F2E6768057FC1E`)
+  - `pmca-console-v0.18-win.exe` จาก Sony-PMCA-RE (ฟรี โอเพนซอร์ส) https://github.com/ma1co/Sony-PMCA-RE/releases/tag/v0.18 (SHA256 `051311E8992B8E834129B15BCF0A486990F2783868D15E421D03C093699FE2F5`, 7,651,552 ไบต์) ไฟล์นี้ไม่มีลายเซ็นดิจิทัล Windows อาจเตือนตอนเปิดครั้งแรก
+- เช็กไฟล์ได้ด้วยคำสั่ง `Get-FileHash .\ชื่อไฟล์` ใน PowerShell ค่าต้องตรงกับข้างบน
 
 ## ขั้นตอน
 
@@ -18,14 +20,15 @@
 1. **ถ่ายรูป RAW ก่อน**: ตั้งกล้องเป็น RAW หรือ RAW+JPEG แล้วถ่าย 2-3 รูป (แอปจะเลือกไฟล์ .ARW ล่าสุด)
 2. **ตั้ง USB ของกล้อง**: MENU > Setup > USB Connection เลือก `Mass Storage` (ถ้าไม่ได้ ลอง `MTP`)
 3. **ต่อกล้องเข้าคอม** แล้วเปิดกล้อง
-4. **ทดสอบการเชื่อมต่อ** เปิด PowerShell แล้วพิมพ์:
+4. **ทดสอบการเชื่อมต่อ** เปิด PowerShell เข้าไปที่โฟลเดอร์ที่เก็บไฟล์ (ถ้าชื่อโฟลเดอร์มีช่องว่าง ต้องครอบด้วยเครื่องหมายคำพูด) แล้วพิมพ์:
    ```
-   D:\Claude\_tools\pmca-v0.18\pmca-console-v0.18-win.exe install
+   cd "โฟลเดอร์ที่เก็บไฟล์"
+   .\pmca-console-v0.18-win.exe install
    ```
    ถ้าขึ้นชื่อรุ่นกล้องและบอกว่ารองรับ แปลว่าใช้ได้
 5. **ติดตั้งแอป**:
    ```
-   D:\Claude\_tools\pmca-v0.18\pmca-console-v0.18-win.exe install -f D:\Claude\mfilm-sony\build\mfilm-sony-probe-0.1.0.apk
+   .\pmca-console-v0.18-win.exe install -f .\mfilm-sony-probe-0.1.0.apk
    ```
    รอจนขึ้นว่าติดตั้งเสร็จ กล้องอาจรีสตาร์ทตัวเอง
 6. **ถอดสาย** แล้วที่กล้องกด MENU > Application List (ไอคอนกระเป๋า) > เลือก **M-Film Probe**
