@@ -6,7 +6,9 @@ import java.io.InputStream;
 /**
  * Streams Sony ARW2 rows (8 bits/pixel, 16-pixel blocks) one at a time, so memory
  * use stays at two small row buffers no matter how big the sensor is.
- * Block layout follows dcraw's sony_arw2_load_raw(); output matches LibRaw (14-bit).
+ * Output matches LibRaw (14-bit).
+ *
+ * Port of dcraw sony_arw2_load_raw() by Dave Coffin (https://dechifro.org/dcraw/).
  */
 public final class Arw2Decoder {
     private final int rawWidth;

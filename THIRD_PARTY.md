@@ -22,8 +22,12 @@ Not bundled. The tool used to install the probe on the camera over USB. https://
 
 ## dcraw (Dave Coffin) and LibRaw
 
-Not bundled. The ARW2 block layout, the Sony tone-curve expansion, the SR2 decryption algorithm and the
-camera-to-sRGB matrix method follow the public descriptions in dcraw (`sony_arw2_load_raw`, `sony_decrypt`,
-`cam_xyz_coeff`). The Java code is an independent implementation. The ILCE-5000 colour matrix values are the
-Adobe DNG matrix as published in dcraw/LibRaw tables. LibRaw (through `rawpy`) is used only on the PC as the
-test reference; it is not part of the app. Coco should confirm the licence position of the matrix table before release.
+Not bundled. `Arw2Decoder`, `SonyDecrypt`, the tone-curve expansion in `ArwParser` and `CameraColor.rgbCam` are
+Java ports of the dcraw functions `sony_arw2_load_raw`, `sony_decrypt`, the Sony curve code (tag 0x7010) in
+`parse_tiff_ifd` and `cam_xyz_coeff` by Dave Coffin (https://dechifro.org/dcraw/). These functions are not among
+dcraw's RESTRICTED (Foveon) functions, which the dcraw licence leaves "free for all uses".
+
+The ILCE-5000 matrix {5991,-1456,-455,-4764,12135,2980,-707,1425,6701} is the "Sony ILCE" entry of dcraw's
+`adobe_coeff` table (also in LibRaw `colordata.cpp`, LGPL-2.1/CDDL-1.0).
+
+LibRaw (through `rawpy`) is used only on the PC as the test reference; it is not part of the app.

@@ -3,6 +3,10 @@ package app.mfilm.sony.core;
 /**
  * Camera RGB to linear sRGB, built the dcraw way from an XYZ-to-camera matrix.
  * Matrices are Adobe DNG ColorMatrix2 values (x10000), as shipped in dcraw/LibRaw.
+ *
+ * {@link #rgbCam} is a port of dcraw cam_xyz_coeff() by Dave Coffin
+ * (https://dechifro.org/dcraw/). The ILCE-5000 matrix is the "Sony ILCE" entry of
+ * dcraw's adobe_coeff table.
  */
 public final class CameraColor {
     private static final double[][] XYZ_RGB = {

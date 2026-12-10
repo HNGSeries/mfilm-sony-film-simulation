@@ -8,6 +8,9 @@ import java.util.Set;
  * Minimal TIFF/ARW reader: finds the raw strip, Sony tone curve, crop, and the
  * black level / white balance stored in the encrypted SR2 block.
  * Tag meanings follow dcraw/LibRaw and ExifTool's Sony tag tables.
+ *
+ * {@code buildCurve} is a port of the Sony tone-curve code (tag 0x7010) in dcraw
+ * parse_tiff_ifd() by Dave Coffin (https://dechifro.org/dcraw/).
  */
 public final class ArwParser {
     private static final int TAG_MAKE = 0x10f;

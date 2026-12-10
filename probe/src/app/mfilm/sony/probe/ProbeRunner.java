@@ -35,6 +35,10 @@ final class ProbeRunner {
     static final String VERSION = "0.1.0";
     private static final int MB = 1024 * 1024;
     private static final int HEADROOM_MB = 6;
+    private static final int SPEED_TEST_MB = 8;
+    /** The speed test needs its own 8MB plus 50MB left free so the camera can still shoot. */
+    private static final int SPEED_MIN_FREE_MB = SPEED_TEST_MB + 50;
+    private static final String SPEED_FILE = "SPEED.BIN";
 
     interface PreviewListener {
         void onPreview(Bitmap bmp);
@@ -44,6 +48,7 @@ final class ProbeRunner {
     private final Report r;
     private final File outDir;
     private final PreviewListener previewListener;
+    private volatile boolean cancelled;
 
     ProbeRunner(Context ctx, Report report, File outDir, PreviewListener previewListener) {
         this.ctx = ctx;
@@ -71,8 +76,21 @@ final class ProbeRunner {
                 step("develop-half", new Step() { public void run() throws Exception { develop(arw[0], info[0], 2, true); } });
             }
         }
+        if (cancelled) r.line("STOPPED by the user before all steps ran");
         r.line("DONE. Report: " + new File(outDir, "PROBE.TXT"));
         r.line("Press the trash (delete) button to exit, or turn the camera off.");
+    }
+
+    /**
+     * Asks the worker to stop. Safe from any thread. The current step ends at its
+     * next check (between steps, every 256KB of the card test, every image row).
+     */
+    void cancel() {
+        cancelled = true;
+    }
+
+    private void checkCancelled() throws IOException {
+        if (cancelled) throw new IOException("cancelled");
     }
 
     interface Step {
@@ -80,6 +98,10 @@ final class ProbeRunner {
     }
 
     private void step(String name, Step s) {
+        if (cancelled) {
+            r.line("SKIP " + name + ": cancelled");
+            return;
+        }
         r.line("== " + name);
         long t = System.currentTimeMillis();
         try {
@@ -169,37 +191,50 @@ final class ProbeRunner {
     private void storage() throws IOException {
         File ext = Environment.getExternalStorageDirectory();
         r.line("external storage: state=" + Environment.getExternalStorageState() + " path=" + ext);
+        if (!outDir.isDirectory() && !outDir.mkdirs()) throw new IOException("cannot create " + outDir);
+        File f = new File(outDir, SPEED_FILE);
+        // A run that was cut off (camera turned off mid-write) may have left this behind.
+        if (f.exists()) r.line("removed " + SPEED_FILE + " left by an earlier run: " + f.delete());
         StatFs fs = new StatFs(ext.getPath());
         long free = (long) fs.getAvailableBlocks() * fs.getBlockSize();
         long total = (long) fs.getBlockCount() * fs.getBlockSize();
         r.line("card: free=" + free / MB + "MB total=" + total / MB + "MB");
-        if (!outDir.isDirectory() && !outDir.mkdirs()) throw new IOException("cannot create " + outDir);
-        File f = new File(outDir, "SPEED.BIN");
+        if (free < (long) SPEED_MIN_FREE_MB * MB) {
+            r.line("SKIP card speed: free < " + SPEED_MIN_FREE_MB + "MB");
+            return;
+        }
         byte[] buf = new byte[256 * 1024];
         for (int i = 0; i < buf.length; i++) buf[i] = (byte) (i * 31);
-        int total8 = 8 * MB;
-        long t = System.nanoTime();
-        FileOutputStream fo = new FileOutputStream(f);
+        int testBytes = SPEED_TEST_MB * MB;
         try {
-            for (int w = 0; w < total8; w += buf.length) fo.write(buf);
-            fo.getFD().sync();
-        } finally {
-            fo.close();
-        }
-        double wSec = (System.nanoTime() - t) / 1e9;
-        t = System.nanoTime();
-        FileInputStream fi = new FileInputStream(f);
-        try {
-            while (fi.read(buf) > 0) {
-                // read only
+            long t = System.nanoTime();
+            FileOutputStream fo = new FileOutputStream(f);
+            try {
+                for (int w = 0; w < testBytes; w += buf.length) {
+                    checkCancelled();
+                    fo.write(buf);
+                }
+                fo.getFD().sync();
+            } finally {
+                fo.close();
             }
+            double wSec = (System.nanoTime() - t) / 1e9;
+            t = System.nanoTime();
+            FileInputStream fi = new FileInputStream(f);
+            try {
+                while (fi.read(buf) > 0) {
+                    checkCancelled();
+                }
+            } finally {
+                fi.close();
+            }
+            double rSec = (System.nanoTime() - t) / 1e9;
+            r.line(String.format("card speed (%dMB): write %.1f MB/s, read %.1f MB/s (read may be cached)",
+                    SPEED_TEST_MB, SPEED_TEST_MB / wSec, SPEED_TEST_MB / rSec));
         } finally {
-            fi.close();
+            boolean cleaned = !f.exists() || f.delete();
+            r.line(SPEED_FILE + " cleanup=" + cleaned);
         }
-        double rSec = (System.nanoTime() - t) / 1e9;
-        boolean deleted = f.delete();
-        r.line(String.format("card speed (8MB): write %.1f MB/s, read %.1f MB/s (read may be cached), cleanup=%s",
-                8 / wSec, 8 / rSec, deleted));
     }
 
     private File files() {
@@ -259,6 +294,7 @@ final class ProbeRunner {
         long t = System.nanoTime();
         try {
             while (left > 0) {
+                checkCancelled();
                 int n = in.read(buf, 0, (int) Math.min(buf.length, left));
                 if (n < 0) throw new IOException("file ended early");
                 left -= n;
@@ -282,52 +318,68 @@ final class ProbeRunner {
             r.line("OOM creating " + outW + "x" + outH + " bitmap; skipped");
             return;
         }
-        InputStream in = openAt(f, info.dataOffset);
-        PreviewDeveloper.Result res;
+        // Android 2.3 frees bitmap pixels late unless recycled, so every path that
+        // does not hand the bitmap to the screen must recycle it here.
+        boolean handedOff = false;
         try {
-            res = PreviewDeveloper.develop(in, info, scale, new PreviewDeveloper.RowSink() {
-                int nextPct = 25;
+            InputStream in = openAt(f, info.dataOffset);
+            PreviewDeveloper.Result res;
+            try {
+                res = PreviewDeveloper.develop(in, info, scale, new PreviewDeveloper.RowSink() {
+                    int nextPct = 25;
 
-                public void begin(int width, int height) {
-                    // bitmap already allocated
-                }
-
-                public void row(int y, int[] argb, int width) {
-                    bmp.setPixels(argb, 0, width, 0, y, width, 1);
-                    int pct = (y + 1) * 100 / outH;
-                    if (pct >= nextPct) {
-                        r.line("  " + pct + "%");
-                        nextPct += 25;
+                    public void begin(int width, int height) {
+                        // bitmap already allocated
                     }
-                }
-            });
-        } catch (OutOfMemoryError e) {
-            bmp.recycle();
-            r.line("OOM while developing 1/" + scale);
-            return;
+
+                    public void row(int y, int[] argb, int width) throws IOException {
+                        checkCancelled();
+                        bmp.setPixels(argb, 0, width, 0, y, width, 1);
+                        int pct = (y + 1) * 100 / outH;
+                        if (pct >= nextPct) {
+                            r.line("  " + pct + "%");
+                            nextPct += 25;
+                        }
+                    }
+                });
+            } catch (OutOfMemoryError e) {
+                r.line("OOM while developing 1/" + scale);
+                return;
+            } finally {
+                in.close();
+            }
+            r.line("develop 1/" + scale + ": total " + res.totalMs + " ms, of which raw decode " + res.decodeMs + " ms");
+            if (saveJpeg) saveJpeg(bmp);
+            Runtime rt = Runtime.getRuntime();
+            r.line("heap after develop: used=" + (rt.totalMemory() - rt.freeMemory()) / MB + "MB of max " + rt.maxMemory() / MB + "MB");
+            if (previewListener != null) {
+                previewListener.onPreview(bmp);
+                handedOff = true;
+            }
         } finally {
-            in.close();
+            if (!handedOff) bmp.recycle();
         }
-        r.line("develop 1/" + scale + ": total " + res.totalMs + " ms, of which raw decode " + res.decodeMs + " ms");
-        if (saveJpeg) {
-            File jpg = new File(outDir, "PROBE.JPG");
-            long t = System.currentTimeMillis();
+    }
+
+    private void saveJpeg(Bitmap bmp) throws IOException {
+        checkCancelled();
+        File jpg = new File(outDir, "PROBE.JPG");
+        long t = System.currentTimeMillis();
+        boolean saved = false;
+        try {
             FileOutputStream fo = new FileOutputStream(jpg);
             try {
-                bmp.compress(Bitmap.CompressFormat.JPEG, 90, fo);
+                if (!bmp.compress(Bitmap.CompressFormat.JPEG, 90, fo)) throw new IOException("JPEG compress failed");
                 fo.getFD().sync();
             } finally {
                 fo.close();
             }
-            r.line("jpeg save: " + (System.currentTimeMillis() - t) + " ms, " + jpg.length() / 1024 + "KB -> " + jpg);
+            saved = true;
+        } finally {
+            // Do not leave a half-written JPEG on the card.
+            if (!saved) r.line("removed incomplete PROBE.JPG: " + jpg.delete());
         }
-        Runtime rt = Runtime.getRuntime();
-        r.line("heap after develop: used=" + (rt.totalMemory() - rt.freeMemory()) / MB + "MB of max " + rt.maxMemory() / MB + "MB");
-        if (previewListener != null) {
-            previewListener.onPreview(bmp);
-        } else {
-            bmp.recycle();
-        }
+        r.line("jpeg save: " + (System.currentTimeMillis() - t) + " ms, " + jpg.length() / 1024 + "KB -> " + jpg);
     }
 
     // ---- helpers ----

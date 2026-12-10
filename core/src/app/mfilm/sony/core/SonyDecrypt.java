@@ -1,8 +1,10 @@
 package app.mfilm.sony.core;
 
 /**
- * Sony SR2 block cipher (XOR stream), ported from dcraw's sony_decrypt().
+ * Sony SR2 block cipher (XOR stream).
  * The pad is applied to data as big-endian 32-bit words, matching dcraw's htonl().
+ *
+ * Port of dcraw sony_decrypt() by Dave Coffin (https://dechifro.org/dcraw/).
  */
 public final class SonyDecrypt {
     private SonyDecrypt() {
