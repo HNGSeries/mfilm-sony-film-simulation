@@ -4,8 +4,8 @@
 
 ## ข้อมูลไฟล์ติดตั้ง
 
-- ไฟล์แอป: `mfilm-sony-0.1.2-beta.apk` (ขนาด `APK_SIZE` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 102)
-- SHA256: `APK_SHA256`
+- ไฟล์แอป: `mfilm-sony-0.1.2-beta.apk` (ขนาด `10,517,248` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 102)
+- SHA256: `0715997E45C57BCBB070C1135E6A1B8FE8DBB26A87C2EA3CB81FE883B8619EB1`
 - ติดตั้งทับ 0.1.0 หรือ 0.1.1 beta ได้เลย ม้วน รูปที่ล้างแล้ว และค่าที่ตั้งไว้ยังอยู่ครบ
 
 ## มีอะไรเปลี่ยน
