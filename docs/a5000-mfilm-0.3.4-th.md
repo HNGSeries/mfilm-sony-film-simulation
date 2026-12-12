@@ -4,8 +4,8 @@
 
 ## ข้อมูลไฟล์ติดตั้ง
 
-- ไฟล์แอป: `mfilm-sony-0.3.4.apk` (ขนาด `APK_BYTES` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 14)
-- SHA256: `APK_SHA256`
+- ไฟล์แอป: `mfilm-sony-0.3.4.apk` (ขนาด `193,222` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 14)
+- SHA256: `63721C532AE2049D86D7682AA9C7632C5667D362CB8E99376CB5E226F4AA764A`
 - ติดตั้งทับ 0.3.3 ได้เลย ม้วนที่เปิดไว้และไฟล์ในโฟลเดอร์ `MFILM` ยังอยู่ครบ (รูปแบบไฟล์ม้วนและ `STATE.TXT` ไม่ได้เปลี่ยน)
 
 ## มีอะไรใหม่ใน 0.3.4 (เปลี่ยนแค่หน้าตาและความลื่น ไม่ได้แตะระบบถ่ายและบันทึก)
@@ -31,7 +31,7 @@
 Get-FileHash .\mfilm-sony-0.3.4.apk
 ```
 
-ค่าที่ได้ต้องตรงกับ `APK_SHA256` จากนั้นเสียบสาย USB (โหมด MTP) แล้วรัน:
+ค่าที่ได้ต้องตรงกับ `63721C532AE2049D86D7682AA9C7632C5667D362CB8E99376CB5E226F4AA764A` จากนั้นเสียบสาย USB (โหมด MTP) แล้วรัน:
 
 ```powershell
 .\pmca-console-v0.18-win.exe install -f .\mfilm-sony-0.3.4.apk
