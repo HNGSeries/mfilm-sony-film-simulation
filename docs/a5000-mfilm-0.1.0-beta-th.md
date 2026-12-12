@@ -4,8 +4,8 @@
 
 ## ข้อมูลไฟล์ติดตั้ง
 
-- ไฟล์แอป: `mfilm-sony-0.1.0-beta.apk` (ขนาด `@SIZE@` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 100)
-- SHA256: `@SHA256@`
+- ไฟล์แอป: `mfilm-sony-0.1.0-beta.apk` (ขนาด `10,279,470` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 100)
+- SHA256: `172C88F08F25691ECB33CBAB9739F72B2B0A0F17DC5B7F6BF9D62043220CC791`
 - ติดตั้งทับ 0.3.x ได้เลย ม้วนที่เปิดไว้และไฟล์ในโฟลเดอร์ `MFILM` ยังอยู่ครบ
 - ในรายการแอปของกล้องจะขึ้นชื่อ **Mfilm** พร้อมไอคอนกลักฟิล์มสีเหลือง
 
@@ -36,7 +36,7 @@
 Get-FileHash .\mfilm-sony-0.1.0-beta.apk
 ```
 
-ค่าที่ได้ต้องตรงกับ SHA256 ด้านบน จากนั้นเสียบสาย USB (โหมด MTP) แล้วรัน:
+ค่าที่ได้ต้องตรงกับ `172C88F08F25691ECB33CBAB9739F72B2B0A0F17DC5B7F6BF9D62043220CC791` จากนั้นเสียบสาย USB (โหมด MTP) แล้วรัน:
 
 ```powershell
 .\pmca-console-v0.18-win.exe install -f .\mfilm-sony-0.1.0-beta.apk
