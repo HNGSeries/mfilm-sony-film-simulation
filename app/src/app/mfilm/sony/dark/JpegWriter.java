@@ -8,6 +8,12 @@ import java.io.OutputStream;
  * than the camera's 24 MB Java heap can be written (Android's Bitmap.compress needs the whole picture in
  * memory). YCbCr 4:2:0, the standard tables scaled by quality, the standard Huffman codes.
  *
+ * Every band is a restart interval of its own (DRI = one row of MCUs), so bands can be encoded on several
+ * threads at once, each by its own {@link Band}, and written in order with {@link #writeSegment}.
+ *
+ * The camera's processor has no divide instruction and its Java runs slowly, so the inner loops avoid
+ * division (quantising multiplies by a reciprocal and corrects) and calls.
+ *
  * The forward DCT is the accurate integer one of the Independent JPEG Group's library (jfdctint.c,
  * Loeffler, Ligtenberg and Moschytz), written out again here.
  */
@@ -55,19 +61,29 @@ final class JpegWriter {
     private final int height;
     private final int[] qLum = new int[64];
     private final int[] qChr = new int[64];
+    // quantising, in zigzag order: the divisor (8 x the table, as the DCT's output is 8 x the coefficient),
+    // half of it, and 2^20 / divisor rounded up
+    private final int[] lumDiv = new int[64], lumRcp = new int[64];
+    private final int[] chrDiv = new int[64], chrRcp = new int[64];
     private final int[] dcLumCode = new int[12], dcLumSize = new int[12];
     private final int[] dcChrCode = new int[12], dcChrSize = new int[12];
     private final int[] acLumCode = new int[256], acLumSize = new int[256];
     private final int[] acChrCode = new int[256], acChrSize = new int[256];
-    private final int[] block = new int[64];
+    private static final byte[] NBITS = new byte[256];
+
+    static {
+        for (int i = 1; i < 256; i++) {
+            int n = 0;
+            for (int a = i; a != 0; a >>= 1) n++;
+            NBITS[i] = (byte) n;
+        }
+    }
+
     private final int mcuW;
-    private final int[] yBand;      // 16 rows of luma, padded to whole MCUs
-    private final int[] cbBand;     // 8 rows, half width
-    private final int[] crBand;
     private int rowsDone;
-    private int predY, predCb, predCr;
-    private int bitBuf, bitCount;
-    private final byte[] buf = new byte[8192];
+    private int segments;
+    private Band own;
+    private final byte[] buf = new byte[1024];
     private int bufLen;
 
     /** Writes the headers. orientation: the EXIF Orientation to record (1 = none). */
@@ -76,14 +92,17 @@ final class JpegWriter {
         this.width = width;
         this.height = height;
         mcuW = (width + 15) / 16;
-        yBand = new int[mcuW * 16 * 16];
-        cbBand = new int[mcuW * 8 * 8];
-        crBand = new int[mcuW * 8 * 8];
         int q = quality < 1 ? 1 : (quality > 100 ? 100 : quality);
         int scale = q < 50 ? 5000 / q : 200 - q * 2;
         for (int i = 0; i < 64; i++) {
             qLum[i] = clampQ((Q_LUM[i] * scale + 50) / 100);
             qChr[i] = clampQ((Q_CHR[i] * scale + 50) / 100);
+        }
+        for (int k = 0; k < 64; k++) {
+            lumDiv[k] = qLum[ZIGZAG[k]] << 3;
+            lumRcp[k] = (1 << 20) / lumDiv[k] + 1;
+            chrDiv[k] = qChr[ZIGZAG[k]] << 3;
+            chrRcp[k] = (1 << 20) / chrDiv[k] + 1;
         }
         huff(DC_LUM_BITS, DC_VALS, dcLumCode, dcLumSize);
         huff(DC_CHR_BITS, DC_VALS, dcChrCode, dcChrSize);
@@ -157,6 +176,10 @@ final class JpegWriter {
         dht(0x10, AC_LUM_BITS, AC_LUM_VALS);
         dht(0x01, DC_CHR_BITS, DC_VALS);
         dht(0x11, AC_CHR_BITS, AC_CHR_VALS);
+        // DRI: a restart marker after every row of MCUs
+        w16(0xFFDD);
+        w16(4);
+        w16(mcuW);
         // SOS
         w16(0xFFDA);
         w16(12);
@@ -165,6 +188,8 @@ final class JpegWriter {
         b(2); b(0x11);
         b(3); b(0x11);
         b(0); b(63); b(0);
+        out.write(buf, 0, bufLen);
+        bufLen = 0;
     }
 
     private void dqt(int id, int[] q) throws IOException {
@@ -182,49 +207,31 @@ final class JpegWriter {
         for (int i = 0; i < vals.length; i++) b(vals[i]);
     }
 
+    /** An encoder for one band at a time, with buffers of its own: one for each thread that encodes. */
+    Band newBand() {
+        return new Band();
+    }
+
     /**
      * The next rows of the picture: rgb holds rows x width pixels as 0xRRGGBB (the top byte is ignored).
      * Every call but the last must bring exactly 16 rows.
      */
     void writeBand(int[] rgb, int rows) throws IOException {
         if (rows <= 0) return;
-        int yw = mcuW * 16;
-        int cw = mcuW * 8;
-        for (int y = 0; y < 16; y++) {
-            int sy = y < rows ? y : rows - 1;
-            int src = sy * width;
-            int dst = y * yw;
-            for (int x = 0; x < yw; x++) {
-                int p = rgb[src + (x < width ? x : width - 1)];
-                int r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, bl = p & 0xff;
-                yBand[dst + x] = ((19595 * r + 38470 * g + 7471 * bl + 32768) >> 16) - 128;
-            }
+        if (own == null) own = new Band();
+        int n = own.encode(rgb, rows);
+        writeSegment(own.data(), n, rows);
+    }
+
+    /** The next band as {@link Band#encode} left it. Bands must come in the picture's order. */
+    void writeSegment(byte[] data, int len, int rows) throws IOException {
+        if (segments > 0) {
+            buf[0] = (byte) 0xFF;
+            buf[1] = (byte) (0xD0 + ((segments - 1) & 7));
+            out.write(buf, 0, 2);
         }
-        for (int y = 0; y < 8; y++) {
-            int sy0 = 2 * y < rows ? 2 * y : rows - 1;
-            int sy1 = 2 * y + 1 < rows ? 2 * y + 1 : rows - 1;
-            for (int x = 0; x < cw; x++) {
-                int x0 = 2 * x < width ? 2 * x : width - 1;
-                int x1 = 2 * x + 1 < width ? 2 * x + 1 : width - 1;
-                int p0 = rgb[sy0 * width + x0], p1 = rgb[sy0 * width + x1];
-                int p2 = rgb[sy1 * width + x0], p3 = rgb[sy1 * width + x1];
-                int r = ((p0 >> 16) & 0xff) + ((p1 >> 16) & 0xff) + ((p2 >> 16) & 0xff) + ((p3 >> 16) & 0xff);
-                int g = ((p0 >> 8) & 0xff) + ((p1 >> 8) & 0xff) + ((p2 >> 8) & 0xff) + ((p3 >> 8) & 0xff);
-                int bl = (p0 & 0xff) + (p1 & 0xff) + (p2 & 0xff) + (p3 & 0xff);
-                cbBand[y * cw + x] = (-11059 * r - 21709 * g + 32768 * bl + 131072) >> 18;
-                crBand[y * cw + x] = (32768 * r - 27439 * g - 5329 * bl + 131072) >> 18;
-            }
-        }
-        for (int mx = 0; mx < mcuW; mx++) {
-            for (int k = 0; k < 4; k++) {
-                load(yBand, yw, mx * 16 + (k & 1) * 8, (k >> 1) * 8);
-                predY = encode(qLum, predY, dcLumCode, dcLumSize, acLumCode, acLumSize);
-            }
-            load(cbBand, cw, mx * 8, 0);
-            predCb = encode(qChr, predCb, dcChrCode, dcChrSize, acChrCode, acChrSize);
-            load(crBand, cw, mx * 8, 0);
-            predCr = encode(qChr, predCr, dcChrCode, dcChrSize, acChrCode, acChrSize);
-        }
+        out.write(data, 0, len);
+        segments++;
         rowsDone += rows;
     }
 
@@ -232,127 +239,242 @@ final class JpegWriter {
         return rowsDone;
     }
 
-    private void load(int[] plane, int stride, int x0, int y0) {
-        for (int y = 0; y < 8; y++) {
-            int s = (y0 + y) * stride + x0;
-            System.arraycopy(plane, s, block, y * 8, 8);
-        }
-    }
-
-    private static int descale(int x, int n) {
-        return (x + (1 << (n - 1))) >> n;
-    }
-
-    private void fdct() {
-        final int[] d = block;
-        for (int i = 0; i < 64; i += 8) {
-            int tmp0 = d[i] + d[i + 7], tmp7 = d[i] - d[i + 7];
-            int tmp1 = d[i + 1] + d[i + 6], tmp6 = d[i + 1] - d[i + 6];
-            int tmp2 = d[i + 2] + d[i + 5], tmp5 = d[i + 2] - d[i + 5];
-            int tmp3 = d[i + 3] + d[i + 4], tmp4 = d[i + 3] - d[i + 4];
-            int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3, tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
-            d[i] = (tmp10 + tmp11) << 2;
-            d[i + 4] = (tmp10 - tmp11) << 2;
-            int z1 = (tmp12 + tmp13) * 4433;
-            d[i + 2] = descale(z1 + tmp13 * 6270, 11);
-            d[i + 6] = descale(z1 - tmp12 * 15137, 11);
-            z1 = tmp4 + tmp7;
-            int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
-            int z5 = (z3 + z4) * 9633;
-            tmp4 *= 2446; tmp5 *= 16819; tmp6 *= 25172; tmp7 *= 12299;
-            z1 *= -7373; z2 *= -20995; z3 *= -16069; z4 *= -3196;
-            z3 += z5; z4 += z5;
-            d[i + 7] = descale(tmp4 + z1 + z3, 11);
-            d[i + 5] = descale(tmp5 + z2 + z4, 11);
-            d[i + 3] = descale(tmp6 + z2 + z3, 11);
-            d[i + 1] = descale(tmp7 + z1 + z4, 11);
-        }
-        for (int i = 0; i < 8; i++) {
-            int tmp0 = d[i] + d[i + 56], tmp7 = d[i] - d[i + 56];
-            int tmp1 = d[i + 8] + d[i + 48], tmp6 = d[i + 8] - d[i + 48];
-            int tmp2 = d[i + 16] + d[i + 40], tmp5 = d[i + 16] - d[i + 40];
-            int tmp3 = d[i + 24] + d[i + 32], tmp4 = d[i + 24] - d[i + 32];
-            int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3, tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
-            d[i] = descale(tmp10 + tmp11, 2);
-            d[i + 32] = descale(tmp10 - tmp11, 2);
-            int z1 = (tmp12 + tmp13) * 4433;
-            d[i + 16] = descale(z1 + tmp13 * 6270, 15);
-            d[i + 48] = descale(z1 - tmp12 * 15137, 15);
-            z1 = tmp4 + tmp7;
-            int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
-            int z5 = (z3 + z4) * 9633;
-            tmp4 *= 2446; tmp5 *= 16819; tmp6 *= 25172; tmp7 *= 12299;
-            z1 *= -7373; z2 *= -20995; z3 *= -16069; z4 *= -3196;
-            z3 += z5; z4 += z5;
-            d[i + 56] = descale(tmp4 + z1 + z3, 15);
-            d[i + 40] = descale(tmp5 + z2 + z4, 15);
-            d[i + 24] = descale(tmp6 + z2 + z3, 15);
-            d[i + 8] = descale(tmp7 + z1 + z4, 15);
-        }
-    }
-
-    private int encode(int[] q, int pred, int[] dcCode, int[] dcSize, int[] acCode, int[] acSize) throws IOException {
-        fdct();
-        final int[] d = block;
-        // quantise in zigzag order (the DCT's output is 8 times the true coefficient)
-        int dc = quant(d[0], q[0] << 3);
-        int diff = dc - pred;
-        int a = diff < 0 ? -diff : diff;
-        int n = 0;
-        while (a != 0) {
-            n++;
-            a >>= 1;
-        }
-        put(dcCode[n], dcSize[n]);
-        if (n != 0) put(diff < 0 ? diff - 1 + (1 << n) : diff, n);
-        int run = 0;
-        for (int k = 1; k < 64; k++) {
-            int z = ZIGZAG[k];
-            int v = quant(d[z], q[z] << 3);
-            if (v == 0) {
-                run++;
-                continue;
-            }
-            while (run > 15) {
-                put(acCode[0xF0], acSize[0xF0]);
-                run -= 16;
-            }
-            a = v < 0 ? -v : v;
-            n = 0;
-            while (a != 0) {
-                n++;
-                a >>= 1;
-            }
-            int sym = (run << 4) | n;
-            put(acCode[sym], acSize[sym]);
-            put(v < 0 ? v - 1 + (1 << n) : v, n);
-            run = 0;
-        }
-        if (run > 0) put(acCode[0], acSize[0]);
-        return dc;
-    }
-
-    private static int quant(int v, int div) {
-        return v >= 0 ? (v + (div >> 1)) / div : -((-v + (div >> 1)) / div);
-    }
-
-    private void put(int code, int size) throws IOException {
-        bitBuf = (bitBuf << size) | (code & ((1 << size) - 1));
-        bitCount += size;
-        while (bitCount >= 8) {
-            int v = (bitBuf >> (bitCount - 8)) & 0xff;
-            b(v);
-            if (v == 0xff) b(0);
-            bitCount -= 8;
-        }
-    }
-
     /** Ends the picture. Rows never brought are an error for the caller to have avoided. */
     void finish() throws IOException {
-        if (bitCount > 0) put(0x7f, 8 - bitCount);      // pad with ones
-        w16(0xFFD9);
-        out.write(buf, 0, bufLen);
-        bufLen = 0;
+        buf[0] = (byte) 0xFF;
+        buf[1] = (byte) 0xD9;
+        out.write(buf, 0, 2);
         out.flush();
+    }
+
+    final class Band {
+        private final int[] d = new int[64];
+        private final int[] yBand = new int[mcuW * 16 * 16];    // 16 rows of luma, padded to whole MCUs
+        private final int[] cbBand = new int[mcuW * 8 * 8];     // 8 rows, half width
+        private final int[] crBand = new int[mcuW * 8 * 8];
+        private byte[] o = new byte[mcuW * 96 + 4096];
+        private int len;
+        private int bitBuf, bitCount;
+
+        byte[] data() {
+            return o;
+        }
+
+        /** Encodes rows (16, or fewer for the picture's last band) of width pixels; returns the byte count. */
+        int encode(int[] rgb, int rows) {
+            final int w = width;
+            final int yw = mcuW * 16;
+            final int cw = mcuW * 8;
+            final int[] yB = yBand, cbB = cbBand, crB = crBand;
+            for (int y = 0; y < 16; y++) {
+                int src = (y < rows ? y : rows - 1) * w;
+                int dst = y * yw;
+                for (int x = 0; x < w; x++) {
+                    int p = rgb[src + x];
+                    yB[dst + x] = ((19595 * ((p >> 16) & 0xff) + 38470 * ((p >> 8) & 0xff) + 7471 * (p & 0xff)
+                            + 32768) >> 16) - 128;
+                }
+                int last = yB[dst + w - 1];
+                for (int x = w; x < yw; x++) yB[dst + x] = last;
+            }
+            final int half = w >> 1;
+            for (int y = 0; y < 8; y++) {
+                int s0 = (2 * y < rows ? 2 * y : rows - 1) * w;
+                int s1 = (2 * y + 1 < rows ? 2 * y + 1 : rows - 1) * w;
+                int dst = y * cw;
+                for (int x = 0; x < half; x++) {
+                    int p0 = rgb[s0], p1 = rgb[s0 + 1], p2 = rgb[s1], p3 = rgb[s1 + 1];
+                    s0 += 2;
+                    s1 += 2;
+                    // red and blue summed together in one word, green in another
+                    int rb = (p0 & 0xff00ff) + (p1 & 0xff00ff) + (p2 & 0xff00ff) + (p3 & 0xff00ff);
+                    int g = ((p0 >> 8) & 0xff) + ((p1 >> 8) & 0xff) + ((p2 >> 8) & 0xff) + ((p3 >> 8) & 0xff);
+                    int r = rb >> 16, bl = rb & 0xffff;
+                    cbB[dst + x] = (-11059 * r - 21709 * g + 32768 * bl + 131072) >> 18;
+                    crB[dst + x] = (32768 * r - 27439 * g - 5329 * bl + 131072) >> 18;
+                }
+                for (int x = half; x < cw; x++) {
+                    int x0 = 2 * x < w ? 2 * x : w - 1;
+                    int x1 = 2 * x + 1 < w ? 2 * x + 1 : w - 1;
+                    int r0 = (2 * y < rows ? 2 * y : rows - 1) * w;
+                    int r1 = (2 * y + 1 < rows ? 2 * y + 1 : rows - 1) * w;
+                    int p0 = rgb[r0 + x0], p1 = rgb[r0 + x1], p2 = rgb[r1 + x0], p3 = rgb[r1 + x1];
+                    int r = ((p0 >> 16) & 0xff) + ((p1 >> 16) & 0xff) + ((p2 >> 16) & 0xff) + ((p3 >> 16) & 0xff);
+                    int g = ((p0 >> 8) & 0xff) + ((p1 >> 8) & 0xff) + ((p2 >> 8) & 0xff) + ((p3 >> 8) & 0xff);
+                    int bl = (p0 & 0xff) + (p1 & 0xff) + (p2 & 0xff) + (p3 & 0xff);
+                    cbB[dst + x] = (-11059 * r - 21709 * g + 32768 * bl + 131072) >> 18;
+                    crB[dst + x] = (32768 * r - 27439 * g - 5329 * bl + 131072) >> 18;
+                }
+            }
+            len = 0;
+            bitBuf = 0;
+            bitCount = 0;
+            int predY = 0, predCb = 0, predCr = 0;
+            for (int mx = 0; mx < mcuW; mx++) {
+                if (o.length - len < 4096) {
+                    byte[] n = new byte[o.length * 2];
+                    System.arraycopy(o, 0, n, 0, len);
+                    o = n;
+                }
+                int x0 = mx * 16;
+                predY = block(yB, x0, yw, lumDiv, lumRcp, predY, dcLumCode, dcLumSize, acLumCode, acLumSize);
+                predY = block(yB, x0 + 8, yw, lumDiv, lumRcp, predY, dcLumCode, dcLumSize, acLumCode, acLumSize);
+                predY = block(yB, 8 * yw + x0, yw, lumDiv, lumRcp, predY, dcLumCode, dcLumSize, acLumCode,
+                        acLumSize);
+                predY = block(yB, 8 * yw + x0 + 8, yw, lumDiv, lumRcp, predY, dcLumCode, dcLumSize, acLumCode,
+                        acLumSize);
+                predCb = block(cbB, mx * 8, cw, chrDiv, chrRcp, predCb, dcChrCode, dcChrSize, acChrCode, acChrSize);
+                predCr = block(crB, mx * 8, cw, chrDiv, chrRcp, predCr, dcChrCode, dcChrSize, acChrCode, acChrSize);
+            }
+            // pad the last byte with ones: a restart marker (or the end of the picture) follows
+            if (bitCount > 0) {
+                int v = ((bitBuf << (8 - bitCount)) | ((1 << (8 - bitCount)) - 1)) & 0xff;
+                o[len++] = (byte) v;
+                if (v == 0xff) o[len++] = 0;
+                bitCount = 0;
+            }
+            return len;
+        }
+
+        /**
+         * One 8 x 8 block: the forward DCT of the samples at s in plane, quantised and Huffman coded.
+         * Returns the block's DC value, the next block's prediction. At most 500 bytes are written.
+         */
+        private int block(int[] plane, int s, int stride, int[] div, int[] rcp, int pred,
+                          int[] dcCode, int[] dcSize, int[] acCode, int[] acSize) {
+            final int[] d = this.d;
+            // rows
+            for (int i = 0; i < 64; i += 8, s += stride) {
+                int a0 = plane[s], a1 = plane[s + 1], a2 = plane[s + 2], a3 = plane[s + 3];
+                int a4 = plane[s + 4], a5 = plane[s + 5], a6 = plane[s + 6], a7 = plane[s + 7];
+                int tmp0 = a0 + a7, tmp7 = a0 - a7, tmp1 = a1 + a6, tmp6 = a1 - a6;
+                int tmp2 = a2 + a5, tmp5 = a2 - a5, tmp3 = a3 + a4, tmp4 = a3 - a4;
+                int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3, tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
+                d[i] = (tmp10 + tmp11) << 2;
+                d[i + 4] = (tmp10 - tmp11) << 2;
+                int z1 = (tmp12 + tmp13) * 4433;
+                d[i + 2] = (z1 + tmp13 * 6270 + 1024) >> 11;
+                d[i + 6] = (z1 - tmp12 * 15137 + 1024) >> 11;
+                z1 = tmp4 + tmp7;
+                int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
+                int z5 = (z3 + z4) * 9633;
+                tmp4 *= 2446; tmp5 *= 16819; tmp6 *= 25172; tmp7 *= 12299;
+                z1 *= -7373; z2 *= -20995; z3 = z3 * -16069 + z5; z4 = z4 * -3196 + z5;
+                d[i + 7] = (tmp4 + z1 + z3 + 1024) >> 11;
+                d[i + 5] = (tmp5 + z2 + z4 + 1024) >> 11;
+                d[i + 3] = (tmp6 + z2 + z3 + 1024) >> 11;
+                d[i + 1] = (tmp7 + z1 + z4 + 1024) >> 11;
+            }
+            // columns
+            for (int i = 0; i < 8; i++) {
+                int a0 = d[i], a1 = d[i + 8], a2 = d[i + 16], a3 = d[i + 24];
+                int a4 = d[i + 32], a5 = d[i + 40], a6 = d[i + 48], a7 = d[i + 56];
+                int tmp0 = a0 + a7, tmp7 = a0 - a7, tmp1 = a1 + a6, tmp6 = a1 - a6;
+                int tmp2 = a2 + a5, tmp5 = a2 - a5, tmp3 = a3 + a4, tmp4 = a3 - a4;
+                int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3, tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
+                d[i] = (tmp10 + tmp11 + 2) >> 2;
+                d[i + 32] = (tmp10 - tmp11 + 2) >> 2;
+                int z1 = (tmp12 + tmp13) * 4433;
+                d[i + 16] = (z1 + tmp13 * 6270 + 16384) >> 15;
+                d[i + 48] = (z1 - tmp12 * 15137 + 16384) >> 15;
+                z1 = tmp4 + tmp7;
+                int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
+                int z5 = (z3 + z4) * 9633;
+                tmp4 *= 2446; tmp5 *= 16819; tmp6 *= 25172; tmp7 *= 12299;
+                z1 *= -7373; z2 *= -20995; z3 = z3 * -16069 + z5; z4 = z4 * -3196 + z5;
+                d[i + 56] = (tmp4 + z1 + z3 + 16384) >> 15;
+                d[i + 40] = (tmp5 + z2 + z4 + 16384) >> 15;
+                d[i + 24] = (tmp6 + z2 + z3 + 16384) >> 15;
+                d[i + 8] = (tmp7 + z1 + z4 + 16384) >> 15;
+            }
+            // quantise and code, in zigzag order
+            final byte[] o = this.o;
+            final int[] zz = ZIGZAG;
+            int len = this.len, bb = bitBuf, bc = bitCount;
+            int v = d[0], dv = div[0];
+            int a = v < 0 ? -v : v;
+            int t = a + (dv >> 1);
+            int qv = (int) (((long) t * rcp[0]) >> 20);
+            if (qv * dv > t) qv--;
+            int dc = v < 0 ? -qv : qv;
+            int diff = dc - pred;
+            a = diff < 0 ? -diff : diff;
+            int n = a < 256 ? NBITS[a] : 8 + NBITS[a >> 8];
+            bb = (bb << dcSize[n]) | dcCode[n];
+            bc += dcSize[n];
+            while (bc >= 8) {
+                int by = (bb >> (bc - 8)) & 0xff;
+                o[len++] = (byte) by;
+                if (by == 0xff) o[len++] = 0;
+                bc -= 8;
+            }
+            if (n != 0) {
+                bb = (bb << n) | ((diff < 0 ? diff - 1 : diff) & ((1 << n) - 1));
+                bc += n;
+                while (bc >= 8) {
+                    int by = (bb >> (bc - 8)) & 0xff;
+                    o[len++] = (byte) by;
+                    if (by == 0xff) o[len++] = 0;
+                    bc -= 8;
+                }
+            }
+            int run = 0;
+            for (int k = 1; k < 64; k++) {
+                v = d[zz[k]];
+                dv = div[k];
+                a = v < 0 ? -v : v;
+                t = a + (dv >> 1);
+                if (t < dv) {
+                    run++;
+                    continue;
+                }
+                qv = (t * rcp[k]) >> 20;
+                if (qv * dv > t) qv--;
+                while (run > 15) {
+                    bb = (bb << acSize[0xF0]) | acCode[0xF0];
+                    bc += acSize[0xF0];
+                    while (bc >= 8) {
+                        int by = (bb >> (bc - 8)) & 0xff;
+                        o[len++] = (byte) by;
+                        if (by == 0xff) o[len++] = 0;
+                        bc -= 8;
+                    }
+                    run -= 16;
+                }
+                n = qv < 256 ? NBITS[qv] : 8 + NBITS[qv >> 8];
+                int sym = (run << 4) | n;
+                bb = (bb << acSize[sym]) | acCode[sym];
+                bc += acSize[sym];
+                while (bc >= 8) {
+                    int by = (bb >> (bc - 8)) & 0xff;
+                    o[len++] = (byte) by;
+                    if (by == 0xff) o[len++] = 0;
+                    bc -= 8;
+                }
+                bb = (bb << n) | ((v < 0 ? ~qv : qv) & ((1 << n) - 1));
+                bc += n;
+                while (bc >= 8) {
+                    int by = (bb >> (bc - 8)) & 0xff;
+                    o[len++] = (byte) by;
+                    if (by == 0xff) o[len++] = 0;
+                    bc -= 8;
+                }
+                run = 0;
+            }
+            if (run > 0) {
+                bb = (bb << acSize[0]) | acCode[0];
+                bc += acSize[0];
+                while (bc >= 8) {
+                    int by = (bb >> (bc - 8)) & 0xff;
+                    o[len++] = (byte) by;
+                    if (by == 0xff) o[len++] = 0;
+                    bc -= 8;
+                }
+            }
+            this.len = len;
+            bitBuf = bb;
+            bitCount = bc;
+            return dc;
+        }
     }
 }

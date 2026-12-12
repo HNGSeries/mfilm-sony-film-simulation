@@ -2,7 +2,10 @@
 
     python3 art/icon/make_icon.py
 
-Writes art/icon/icon-512.png (the master) and the Sony app's res/drawable-*/icon.png (48, 72, 96).
+Writes art/icon/icon-512.png (the master, square pixels) and the Sony app's res/drawable-*/icon.png
+(48, 72, 96). The camera draws its application list in a 640 x 480 framebuffer that the LCD stretches to
+16:9, so a square icon comes out 4/3 too wide there: the Sony files are squeezed to 3/4 of their width
+(with clear margins) and look square on the camera.
 """
 import sys
 from pathlib import Path
@@ -24,6 +27,7 @@ HOUSE = L(AMBER, [
 ])
 
 N = 512
+SONY_SQUEEZE = 640.0 / 854.0      # the LCD stretches the framebuffer by 854/640
 
 
 def tile():
@@ -43,10 +47,9 @@ def tile():
 
 def main():
     can = Image.fromarray(render.render(HOUSE, 190, leader=False, ss=4), "RGBA")
-    can = can.rotate(10, resample=Image.BICUBIC, expand=True)
     icon = tile()
-    x = (N - can.width) // 2 + 6
-    y = (N - can.height) // 2 + 4
+    x = (N - can.width) // 2 + 10
+    y = (N - can.height) // 2 + 2
     shadow = Image.new("RGBA", icon.size, (0, 0, 0, 0))
     shadow.paste((0, 0, 0, 150), (x + 10, y + 14), can.split()[3])
     shadow = shadow.filter(ImageFilter.GaussianBlur(14))
@@ -59,7 +62,10 @@ def main():
     res = ROOT / "app" / "res"
     for name, px in (("drawable", 48), ("drawable-mdpi", 48), ("drawable-hdpi", 72), ("drawable-xhdpi", 96)):
         (res / name).mkdir(parents=True, exist_ok=True)
-        icon.resize((px, px), Image.LANCZOS).save(res / name / "icon.png", optimize=True)
+        narrow = round(px * SONY_SQUEEZE)
+        tile_ = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+        tile_.paste(icon.resize((narrow, px), Image.LANCZOS), ((px - narrow) // 2, 0))
+        tile_.save(res / name / "icon.png", optimize=True)
     print("icon written")
 
 

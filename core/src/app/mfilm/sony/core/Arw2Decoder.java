@@ -14,12 +14,14 @@ public final class Arw2Decoder {
     private final int rawWidth;
     private final int[] curve;
     private final byte[] rowBuf;
-    private final int[] pix = new int[16];
+    /** curve at every even index: an 11-bit sample's value, without the shift at each pixel. */
+    private final int[] half = new int[0x800];
 
     public Arw2Decoder(int rawWidth, int[] curve) {
         this.rawWidth = rawWidth;
         this.curve = curve;
         this.rowBuf = new byte[rawWidth + PAD];
+        for (int i = 0; i < half.length; i++) half[i] = curve[i << 1];
     }
 
     /**
@@ -41,11 +43,21 @@ public final class Arw2Decoder {
         decodeRow(rowBuf, out);
     }
 
+    /** Decodes the row that starts at {@code off} in {@code src}, a buffer holding whole rows end to end. */
+    public void decodeRowAt(byte[] src, int off, int[] out) {
+        System.arraycopy(src, off, rowBuf, 0, rawWidth);
+        rowBuf[rawWidth] = 0;
+        rowBuf[rawWidth + 1] = 0;
+        decodeRow(rowBuf, out);
+    }
+
     /** Decodes one row already in {@code data} (length must be at least rawWidth + {@link #PAD}). */
     public void decodeRow(byte[] data, int[] out) {
+        final int[] curve = half;
+        final int end = rawWidth - 30;
         int dp = 0;
         int col = 0;
-        while (col < rawWidth - 30) {
+        while (col < end) {
             int val = (data[dp] & 0xff) | (data[dp + 1] & 0xff) << 8
                     | (data[dp + 2] & 0xff) << 16 | (data[dp + 3] & 0xff) << 24;
             int max = 0x7ff & val;
@@ -55,22 +67,18 @@ public final class Arw2Decoder {
             int sh = 0;
             while (sh < 4 && (0x80 << sh) <= max - min) sh++;
             int bit = 30;
-            for (int i = 0; i < 16; i++) {
+            for (int i = 0; i < 16; i++, col += 2) {
                 if (i == imax) {
-                    pix[i] = max;
+                    out[col] = curve[max];
                 } else if (i == imin) {
-                    pix[i] = min;
+                    out[col] = curve[min];
                 } else {
                     int q = dp + (bit >> 3);
                     int w = (data[q] & 0xff) | (data[q + 1] & 0xff) << 8;
-                    int v = ((w >>> (bit & 7)) & 0x7f) << sh;
-                    v += min;
-                    pix[i] = v > 0x7ff ? 0x7ff : v;
+                    int v = (((w >>> (bit & 7)) & 0x7f) << sh) + min;
+                    out[col] = curve[v > 0x7ff ? 0x7ff : v];
                     bit += 7;
                 }
-            }
-            for (int i = 0; i < 16; i++, col += 2) {
-                out[col] = curve[pix[i] << 1];
             }
             col -= (col & 1) != 0 ? 1 : 31;
             dp += 16;

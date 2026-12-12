@@ -44,7 +44,7 @@ final class Settings {
         "hud", "focus", "batt", null, "filmMode", "printSize", "stamp", "grain", "start", "boot", "motion",
         "screen", null, null, null
     };
-    private static final int[] DEFAULTS = {0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0};
+    private static final int[] DEFAULTS = {0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0};
     private static final String[] ON_OFF = {"Off", "On"};
     static final String[][] CHOICES = {
         {"Classic", "Minimal", "Rangefinder", "Clean", "Off"},
@@ -68,7 +68,7 @@ final class Settings {
         {"Battery level beside the frame", "counter while shooting."},
         {"P, A, S or M. The MOVIE button", "steps it while shooting."},
         {"Realistic: watch the roll rewind.", "Basic: a finished roll just closes."},
-        {"Medium 2728 x 1816, Small 1364 x 908.", "Bigger prints take longer to develop."},
+        {"Small 1364 x 908, Medium 2728 x 1816.", "A Medium print takes twice as long."},
         {"The day it was shot in the corner", "of each print, like a data back."},
         {"Film grain on the darkroom's prints,", "as strong as the stock's own."},
         {"Camera: straight to the viewfinder", "when a roll is loaded. Home: the menu."},

@@ -8,6 +8,12 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import app.mfilm.sony.core.Arw2Decoder;
 import app.mfilm.sony.core.ArwInfo;
@@ -41,6 +47,7 @@ public final class FilmDeveloper {
     public static final int STAGE_READING = 0;
     public static final int STAGE_DEVELOPING = 1;
     public static final int STAGE_DONE = 2;
+    public static final int MAX_THREADS = 4;
 
     private static final float CIN_BLACK = 0.0108f;
     private static final int GW = 180;
@@ -66,14 +73,23 @@ public final class FilmDeveloper {
         public String stamp;
         public int quality = 92;
         public long seed = 1;
+        /** How many threads develop the bands: 0 for one a processor core, up to {@link #MAX_THREADS}. */
+        public int threads;
     }
 
     public static final class Result {
         public int width;
         public int height;
         public float ev;
+        /** The first reading, and the whole frame, by the clock. */
         public long readMs;
         public long totalMs;
+        /** The second reading by parts: card reads and writes by the clock; the rest summed over the threads. */
+        public long ioMs;
+        public long decodeMs;
+        public long pixelMs;
+        public long jpegMs;
+        public int threads;
     }
 
     public static final class Cancelled extends IOException {
@@ -141,9 +157,29 @@ public final class FilmDeveloper {
      */
     public static Result develop(File arw, File out, FilmLook look, byte[] lut, Options o, Watcher w)
             throws IOException {
+        int threads = o.threads > 0 ? o.threads : Runtime.getRuntime().availableProcessors();
+        threads = threads < 1 ? 1 : (threads > MAX_THREADS ? MAX_THREADS : threads);
+        ExecutorService pool = threads > 1 ? Executors.newFixedThreadPool(threads) : null;
+        try {
+            return develop(arw, out, look, lut, o, w, threads, pool);
+        } finally {
+            if (pool != null) {
+                pool.shutdownNow();
+                try {
+                    pool.awaitTermination(20, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+    }
+
+    private static Result develop(final File arw, File out, FilmLook look, byte[] lut, Options o, Watcher w,
+                                  int threads, ExecutorService pool) throws IOException {
         long t0 = System.currentTimeMillis();
         ArwInfo info = info(arw);
         if (!info.isArw2()) throw new IOException("only ARW2 compressed raw is supported");
+        final Job j = new Job();
         int scale = o.scale < 2 ? 2 : (o.scale & ~1);
         final int rawW = info.rawWidth;
         final int cropL = info.cropLeft & ~1;
@@ -158,70 +194,106 @@ public final class FilmDeveloper {
             wbB = (int) (1024L * info.wbRggb[3] / info.wbRggb[1]);
         }
         float[] mf = CameraColor.rgbCam(CameraColor.camXyzFor(info.model));
-        final int[] m = new int[9];
+        final int[] m = j.m;
         for (int i = 0; i < 9; i++) m[i] = Math.round(mf[i] * 4096f);
         // a blown pixel has all three colours at the clip and is neutral
-        int clip = 4096;
         int least = Math.min(1024, Math.min(wbR, wbB));
-        clip = clip * least / 1024;
+        final int clip = 4096 * least / 1024;
 
-        // ---------------------------------------------------------- first reading: 1/8 size, linear sRGB
+        // The raw value (or the sum of the two greens) to white-balanced light, 4096 = the white level:
+        // a table, because the camera's processor divides very slowly.
+        int top = 0;
+        for (int i = 0; i < info.curve.length; i++) top = Math.max(top, info.curve[i]);
+        final short[] tabR = new short[top + 1];
+        final short[] tabB = new short[top + 1];
+        final short[] tabG = new short[2 * top + 1];
+        for (int v = 0; v <= top; v++) {
+            long lin = (long) (v - black) * 4096 / range;
+            long r = lin * wbR >> 10, b = lin * wbB >> 10;
+            tabR[v] = (short) (r < 0 ? 0 : (r > clip ? clip : r));
+            tabB[v] = (short) (b < 0 ? 0 : (b > clip ? clip : b));
+        }
+        for (int v = 0; v <= 2 * top; v++) {
+            long g = (long) (v - 2 * black) * 2048 / range;
+            tabG[v] = (short) (g < 0 ? 0 : (g > clip ? clip : g));
+        }
+
+        // ---------------------------------------------------------- first reading: 1/8 wide, 1/16 high
+        // Two raw rows in every sixteen: enough for the frame's key, the glow and the small preview.
         final int sw = cropW / 8;
-        final int sh = cropH / 8;
-        short[] small = new short[sw * sh * 3];
-        Arw2Decoder dec = new Arw2Decoder(rawW, info.curve);
-        int[] row0 = new int[rawW];
-        int[] row1 = new int[rawW];
-        InputStream in = openRaw(arw, info);
-        try {
-            skipFully(in, (long) rawW * cropT);
-            for (int y = 0; y < sh; y++) {
-                skipFully(in, (long) rawW * 2);
-                dec.readRow(in, row0);
-                dec.readRow(in, row1);
-                skipFully(in, (long) rawW * 4);
-                int si = y * sw * 3;
-                for (int x = 0; x < sw; x++, si += 3) {
-                    int c = cropL + x * 8;
-                    int r = 0, g = 0, b = 0;
-                    for (int j = 0; j < 4; j++, c += 2) {
-                        r += row0[c];
-                        g += row0[c + 1] + row1[c];
-                        b += row1[c + 1];
+        final int sh = cropH / 16;
+        final short[] small = new short[sw * sh * 3];
+        if (w != null) {
+            if (w.cancelled()) throw new Cancelled();
+            w.progress(STAGE_READING, 0);
+        }
+        {
+            final int parts = Math.min(threads, sh);
+            final ArwInfo fi = info;
+            Future<?>[] fut = new Future<?>[parts];
+            for (int i = 0; i < parts; i++) {
+                final int ya = sh * i / parts, yb = sh * (i + 1) / parts;
+                Callable<Void> part = new Callable<Void>() {
+                    public Void call() throws IOException {
+                        Arw2Decoder dec = new Arw2Decoder(rawW, fi.curve);
+                        int[] row0 = new int[rawW];
+                        int[] row1 = new int[rawW];
+                        InputStream in = openRaw(arw, fi);
+                        try {
+                            skipFully(in, (long) rawW * (cropT + 16L * ya));
+                            for (int y = ya; y < yb; y++) {
+                                skipFully(in, (long) rawW * 6);
+                                dec.readRow(in, row0);
+                                dec.readRow(in, row1);
+                                skipFully(in, (long) rawW * 8);
+                                int si = y * sw * 3;
+                                for (int x = 0; x < sw; x++, si += 3) {
+                                    int c = cropL + x * 8;
+                                    int r = 0, g = 0, b = 0;
+                                    for (int k = 0; k < 4; k++, c += 2) {
+                                        r += row0[c];
+                                        g += row0[c + 1] + row1[c];
+                                        b += row1[c + 1];
+                                    }
+                                    int rr = tabR[r >> 2], gg = tabG[g >> 2], bb = tabB[b >> 2];
+                                    int lr = (m[0] * rr + m[1] * gg + m[2] * bb) >> 12;
+                                    int lg = (m[3] * rr + m[4] * gg + m[5] * bb) >> 12;
+                                    int lb = (m[6] * rr + m[7] * gg + m[8] * bb) >> 12;
+                                    small[si] = (short) (lr < 0 ? 0 : (lr > clip ? clip : lr));
+                                    small[si + 1] = (short) (lg < 0 ? 0 : (lg > clip ? clip : lg));
+                                    small[si + 2] = (short) (lb < 0 ? 0 : (lb > clip ? clip : lb));
+                                }
+                            }
+                        } finally {
+                            in.close();
+                        }
+                        return null;
                     }
-                    // mean of 4 quads, less black, 4096 = white level
-                    int rr = (int) ((long) (r - 4 * black) * 1024 / range);
-                    int gg = (int) ((long) (g - 8 * black) * 512 / range);
-                    int bb = (int) ((long) (b - 4 * black) * 1024 / range);
-                    rr = rr * wbR >> 10;
-                    bb = bb * wbB >> 10;
-                    rr = rr < 0 ? 0 : (rr > clip ? clip : rr);
-                    gg = gg < 0 ? 0 : (gg > clip ? clip : gg);
-                    bb = bb < 0 ? 0 : (bb > clip ? clip : bb);
-                    int lr = (m[0] * rr + m[1] * gg + m[2] * bb) >> 12;
-                    int lg = (m[3] * rr + m[4] * gg + m[5] * bb) >> 12;
-                    int lb = (m[6] * rr + m[7] * gg + m[8] * bb) >> 12;
-                    small[si] = (short) (lr < 0 ? 0 : (lr > clip ? clip : lr));
-                    small[si + 1] = (short) (lg < 0 ? 0 : (lg > clip ? clip : lg));
-                    small[si + 2] = (short) (lb < 0 ? 0 : (lb > clip ? clip : lb));
-                }
-                if ((y & 15) == 0) {
-                    if (w != null) {
-                        if (w.cancelled()) throw new Cancelled();
-                        w.progress(STAGE_READING, y * 1000 / sh);
+                };
+                if (pool != null) {
+                    fut[i] = pool.submit(part);
+                } else {
+                    try {
+                        part.call();
+                    } catch (IOException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        throw new IOException("reading failed: " + e);
                     }
                 }
             }
-        } finally {
-            in.close();
+            if (pool != null) {
+                for (int i = 0; i < parts; i++) await(fut[i]);
+            }
         }
+        if (w != null && w.cancelled()) throw new Cancelled();
 
         // ---------------------------------------------------------- the scanner's exposure
         float ev = 1f;
         if (!look.slide) {
             double sum = 0;
             int n = 0;
-            for (int y = 0; y < sh; y += 4) {
+            for (int y = 0; y < sh; y += 2) {
                 for (int x = 0; x < sw; x += 4) {
                     int si = (y * sw + x) * 3;
                     int l = (871 * small[si] + 2929 * small[si + 1] + 296 * small[si + 2]) >> 12;
@@ -256,41 +328,62 @@ public final class FilmDeveloper {
             for (int i = 0; i < glow.length; i++) glow[i] = cnt[i] > 0 ? glow[i] / cnt[i] : 0;
             blurGrid(glow);
         }
-        final int[] hal = {
-            (int) (look.halation * look.halR * 256f), (int) (look.halation * look.halG * 256f),
-            (int) (look.halation * look.halB * 256f)};
 
         final short[] cin = cineonTable();
+        // the table with a point's red, green and blue in one word
+        final int[] lut3 = new int[GRID * GRID * GRID];
+        for (int i = 0, p = 0; i < lut3.length; i++, p += 3) {
+            lut3[i] = (lut[p] & 0xff) << 16 | (lut[p + 1] & 0xff) << 8 | (lut[p + 2] & 0xff);
+        }
 
         // ---------------------------------------------------------- a small preview in the film's colour
         if (w != null) {
-            int pw = sw / 2, ph = sh / 2;
+            int pw = sw / 2, ph = sh;
             int[] pv = new int[pw * ph];
             for (int y = 0; y < ph; y++) {
                 for (int x = 0; x < pw; x++) {
-                    int si = (y * 2 * sw + x * 2) * 3;
-                    pv[y * pw + x] = 0xff000000 | lookup(lut,
+                    int si = (y * sw + x * 2) * 3;
+                    pv[y * pw + x] = 0xff000000 | lookup(lut3,
                             cin[cinIndex(expose(small[si], gain))], cin[cinIndex(expose(small[si + 1], gain))],
                             cin[cinIndex(expose(small[si + 2], gain))]);
                 }
             }
             w.preview(pv, pw, ph);
         }
-        small = null;
         long tRead = System.currentTimeMillis();
 
         // ---------------------------------------------------------- second reading: the print
         final int q = scale / 2;
         final int outW = cropW / scale;
         final int outH = cropH / scale;
-        final int norm = q * q;
-        int[] acc = new int[outW * 3];
-        int[] band = new int[outW * 16];
+        j.rawW = rawW;
+        j.curve = info.curve;
+        j.cropL = cropL;
+        j.scale = scale;
+        j.q = q;
+        int norm = q * q;
+        j.norm = norm;
+        j.shift = (norm & (norm - 1)) == 0 ? Integer.numberOfTrailingZeros(norm) : -1;
+        j.outW = outW;
+        j.outH = outH;
+        j.tabR = tabR;
+        j.tabG = tabG;
+        j.tabB = tabB;
+        j.clip = clip;
+        j.gain = gain;
+        j.glow = glow;
+        j.thr = thr;
+        j.halR = (int) (look.halation * look.halR * 256f);
+        j.halG = (int) (look.halation * look.halG * 256f);
+        j.halB = (int) (look.halation * look.halB * 256f);
+        j.cin = cin;
+        j.lut = lut3;
         int[] vx = new int[outW];
         for (int x = 0; x < outW; x++) {
             float fx = (x + 0.5f) * 2f / outW - 1f;
             vx[x] = (int) (0.06f * fx * fx * 4096f);
         }
+        j.vx = vx;
         // where each print column falls on the glow grid: the cell and the next one's weight in 1/8
         byte[] gcell = new byte[outW];
         byte[] gfrac = new byte[outW];
@@ -309,53 +402,307 @@ public final class FilmDeveloper {
             gcell[x] = (byte) c;
             gfrac[x] = (byte) f;
         }
-        int[] grow = new int[GW];
-        boolean[][] stamp = o.stamp != null ? stampMask(o.stamp, outW, outH) : null;
-        int stampX0 = 0, stampY0 = 0;
-        if (stamp != null) {
-            stampX0 = outW - stamp[0].length - outW * 4 / 100;
-            stampY0 = outH - stamp.length - outH * 5 / 100;
+        j.gcell = gcell;
+        j.gfrac = gfrac;
+        j.stamp = o.stamp != null ? stampMask(o.stamp, outW, outH) : null;
+        if (j.stamp != null) {
+            j.stampX0 = outW - j.stamp[0].length - outW * 4 / 100;
+            j.stampY0 = outH - j.stamp.length - outH * 5 / 100;
         }
 
         // grain
         float resolve = scale <= 2 ? 1f : 2f / scale;
-        final int grainS = o.grain ? (int) (look.grain * 255f * 1.7320508f * resolve * 256f) : 0;
+        j.grainS = o.grain ? (int) (look.grain * 255f * 1.7320508f * resolve * 256f) : 0;
         float clump = look.grainSize * 2f / scale;
         float k = scale <= 2 ? Math.max(0f, Math.min(0.8f, (clump - 0.2f) * 1.2f)) : 0f;
-        final int kq = (int) (k * 256f);
-        final int knorm = (int) (256.0 / Math.sqrt(1.0 + 2.0 * k * k));
-        final boolean mono = look.mono;
-        short[] up = new short[outW * 4];        // the row above's draws: shared, r, g, b
-        int seed = (int) (o.seed * 0x9E3779B9L) | 1;
+        j.kq = (int) (k * 256f);
+        j.knorm = (int) (256.0 / Math.sqrt(1.0 + 2.0 * k * k));
+        j.mono = look.mono;
+        j.seed = (int) (o.seed * 0x9E3779B9L);
+
+        final int bands = (outH + 15) / 16;
+        if (threads > bands) threads = bands;
+        final int bandBytes = 16 * scale * rawW;
 
         File tmp = new File(out.getParentFile(), tmpName(out.getName()));
         File dir = out.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
-        in = openRaw(arw, info);
+        long nsIo = 0;
+        FileInputStream fin = new FileInputStream(arw);
         BufferedOutputStream os = new BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
+        BandTask[] task = new BandTask[threads];
         boolean ok = false;
         try {
             JpegWriter jw = new JpegWriter(os, outW, outH, o.quality, info.orientation);
-            skipFully(in, (long) rawW * cropT);
-            for (int y = 0; y < outH; y++) {
-                java.util.Arrays.fill(acc, 0);
-                for (int kk = 0; kk < q; kk++) {
-                    dec.readRow(in, row0);
-                    dec.readRow(in, row1);
-                    for (int x = 0, a = 0; x < outW; x++, a += 3) {
-                        int c = cropL + x * scale;
-                        int r = 0, g = 0, b = 0;
-                        for (int j = 0; j < q; j++, c += 2) {
-                            r += row0[c];
-                            g += row0[c + 1] + row1[c];
-                            b += row1[c + 1];
+            // two sets of raw buffers: while one group of bands is developed, the next is read from the card
+            byte[][][] raw = new byte[2][threads][bandBytes];
+            for (int i = 0; i < threads; i++) task[i] = new BandTask(j, jw.newBand());
+            skipFully(fin, info.dataOffset + (long) rawW * cropT);
+            Future<?>[] fut = new Future<?>[threads];
+            int next = 0;                               // the next band to read
+            long tIo = System.nanoTime();
+            int have = readGroup(fin, raw[0], next, bands, j);
+            nsIo += System.nanoTime() - tIo;
+            next += have;
+            int first = 0;                              // the first band of the group in hand
+            for (int g = 0; have > 0; g++) {
+                for (int i = 0; i < have; i++) {
+                    task[i].set(raw[g & 1][i], first + i);
+                    if (pool != null) fut[i] = pool.submit(task[i]);
+                }
+                tIo = System.nanoTime();
+                int ahead = readGroup(fin, raw[(g + 1) & 1], next, bands, j);
+                nsIo += System.nanoTime() - tIo;
+                next += ahead;
+                for (int i = 0; i < have; i++) {
+                    if (pool != null) await(fut[i]);
+                    else task[i].run();
+                    tIo = System.nanoTime();
+                    jw.writeSegment(task[i].enc.data(), task[i].jpegLen, task[i].rows);
+                    nsIo += System.nanoTime() - tIo;
+                }
+                first += have;
+                have = ahead;
+                if (w != null) {
+                    if (w.cancelled()) throw new Cancelled();
+                    w.progress(STAGE_DEVELOPING, Math.min(1000, first * 16 * 1000 / outH));
+                }
+            }
+            jw.finish();
+            ok = true;
+        } finally {
+            if (!ok && pool != null) {
+                // bands still being developed must stop before their buffers and the files go
+                pool.shutdownNow();
+                try {
+                    pool.awaitTermination(20, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            try {
+                fin.close();
+            } catch (IOException ignored) {
+            }
+            try {
+                os.close();
+            } catch (IOException e) {
+                ok = false;
+            }
+            if (!ok) tmp.delete();
+        }
+        if (out.exists() && !out.delete()) throw new IOException("cannot replace " + out.getName());
+        if (!tmp.renameTo(out)) throw new IOException("cannot rename " + tmp.getName());
+        if (w != null) w.progress(STAGE_DONE, 1000);
+        Result res = new Result();
+        res.width = outW;
+        res.height = outH;
+        res.ev = ev;
+        res.threads = threads;
+        res.readMs = tRead - t0;
+        res.totalMs = System.currentTimeMillis() - t0;
+        res.ioMs = nsIo / 1000000L;
+        for (int i = 0; i < threads; i++) {
+            res.decodeMs += task[i].nsDecode / 1000000L;
+            res.pixelMs += task[i].nsPixel / 1000000L;
+            res.jpegMs += task[i].nsJpeg / 1000000L;
+        }
+        return res;
+    }
+
+    /** Waits for a piece of work on the pool; what it threw is thrown here. */
+    private static void await(Future<?> f) throws IOException {
+        try {
+            f.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Cancelled();
+        } catch (ExecutionException e) {
+            Throwable c = e.getCause();
+            if (c instanceof OutOfMemoryError) throw (OutOfMemoryError) c;
+            if (c instanceof RuntimeException) throw (RuntimeException) c;
+            if (c instanceof IOException) throw (IOException) c;
+            throw new IOException("developing failed: " + c);
+        }
+    }
+
+    /** Reads the raw rows of up to buf.length bands, starting at band next; returns how many it read. */
+    private static int readGroup(InputStream in, byte[][] buf, int next, int bands, Job j) throws IOException {
+        int n = 0;
+        while (n < buf.length && next + n < bands) {
+            int rows = Math.min(16, j.outH - (next + n) * 16);
+            int want = rows * j.scale * j.rawW;
+            int got = 0;
+            while (got < want) {
+                int r = in.read(buf[n], got, want - got);
+                if (r < 0) throw new IOException("unexpected end of raw data");
+                got += r;
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** What every band of a frame shares. Read-only once the second reading starts. */
+    private static final class Job {
+        int rawW, cropL, scale, q, norm, shift, outW, outH;
+        int[] curve;
+        short[] tabR, tabG, tabB;
+        final int[] m = new int[9];
+        int clip, gain, thr, halR, halG, halB;
+        int[] glow;
+        short[] cin;
+        int[] lut;
+        int[] vx;
+        byte[] gcell, gfrac;
+        boolean[][] stamp;
+        int stampX0, stampY0;
+        int grainS, kq, knorm, seed;
+        boolean mono;
+    }
+
+    /** The start of a row's run of grain draws: the same whichever thread draws it. */
+    private static int rowSeed(int seed, int y) {
+        int h = seed ^ (y * 0x9E3779B1);
+        h ^= h >>> 15;
+        h *= 0x85EBCA6B;
+        h ^= h >>> 13;
+        h *= 0xC2B2AE35;
+        h ^= h >>> 16;
+        return h == 0 ? 0x2545F491 : h;
+    }
+
+    /** Develops one band of 16 print rows from its raw rows and encodes it as a JPEG restart interval. */
+    private static final class BandTask implements Runnable {
+        private final Job j;
+        final JpegWriter.Band enc;
+        private final Arw2Decoder dec;
+        private final int[] row0, row1, acc, fr, fg, fb, rgb, grow;
+        private final short[] up;
+        private byte[] raw;
+        private int band;
+        int rows;
+        int jpegLen;
+        long nsDecode, nsPixel, nsJpeg;
+
+        BandTask(Job j, JpegWriter.Band enc) {
+            this.j = j;
+            this.enc = enc;
+            dec = new Arw2Decoder(j.rawW, j.curve);
+            row0 = new int[j.rawW];
+            row1 = new int[j.rawW];
+            acc = j.q > 1 ? new int[j.outW * 3] : null;
+            fr = new int[j.outW];
+            fg = new int[j.outW];
+            fb = new int[j.outW];
+            rgb = new int[j.outW * 16];
+            grow = new int[GW];
+            up = new short[j.outW * 4];         // the row above's draws: shared, r, g, b
+        }
+
+        void set(byte[] raw, int band) {
+            this.raw = raw;
+            this.band = band;
+            this.rows = Math.min(16, j.outH - band * 16);
+        }
+
+        public void run() {
+            final Job j = this.j;
+            final int outW = j.outW, outH = j.outH, rawW = j.rawW, cropL = j.cropL, scale = j.scale, q = j.q;
+            final int[] row0 = this.row0, row1 = this.row1, fr = this.fr, fg = this.fg, fb = this.fb;
+            final int[] rgb = this.rgb, grow = this.grow, vx = j.vx, lut = j.lut, glow = j.glow;
+            final short[] tabR = j.tabR, tabG = j.tabG, tabB = j.tabB, cin = j.cin, up = this.up;
+            final byte[] gcell = j.gcell, gfrac = j.gfrac;
+            final int m0 = j.m[0], m1 = j.m[1], m2 = j.m[2], m3 = j.m[3], m4 = j.m[4], m5 = j.m[5];
+            final int m6 = j.m[6], m7 = j.m[7], m8 = j.m[8];
+            final int clip = j.clip, gain = j.gain, thr = j.thr, halR = j.halR, halG = j.halG, halB = j.halB;
+            final int grainS = j.grainS, kq = j.kq, knorm = j.knorm;
+            final boolean mono = j.mono;
+            final int[] grainW = GRAIN_W;
+            final int y0 = band * 16;
+            long tDec = 0, tPix = 0;
+            int off = 0;
+
+            // the row above this band's first: its grain draws again, so the clumps cross the band's edge
+            if (grainS != 0) {
+                if (y0 == 0) {
+                    java.util.Arrays.fill(up, (short) 0);
+                } else {
+                    int s = rowSeed(j.seed, y0 - 1);
+                    for (int x = 0, u4 = 0; x < outW; x++, u4 += 4) {
+                        s ^= s << 13;
+                        s ^= s >>> 17;
+                        s ^= s << 5;
+                        up[u4] = (short) (s >> 21);
+                        if (!mono) {
+                            s ^= s << 13;
+                            s ^= s >>> 17;
+                            s ^= s << 5;
+                            up[u4 + 1] = (short) (s >> 21);
+                            up[u4 + 2] = (short) ((s << 11) >> 21);
+                            up[u4 + 3] = (short) ((s << 22) >> 21);
                         }
-                        acc[a] += r;
-                        acc[a + 1] += g;
-                        acc[a + 2] += b;
                     }
                 }
-                // this row's place on the glow grid
+            }
+
+            for (int yy = 0; yy < rows; yy++) {
+                final int y = y0 + yy;
+                long t = System.nanoTime();
+                // ---- raw rows to white-balanced camera colour, one value a print pixel
+                if (q == 1) {
+                    dec.decodeRowAt(raw, off, row0);
+                    dec.decodeRowAt(raw, off + rawW, row1);
+                    off += 2 * rawW;
+                    long t1 = System.nanoTime();
+                    tDec += t1 - t;
+                    t = t1;
+                    for (int x = 0, c = cropL; x < outW; x++, c += 2) {
+                        fr[x] = tabR[row0[c]];
+                        fg[x] = tabG[row0[c + 1] + row1[c]];
+                        fb[x] = tabB[row1[c + 1]];
+                    }
+                } else {
+                    final int[] acc = this.acc;
+                    java.util.Arrays.fill(acc, 0);
+                    for (int kk = 0; kk < q; kk++) {
+                        long ta = System.nanoTime();
+                        dec.decodeRowAt(raw, off, row0);
+                        dec.decodeRowAt(raw, off + rawW, row1);
+                        off += 2 * rawW;
+                        long tb = System.nanoTime();
+                        tDec += tb - ta;
+                        t += tb - ta;                   // the pixel clock does not count the decoding
+                        for (int x = 0, a = 0; x < outW; x++, a += 3) {
+                            int c = cropL + x * scale;
+                            int r = 0, g = 0, b = 0;
+                            for (int i = 0; i < q; i++, c += 2) {
+                                r += row0[c];
+                                g += row0[c + 1] + row1[c];
+                                b += row1[c + 1];
+                            }
+                            acc[a] += r;
+                            acc[a + 1] += g;
+                            acc[a + 2] += b;
+                        }
+                    }
+                    final int sh = j.shift, norm = j.norm;
+                    if (sh >= 0) {
+                        for (int x = 0, a = 0; x < outW; x++, a += 3) {
+                            fr[x] = tabR[acc[a] >> sh];
+                            fg[x] = tabG[acc[a + 1] >> sh];
+                            fb[x] = tabB[acc[a + 2] >> sh];
+                        }
+                    } else {
+                        for (int x = 0, a = 0; x < outW; x++, a += 3) {
+                            fr[x] = tabR[acc[a] / norm];
+                            fg[x] = tabG[acc[a + 1] / norm];
+                            fb[x] = tabB[acc[a + 2] / norm];
+                        }
+                    }
+                }
+
+                // ---- this row's place on the glow grid
                 if (glow != null) {
                     float g = (y + 0.5f) * GH / outH - 0.5f;
                     int c = (int) Math.floor(g);
@@ -373,25 +720,23 @@ public final class FilmDeveloper {
                     }
                 }
                 float fy = (y + 0.5f) * 2f / outH - 1f;
-                int vy = 4096 - (int) (0.06f * fy * fy * 4096f);
-                int bi = (y & 15) * outW;
-                boolean[] srow = stamp != null && y >= stampY0 && y < stampY0 + stamp.length ? stamp[y - stampY0] : null;
+                final int vy = 4096 - (int) (0.06f * fy * fy * 4096f);
+                final int bi = yy * outW;
+                int seed = rowSeed(j.seed, y);
                 int left = 0, leftR = 0, leftG = 0, leftB = 0;
-                for (int x = 0, a = 0; x < outW; x++, a += 3) {
-                    int rr = (int) ((long) (acc[a] - norm * black) * 4096 / ((long) norm * range));
-                    int gg = (int) ((long) (acc[a + 1] - 2 * norm * black) * 2048 / ((long) norm * range));
-                    int bb = (int) ((long) (acc[a + 2] - norm * black) * 4096 / ((long) norm * range));
-                    rr = rr * wbR >> 10;
-                    bb = bb * wbB >> 10;
-                    rr = rr < 0 ? 0 : (rr > clip ? clip : rr);
-                    gg = gg < 0 ? 0 : (gg > clip ? clip : gg);
-                    bb = bb < 0 ? 0 : (bb > clip ? clip : bb);
-                    int lr = (m[0] * rr + m[1] * gg + m[2] * bb) >> 12;
-                    int lg = (m[3] * rr + m[4] * gg + m[5] * bb) >> 12;
-                    int lb = (m[6] * rr + m[7] * gg + m[8] * bb) >> 12;
-                    lr = expose(lr < 0 ? 0 : (lr > clip ? clip : lr), gain);
-                    lg = expose(lg < 0 ? 0 : (lg > clip ? clip : lg), gain);
-                    lb = expose(lb < 0 ? 0 : (lb > clip ? clip : lb), gain);
+
+                for (int x = 0; x < outW; x++) {
+                    int rr = fr[x], gg = fg[x], bb = fb[x];
+                    // camera colour to linear sRGB, then the scanner's exposure (cut at 16 times white)
+                    int lr = (m0 * rr + m1 * gg + m2 * bb) >> 12;
+                    int lg = (m3 * rr + m4 * gg + m5 * bb) >> 12;
+                    int lb = (m6 * rr + m7 * gg + m8 * bb) >> 12;
+                    lr = lr < 0 ? 0 : ((lr > clip ? clip : lr) * gain >> 12);
+                    lg = lg < 0 ? 0 : ((lg > clip ? clip : lg) * gain >> 12);
+                    lb = lb < 0 ? 0 : ((lb > clip ? clip : lb) * gain >> 12);
+                    if (lr > 65535) lr = 65535;
+                    if (lg > 65535) lg = 65535;
+                    if (lb > 65535) lb = 65535;
                     int vig = vy - vx[x];
                     int pr, pg, pb;
                     if (glow != null) {
@@ -402,26 +747,59 @@ public final class FilmDeveloper {
                             gl -= own;
                             if (gl < 0) gl = 0;
                         }
-                        pr = ((lr * vig) >> 12) + ((gl * hal[0]) >> 8);
-                        pg = ((lg * vig) >> 12) + ((gl * hal[1]) >> 8);
-                        pb = ((lb * vig) >> 12) + ((gl * hal[2]) >> 8);
+                        pr = ((lr * vig) >> 12) + ((gl * halR) >> 8);
+                        pg = ((lg * vig) >> 12) + ((gl * halG) >> 8);
+                        pb = ((lb * vig) >> 12) + ((gl * halB) >> 8);
                     } else {
                         pr = (lr * vig) >> 12;
                         pg = (lg * vig) >> 12;
                         pb = (lb * vig) >> 12;
                     }
-                    int rgb = lookup(lut, cin[cinIndex(pr)], cin[cinIndex(pg)], cin[cinIndex(pb)]);
+                    // linear light to the table's Cineon position, in 1/256 of a cell
+                    pr = cin[pr < 4096 ? (pr < 0 ? 0 : pr) : (pr > 65535 ? 7936 : 4096 + ((pr - 4096) >> 4))];
+                    pg = cin[pg < 4096 ? (pg < 0 ? 0 : pg) : (pg > 65535 ? 7936 : 4096 + ((pg - 4096) >> 4))];
+                    pb = cin[pb < 4096 ? (pb < 0 ? 0 : pb) : (pb > 65535 ? 7936 : 4096 + ((pb - 4096) >> 4))];
+                    // the table, through the tetrahedron the point is in
+                    int fR = pr & 255, fG = pg & 255, fB = pb & 255;
+                    int p = ((pb >> 8) * GRID + (pg >> 8)) * GRID + (pr >> 8);
+                    int o1, o2, w0, w1, w2, w3;
+                    if (fR >= fG) {
+                        if (fG >= fB) {
+                            o1 = 1; o2 = 1 + GRID; w0 = 256 - fR; w1 = fR - fG; w2 = fG - fB; w3 = fB;
+                        } else if (fR >= fB) {
+                            o1 = 1; o2 = 1 + GRID * GRID; w0 = 256 - fR; w1 = fR - fB; w2 = fB - fG; w3 = fG;
+                        } else {
+                            o1 = GRID * GRID; o2 = 1 + GRID * GRID; w0 = 256 - fB; w1 = fB - fR; w2 = fR - fG; w3 = fG;
+                        }
+                    } else {
+                        if (fB >= fG) {
+                            o1 = GRID * GRID; o2 = GRID + GRID * GRID; w0 = 256 - fB; w1 = fB - fG; w2 = fG - fR;
+                            w3 = fR;
+                        } else if (fB >= fR) {
+                            o1 = GRID; o2 = GRID + GRID * GRID; w0 = 256 - fG; w1 = fG - fB; w2 = fB - fR; w3 = fR;
+                        } else {
+                            o1 = GRID; o2 = 1 + GRID; w0 = 256 - fG; w1 = fG - fR; w2 = fR - fB; w3 = fB;
+                        }
+                    }
+                    int c0 = lut[p], c1 = lut[p + o1], c2 = lut[p + o2], c3 = lut[p + 1 + GRID + GRID * GRID];
+                    // red and blue together in one word, green in another
+                    int rbv = ((w0 * (c0 & 0xff00ff) + w1 * (c1 & 0xff00ff) + w2 * (c2 & 0xff00ff)
+                            + w3 * (c3 & 0xff00ff) + 0x800080) >>> 8) & 0xff00ff;
+                    int gv = ((w0 * (c0 & 0xff00) + w1 * (c1 & 0xff00) + w2 * (c2 & 0xff00)
+                            + w3 * (c3 & 0xff00) + 0x8000) >>> 8) & 0xff00;
+                    int px = rbv | gv;
+
                     if (grainS != 0) {
-                        int cr = (rgb >> 16) & 0xff, cg = (rgb >> 8) & 0xff, cb = rgb & 0xff;
+                        int cr = px >> 16, cg = gv >> 8, cb = px & 0xff;
                         int l = (77 * cr + 150 * cg + 29 * cb) >> 8;
                         int li = l >> 5, lf = l & 31;
-                        int wgt = (GRAIN_W[li] * (32 - lf) + GRAIN_W[li + 1] * lf) >> 5;       // 0..256
-                        int amp = grainS * wgt >> 8;                                           // strength x256
+                        int wgt = (grainW[li] * (32 - lf) + grainW[li + 1] * lf) >> 5;        // 0..256
+                        int amp = grainS * wgt >> 8;                                          // strength x256
                         seed ^= seed << 13;
                         seed ^= seed >>> 17;
                         seed ^= seed << 5;
-                        int ns = (seed >> 21);                                                 // -1024..1023
-                        int u4 = x * 4;
+                        int ns = seed >> 21;                                                  // -1024..1023
+                        int u4 = x << 2;
                         int sShared = ((ns + ((kq * (left + up[u4])) >> 8)) * knorm) >> 8;
                         left = ns;
                         up[u4] = (short) ns;
@@ -434,7 +812,7 @@ public final class FilmDeveloper {
                             seed ^= seed << 13;
                             seed ^= seed >>> 17;
                             seed ^= seed << 5;
-                            int n1 = (seed >> 21), n2 = ((seed << 11) >> 21), n3 = ((seed << 5) >> 21);
+                            int n1 = seed >> 21, n2 = (seed << 11) >> 21, n3 = (seed << 22) >> 21;
                             int s1 = ((n1 + ((kq * (leftR + up[u4 + 1])) >> 8)) * knorm) >> 8;
                             int s2 = ((n2 + ((kq * (leftG + up[u4 + 2])) >> 8)) * knorm) >> 8;
                             int s3 = ((n3 + ((kq * (leftB + up[u4 + 3])) >> 8)) * knorm) >> 8;
@@ -451,50 +829,34 @@ public final class FilmDeveloper {
                         cr = cr < 0 ? 0 : (cr > 255 ? 255 : cr);
                         cg = cg < 0 ? 0 : (cg > 255 ? 255 : cg);
                         cb = cb < 0 ? 0 : (cb > 255 ? 255 : cb);
-                        rgb = cr << 16 | cg << 8 | cb;
+                        px = cr << 16 | cg << 8 | cb;
                     }
-                    if (srow != null && x >= stampX0 && x - stampX0 < srow.length && srow[x - stampX0]) {
-                        // the data back's orange lamp, burnt over the picture
-                        int cr = (rgb >> 16) & 0xff, cg = (rgb >> 8) & 0xff, cb = rgb & 0xff;
+                    rgb[bi + x] = px;
+                }
+
+                // ---- the date in the corner: the data back's orange lamp, burnt over the picture
+                final boolean[][] stamp = j.stamp;
+                if (stamp != null && y >= j.stampY0 && y < j.stampY0 + stamp.length) {
+                    boolean[] srow = stamp[y - j.stampY0];
+                    for (int i = 0; i < srow.length; i++) {
+                        int x = j.stampX0 + i;
+                        if (!srow[i] || x < 0 || x >= outW) continue;
+                        int px = rgb[bi + x];
+                        int cr = (px >> 16) & 0xff, cg = (px >> 8) & 0xff, cb = px & 0xff;
                         cr = cr + ((255 - cr) * 240 >> 8);
                         cg = cg + ((150 - cg) * 215 >> 8);
                         cb = cb + ((40 - cb) * 215 >> 8);
-                        rgb = cr << 16 | cg << 8 | cb;
-                    }
-                    band[bi + x] = rgb;
-                }
-                if ((y & 15) == 15 || y == outH - 1) {
-                    jw.writeBand(band, (y & 15) + 1);
-                    if (w != null) {
-                        if (w.cancelled()) throw new Cancelled();
-                        w.progress(STAGE_DEVELOPING, (y + 1) * 1000 / outH);
+                        rgb[bi + x] = cr << 16 | cg << 8 | cb;
                     }
                 }
+                tPix += System.nanoTime() - t;
             }
-            jw.finish();
-            ok = true;
-        } finally {
-            try {
-                in.close();
-            } catch (IOException ignored) {
-            }
-            try {
-                os.close();
-            } catch (IOException e) {
-                ok = false;
-            }
-            if (!ok) tmp.delete();
+            long t = System.nanoTime();
+            jpegLen = enc.encode(rgb, rows);
+            nsJpeg += System.nanoTime() - t;
+            nsDecode += tDec;
+            nsPixel += tPix;
         }
-        if (out.exists() && !out.delete()) throw new IOException("cannot replace " + out.getName());
-        if (!tmp.renameTo(out)) throw new IOException("cannot rename " + tmp.getName());
-        if (w != null) w.progress(STAGE_DONE, 1000);
-        Result res = new Result();
-        res.width = outW;
-        res.height = outH;
-        res.ev = ev;
-        res.readMs = tRead - t0;
-        res.totalMs = System.currentTimeMillis() - t0;
-        return res;
     }
 
     /** "R001_F01.JPG" -> "R001_F01.TMP" (8.3 names only on the card). */
@@ -528,11 +890,14 @@ public final class FilmDeveloper {
         return t;
     }
 
-    /** The table read through the tetrahedron the point is in; positions in 1/256 of a cell. */
-    private static int lookup(byte[] lut, int pr, int pg, int pb) {
+    /**
+     * The table (a point's 0xRRGGBB in each word) read through the tetrahedron the point is in; positions in
+     * 1/256 of a cell. The band loop has this written out in line; this one draws the small preview.
+     */
+    private static int lookup(int[] lut, int pr, int pg, int pb) {
         int fr = pr & 255, fg = pg & 255, fb = pb & 255;
-        int p = (((pb >> 8) * GRID + (pg >> 8)) * GRID + (pr >> 8)) * 3;
-        final int R = 3, G = 3 * GRID, B = 3 * GRID * GRID;
+        int p = ((pb >> 8) * GRID + (pg >> 8)) * GRID + (pr >> 8);
+        final int R = 1, G = GRID, B = GRID * GRID;
         int o1, o2, w0, w1, w2, w3;
         if (fr >= fg) {
             if (fg >= fb) {
@@ -551,14 +916,12 @@ public final class FilmDeveloper {
                 o1 = G; o2 = R + G; w0 = 256 - fg; w1 = fg - fr; w2 = fr - fb; w3 = fb;
             }
         }
-        final int o3 = R + G + B;
-        int r = (w0 * (lut[p] & 0xff) + w1 * (lut[p + o1] & 0xff) + w2 * (lut[p + o2] & 0xff)
-                + w3 * (lut[p + o3] & 0xff) + 128) >> 8;
-        int g = (w0 * (lut[p + 1] & 0xff) + w1 * (lut[p + o1 + 1] & 0xff) + w2 * (lut[p + o2 + 1] & 0xff)
-                + w3 * (lut[p + o3 + 1] & 0xff) + 128) >> 8;
-        int b = (w0 * (lut[p + 2] & 0xff) + w1 * (lut[p + o1 + 2] & 0xff) + w2 * (lut[p + o2 + 2] & 0xff)
-                + w3 * (lut[p + o3 + 2] & 0xff) + 128) >> 8;
-        return r << 16 | g << 8 | b;
+        int c0 = lut[p], c1 = lut[p + o1], c2 = lut[p + o2], c3 = lut[p + R + G + B];
+        int rb = ((w0 * (c0 & 0xff00ff) + w1 * (c1 & 0xff00ff) + w2 * (c2 & 0xff00ff) + w3 * (c3 & 0xff00ff)
+                + 0x800080) >>> 8) & 0xff00ff;
+        int g = ((w0 * (c0 & 0xff00) + w1 * (c1 & 0xff00) + w2 * (c2 & 0xff00) + w3 * (c3 & 0xff00)
+                + 0x8000) >>> 8) & 0xff00;
+        return rb | g;
     }
 
     /** Two passes of [1 2 1] each way. */

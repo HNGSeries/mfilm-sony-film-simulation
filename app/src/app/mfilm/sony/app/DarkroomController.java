@@ -1,11 +1,6 @@
 package app.mfilm.sony.app;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.media.ExifInterface;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.view.WindowManager;
@@ -38,7 +33,7 @@ import app.mfilm.sony.roll.RollLog;
  * frame in hand; developing it again later skips the prints that already exist.
  */
 final class DarkroomController {
-    /** A Medium print is about 2 MB; developing does not start, or stops, when the card has less than this. */
+    /** A Medium print is about 1.5 MB; developing does not start, or stops, when the card has less than this. */
     private static final long MIN_FREE_MB = 60L;
     private static final long UI_STEP_MS = 250L;
 
@@ -46,18 +41,16 @@ final class DarkroomController {
     private final MFilmOverlayView.UiModel m;
 
     private long listSeq;
-    private long printSeq;
     private volatile boolean devRunning;
     private volatile boolean devStopAsked;
     private volatile boolean devAbort;
     private MFilmOverlayView.DarkRoll devRoll;
-    private MFilmOverlayView.DarkRoll printRoll;
-    private File[] printFiles = new File[0];
-    private int printIndex;
+    private final PrintViewer viewer;
 
     DarkroomController(MFilmActivity activity, MFilmOverlayView.UiModel model) {
         a = activity;
         m = model;
+        viewer = new PrintViewer(activity, model);
     }
 
     boolean developing() {
@@ -181,7 +174,8 @@ final class DarkroomController {
                 }
                 break;
             case MFilmOverlayView.SCREEN_PRINTS:
-                printKey(keyCode, sc, rep);
+                if (rep == 0 && (A5000Keys.isPlayback(keyCode, sc) || A5000Keys.isMenu(keyCode, sc))) open();
+                else viewer.key(keyCode, sc, rep);
                 break;
             default:
                 break;
@@ -205,8 +199,7 @@ final class DarkroomController {
                 }
                 break;
             case MFilmOverlayView.SCREEN_PRINTS:
-                printSeq++;
-                open();
+                if (!viewer.back()) open();
                 break;
             default:
                 break;
@@ -411,7 +404,9 @@ final class DarkroomController {
                 made++;
                 workMs += SystemClock.uptimeMillis() - t0;
                 a.logger.info("darkroom: frame " + f.no + " -> " + out.getName() + " " + res.width + "x" + res.height
-                        + " ev=" + res.ev + " read=" + res.readMs + "ms total=" + res.totalMs + "ms");
+                        + " ev=" + res.ev + " read=" + res.readMs + "ms total=" + res.totalMs + "ms threads="
+                        + res.threads + " card=" + res.ioMs + "ms decode=" + res.decodeMs + "ms pixel=" + res.pixelMs
+                        + "ms jpeg=" + res.jpegMs + "ms");
             } catch (FilmDeveloper.Cancelled e) {
                 break;
             } catch (IOException e) {
@@ -547,129 +542,11 @@ final class DarkroomController {
             if (m.screen == MFilmOverlayView.SCREEN_DARK) say("No prints of Roll " + d.roll.rollId() + " yet: CTR develops it");
             return;
         }
-        printFiles = jpgs.toArray(new File[jpgs.size()]);
-        Arrays.sort(printFiles);
-        printRoll = d;
-        printIndex = 0;
-        m.printInfo = true;
+        File[] prints = jpgs.toArray(new File[jpgs.size()]);
+        Arrays.sort(prints);
+        String film = d.film != null ? d.film.displayName() : d.roll.filmKey;
         a.setScreen(MFilmOverlayView.SCREEN_PRINTS);
-        loadPrint();
-    }
-
-    private void printKey(int keyCode, int sc, int rep) {
-        int n = printFiles.length;
-        if (n == 0) return;
-        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
-            printIndex = (printIndex + n - 1) % n;
-            loadPrint();
-        } else if (A5000Keys.isRight(keyCode, sc) || A5000Keys.isDialNext(sc)) {
-            printIndex = (printIndex + 1) % n;
-            loadPrint();
-        } else if (rep != 0) {
-            return;
-        } else if (A5000Keys.isEnter(keyCode, sc) || A5000Keys.isUp(keyCode, sc) || A5000Keys.isDown(keyCode, sc)) {
-            m.printInfo = !m.printInfo;
-            a.redraw();
-        } else if (A5000Keys.isPlayback(keyCode, sc) || A5000Keys.isMenu(keyCode, sc)) {
-            back();
-        }
-    }
-
-    /** Shows print printIndex: its caption at once, the picture when it has been read (off the UI thread). */
-    private void loadPrint() {
-        final File f = printFiles[printIndex];
-        String film = printRoll != null && printRoll.film != null ? printRoll.film.displayName()
-                : (printRoll != null ? printRoll.roll.filmKey : "");
-        m.dPrintLeft = (printIndex + 1) + " / " + printFiles.length;
-        m.dPrintMid = (printRoll != null ? "Roll " + printRoll.roll.rollId() + " · " : "") + film + " · " + f.getName();
-        m.dPrintRight = "Print";
-        m.dPrintMsg = "Bringing up the print...";
-        a.redraw();
-        final long seq = ++printSeq;
-        final int vw = a.overlay.getWidth();
-        final int vh = a.overlay.getHeight();
-        final boolean to4 = Settings.get(a.storeState, Settings.SCREEN) == Settings.SCREEN_12BIT;
-        Thread t = new Thread(new Runnable() {
-            public void run() {
-                Bitmap b = null;
-                String msg = null;
-                try {
-                    b = decodePrint(f, vw, vh, to4);
-                    if (b == null) msg = "This print cannot be shown";
-                } catch (OutOfMemoryError e) {
-                    msg = "Not enough memory to show this print";
-                } catch (RuntimeException e) {
-                    msg = "This print cannot be shown";
-                }
-                final Bitmap pic = b;
-                final String say = msg;
-                a.ui.post(new Runnable() {
-                    public void run() {
-                        if (seq != printSeq || m.screen != MFilmOverlayView.SCREEN_PRINTS) {
-                            if (pic != null) pic.recycle();
-                            return;
-                        }
-                        Bitmap old = m.printBmp;
-                        m.printBmp = pic;
-                        if (old != null) old.recycle();
-                        m.dPrintMsg = say != null ? say : "";
-                        a.redraw();
-                    }
-                });
-            }
-        }, "mfilm-print");
-        t.start();
-    }
-
-    /**
-     * The print fitted to the screen, upright, in the framebuffer's squeezed pixels and (to4) its 16 levels.
-     * Read at a half or a quarter of its size, which is still more than the screen shows.
-     */
-    private static Bitmap decodePrint(File f, int vw, int vh, boolean to4) {
-        if (vw <= 0 || vh <= 0) return null;
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(f.getPath(), o);
-        if (o.outWidth <= 0 || o.outHeight <= 0) return null;
-        int sample = 1;
-        while (o.outWidth / (sample * 2) >= 640 && o.outHeight / (sample * 2) >= 420) sample *= 2;
-        BitmapFactory.Options o2 = new BitmapFactory.Options();
-        o2.inSampleSize = sample;
-        o2.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        o2.inDither = false;
-        Bitmap src = BitmapFactory.decodeFile(f.getPath(), o2);
-        if (src == null) return null;
-        int turn = 0;
-        try {
-            int or = new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
-            turn = or == 3 ? 180 : (or == 6 ? 90 : (or == 8 ? 270 : 0));
-        } catch (IOException ignored) {
-            // shown as stored
-        }
-        int sw = src.getWidth();
-        int sh = src.getHeight();
-        boolean side = turn == 90 || turn == 270;
-        float rw = side ? sh : sw;
-        float rh = side ? sw : sh;
-        float s = Math.min(854f / rw, 480f / rh);
-        int dw = Math.max(1, Math.round(rw * s * vw / 854f));
-        int dh = Math.max(1, Math.round(rh * s * vh / 480f));
-        Bitmap out;
-        try {
-            out = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888);
-        } catch (OutOfMemoryError e) {
-            src.recycle();
-            throw e;
-        }
-        Matrix mx = new Matrix();
-        mx.postTranslate(-sw / 2f, -sh / 2f);
-        mx.postRotate(turn);
-        mx.postScale(dw / rw, dh / rh);
-        mx.postTranslate(dw / 2f, dh / 2f);
-        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
-        new Canvas(out).drawBitmap(src, mx, p);
-        src.recycle();
-        return to4 ? Dither.copy4bit(out) : out;
+        viewer.open(prints, "Roll " + d.roll.rollId() + " \u00b7 " + film + " \u00b7 ");
     }
 
     // ------------------------------------------------------------ lifecycle
@@ -678,16 +555,12 @@ final class DarkroomController {
     void onPause() {
         devAbort = true;
         listSeq++;
-        printSeq++;
     }
 
     /** Called when a darkroom screen is left: its pictures are given back. */
     void leaving(int screen) {
         if (screen == MFilmOverlayView.SCREEN_PRINTS) {
-            printSeq++;
-            Bitmap old = m.printBmp;
-            m.printBmp = null;
-            if (old != null) old.recycle();
+            viewer.close();
         } else if (screen == MFilmOverlayView.SCREEN_DEVELOP) {
             Bitmap old = m.devPreview;
             m.devPreview = null;

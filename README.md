@@ -1,6 +1,6 @@
 # M-Film for Sony (PlayMemories Camera Apps bodies)
 
-First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.0 beta** (not yet run on a real a5000; see `docs/a5000-mfilm-0.1.0-beta-th.md`).
+First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.1 beta** (see `docs/a5000-mfilm-0.1.1-beta-th.md`; 0.1.0 beta ran on a real a5000, 0.1.1 not yet).
 
 ## What is here
 

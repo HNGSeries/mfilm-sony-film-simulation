@@ -404,7 +404,7 @@ public class RenderTest {
             m.printBmp = Dither.picture(px, size[0], size[1], fw, fh, false, true);
             m.dPrintLeft = "7 / 36";
             m.dPrintMid = "Roll 011 · Kodak Portra 400 · R011_F07.JPG";
-            m.dPrintRight = "Print";
+            m.dPrintRight = "CTR Zoom";
         });
 
         // ---- the cached layer against drawing everything
@@ -417,5 +417,51 @@ public class RenderTest {
             m.darkRolls = darkRolls();
             m.dDarkSub = "4 rolls to develop";
         });
+    }
+
+    /**
+     * The print viewer's reading: every JPEG in -DprintDir fitted, at 2x and at 4x in three places, as the
+     * camera's 640 x 480 framebuffer would get it. A file with an EXIF turn must come out upright.
+     */
+    @Test
+    public void printViews() throws Exception {
+        String dir = System.getProperty("printDir", "");
+        File[] fs = dir.length() > 0 ? new File(dir).listFiles((d, n) -> n.toUpperCase().endsWith(".JPG")) : null;
+        if (fs == null || fs.length == 0) {
+            System.out.println("VIEW skipped: no prints in -DprintDir");
+            return;
+        }
+        java.util.Arrays.sort(fs);
+        PrintViewer pv = new PrintViewer(null, null);
+        float[][] at = {{0.5f, 0.5f}, {0f, 0f}, {1f, 1f}};
+        int[] zooms = {1, 2, 4};
+        for (File f : fs) {
+            String base = f.getName().replace(".JPG", "").replace(".jpg", "");
+            for (int z : zooms) {
+                for (int k = 0; k < (z == 1 ? 1 : at.length); k++) {
+                    String[] note = new String[1];
+                    Bitmap b = pv.view(f, z, at[k][0], at[k][1], 640, 480, false, note);
+                    org.junit.Assert.assertNotNull(f.getName() + " zoom " + z, b);
+                    org.junit.Assert.assertTrue("fits the framebuffer", b.getWidth() <= 640 && b.getHeight() <= 480);
+                    // a zoomed view fills the screen's height, and its width too unless the print stands upright
+                    if (z > 1) org.junit.Assert.assertEquals("a zoomed view fills the screen", 480, b.getHeight());
+                    int mid = b.getPixel(b.getWidth() / 2, b.getHeight() / 2);
+                    int sumc = 0;
+                    for (int yy = 0; yy < b.getHeight(); yy += 16) for (int xx = 0; xx < b.getWidth(); xx += 16) {
+                        int px = b.getPixel(xx, yy);
+                        sumc += ((px >> 16) & 255) + ((px >> 8) & 255) + (px & 255);
+                    }
+                    org.junit.Assert.assertTrue(f.getName() + " zoom " + z + " is not a black picture", sumc > 0);
+                    System.out.println("VIEW " + f.getName() + " " + b.getWidth() + "x" + b.getHeight() + " " + note[0]);
+                    // as the LCD shows it: the framebuffer stretched to 854 wide
+                    Bitmap wide = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * 854f / 640f), b.getHeight(), true);
+                    out.mkdirs();
+                    File png = new File(out, "view-" + base + "-z" + z + (z == 1 ? "" : "-" + k) + ".png");
+                    try (FileOutputStream o = new FileOutputStream(png)) {
+                        wide.compress(Bitmap.CompressFormat.PNG, 100, o);
+                    }
+                }
+            }
+        }
     }
 }

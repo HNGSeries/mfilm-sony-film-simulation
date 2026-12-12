@@ -245,6 +245,7 @@ final class MFilmOverlayView extends View {
         boolean devStopping;
         Bitmap printBmp;
         String dPrintMsg = "";
+        boolean printBusy;
         boolean printInfo = true;
         String dPrintLeft = "";
         String dPrintMid = "";

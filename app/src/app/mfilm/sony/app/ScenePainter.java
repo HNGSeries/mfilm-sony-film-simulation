@@ -296,6 +296,12 @@ final class ScenePainter {
             pic.setColorFilter(null);
             pic.setAlpha(255);
             c.drawBitmap(b, null, dst, pic);
+            if (m.printBusy) {
+                // the next view is on its way: the one before stays up meanwhile, under a small label
+                v.rectFill(c, 327f, 16f, 527f, 48f, MFilmOverlayView.C_HUD_BAR);
+                v.text(18f, MFilmOverlayView.C_AMBER, true);
+                v.centered(c, "Loading...", 427f, 38f);
+            }
         } else {
             v.text(22f, MFilmOverlayView.C_TEXT2, true);
             v.centered(c, m.dPrintMsg, 427f, 236f);
