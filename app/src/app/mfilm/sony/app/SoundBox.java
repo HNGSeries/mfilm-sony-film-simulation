@@ -12,18 +12,17 @@ import java.io.InputStream;
 import app.mfilm.sony.roll.AppLogger;
 
 /**
- * M-Film's sounds: a roll being loaded and a roll being wound back (assets/sounds, made by
- * art/sounds/make_sounds.py). Settings > Sounds turns them off.
+ * M-Film's sounds: a roll being wound back (assets/sounds, made by art/sounds/make_sounds.py).
+ * Settings > Sounds turns them off. Loading a roll is silent for now.
  *
  * Played through Android's own AudioTrack on a thread of their own. Whether a camera's Android lets an
  * app reach its speaker is not something M-Film can know beforehand, so every step is allowed to fail:
  * a sound that cannot be played is skipped, and MFILM.LOG says why, once.
  */
 final class SoundBox {
-    static final int LOAD = 0;
-    static final int REWIND = 1;
-    static final int REWIND_SHORT = 2;
-    private static final String[] FILES = {"sounds/load.wav", "sounds/rewind.wav", "sounds/rewshort.wav"};
+    static final int REWIND = 0;
+    static final int REWIND_SHORT = 1;
+    private static final String[] FILES = {"sounds/rewind.wav", "sounds/rewshort.wav"};
 
     private final Context ctx;
     private final AppLogger log;

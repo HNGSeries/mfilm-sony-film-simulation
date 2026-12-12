@@ -977,7 +977,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     /**
-     * ENTER on the shelf with no roll in the camera: the film is seen (and heard) going in, then the roll
+     * ENTER on the shelf with no roll in the camera: the film is seen going in, then the roll
      * is opened. Keys are ignored meanwhile, as they are during a rewind.
      */
     private void beginLoad() {
@@ -997,7 +997,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 + RollStore.EXPOSURE_CHOICES[uiModel.expCursor] + " exposures";
         uiModel.shelfNote = null;
         uiModel.loading = true;
-        if (Settings.on(storeState, Settings.SOUND)) sounds.play(SoundBox.LOAD);
         redraw();
         ui.removeCallbacks(loadDoneTask);
         // Settings > Motion off: nothing moves, so the roll opens at once

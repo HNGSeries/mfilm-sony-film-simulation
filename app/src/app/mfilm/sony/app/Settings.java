@@ -75,7 +75,7 @@ final class Settings {
         {"P, A, S or M. The MOVIE button", "steps it while shooting."},
         {"A new roll sets the film's own ISO.", "Locked: it then cannot be changed."},
         {"Basic: a finished roll just closes.", "Realistic: watch it rewind first."},
-        {"Loading and rewinding a roll", "can be heard. Off is silent."},
+        {"Rewinding a roll can be heard.", "Off is silent."},
         {"Small 1364 x 908, Medium 2728 x 1816.", "A Medium print takes twice as long."},
         {"The day it was shot in the corner of", "each print. MOVIE redevelops a roll."},
         {"Film grain on the darkroom's prints,", "as strong as the stock's own."},

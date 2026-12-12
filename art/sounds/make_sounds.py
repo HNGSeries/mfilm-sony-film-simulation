@@ -1,16 +1,20 @@
-"""M-Film's two sounds, made from nothing but arithmetic (no recordings, so nothing to license):
+"""M-Film's sounds, made from nothing but arithmetic (no recordings, so nothing to license):
 
-    python3 art/sounds/make_sounds.py        -> app/assets/sounds/load.wav, rewind.wav, rewshort.wav
+    python3 art/sounds/make_sounds.py        -> app/assets/sounds/rewind.wav, rewshort.wav
 
-load.wav      the back closes, the motor takes the leader up three frames, the shutter cocks  (1.7 s)
 rewind.wav    the motor winds the roll back, faster as the spool fills; the leader slaps free    (2.6 s)
 rewshort.wav  the same in brief, for the Basic film mode, where there is no rewind to watch      (0.8 s)
 
 16-bit mono at 22.05 kHz. A camera's speaker is tiny, so everything lives between 700 Hz and 6 kHz.
 Needs numpy. The random seed is fixed: the same files come out every time.
+
+The loading sound (the back closes, the motor takes the leader up three frames, the shutter cocks, 1.7 s)
+was taken out of the app in 0.1.2 until a better one is made. It is still computed here, and written only
+with --with-load, so that the random numbers the rewind sounds draw, and so those files, stay as they were.
 """
 
 import struct
+import sys
 import wave
 from pathlib import Path
 
@@ -90,7 +94,7 @@ def finish(buf, name):
     print(f"{name}: {len(pcm) / SR:.2f} s, {len(pcm) * 2 + 44} bytes")
 
 
-def load():
+def load(write):
     buf = np.zeros(int(SR * 1.7))
     # the back door: a low clack and its latch
     add(buf, click(900, 3, 60, 1.0), 0.02)
@@ -104,7 +108,8 @@ def load():
     # the shutter cocks: frame 1 is ready
     add(buf, click(3400, 9, 25, 0.9), 1.42)
     add(buf, click(1200, 4, 50, 0.8), 1.45)
-    finish(buf, "load.wav")
+    if write:
+        finish(buf, "load.wav")
 
 
 def rewind(seconds, name):
@@ -122,6 +127,6 @@ def rewind(seconds, name):
 
 
 if __name__ == "__main__":
-    load()
+    load("--with-load" in sys.argv)
     rewind(2.6, "rewind.wav")
     rewind(0.8, "rewshort.wav")
