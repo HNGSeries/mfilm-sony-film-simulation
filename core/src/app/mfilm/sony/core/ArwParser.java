@@ -49,6 +49,8 @@ public final class ArwParser {
     private ArwParser() {
     }
 
+    private long firstIfd;
+
     public static ArwInfo parse(ByteSource src) throws IOException {
         ArwParser p = new ArwParser();
         p.run(src);
@@ -63,6 +65,7 @@ public final class ArwParser {
         if (src.u16(2) != 42) throw new IOException("bad TIFF magic");
 
         long ifd = src.u32(4);
+        firstIfd = ifd;
         while (ifd != 0 && visited.size() < MAX_IFDS) {
             ifd = parseIfd(src, ifd);
         }
@@ -112,6 +115,9 @@ public final class ArwParser {
                     break;
                 case TAG_MODEL:
                     if (info.model.length() == 0) info.model = src.ascii(valPos, (int) Math.min(count, 64));
+                    break;
+                case 0x0112:
+                    if (off == firstIfd) info.orientation = (int) num(src, valPos, type, 0);
                     break;
                 case TAG_WIDTH: width = (int) num(src, valPos, type, 0); break;
                 case TAG_HEIGHT: height = (int) num(src, valPos, type, 0); break;

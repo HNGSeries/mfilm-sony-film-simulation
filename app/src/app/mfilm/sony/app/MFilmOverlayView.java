@@ -2,6 +2,7 @@ package app.mfilm.sony.app;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
@@ -17,6 +18,10 @@ import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.view.View;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
 
@@ -63,52 +68,63 @@ final class MFilmOverlayView extends View {
     static final int SCREEN_ROLL = 2;
     static final int SCREEN_SETTINGS = 3;
     static final int SCREEN_SHOOTING = 4;
+    static final int SCREEN_BOOT = 5;
+    static final int SCREEN_DARK = 6;
+    static final int SCREEN_DEVELOP = 7;
+    static final int SCREEN_PRINTS = 8;
 
     static final int HOME_HERO = 0;
     static final int HOME_CHANGE = 1;
     static final int HOME_SETTINGS = 2;
     static final int HOME_EXIT = 3;
+    static final int HOME_DARK = 4;
+    static final int[] HOME_WITH_ROLL = {HOME_HERO, HOME_CHANGE, HOME_DARK, HOME_SETTINGS, HOME_EXIT};
+    static final int[] HOME_NO_ROLL = {HOME_HERO, HOME_DARK, HOME_SETTINGS, HOME_EXIT};
 
-    static final int SETTINGS_ROWS = 5;
-    static final int SETTINGS_HUD = 0;
-    static final int SETTINGS_MODE = 1;
+    /** Rows of Settings on screen at once (the list scrolls). */
+    static final int SETTINGS_VISIBLE = 7;
+    static final float SET_Y0 = 112f;
+    static final float SET_PITCH = 44f;
 
     static final int BANNER_INFO = 0;
     static final int BANNER_WARN = 1;
     static final int BANNER_AMBER = 2;
 
-    private static final float W = 854f;
-    private static final float H = 480f;
+    static final float W = 854f;
+    static final float H = 480f;
 
     // Design tokens (ui-spec-0.3.1 section 2)
-    private static final int C_BG = 0xFF0B0B0A;
-    private static final int C_PANEL = 0xFF141413;
-    private static final int C_PANEL_HI = 0xFF1C1B19;
-    private static final int C_LINE = 0xFF2B2A27;
-    private static final int C_LINE_STRONG = 0xFF3D3B37;
-    private static final int C_TEXT = 0xFFECE8E1;
-    private static final int C_TEXT2 = 0xFFB0A99F;
-    private static final int C_TEXT3 = 0xFF7A756E;
-    private static final int C_AMBER = 0xFFECA834;
-    private static final int C_AMBER_DIM = 0xFF9C6E20;
-    private static final int C_RED = 0xFFE0442F;
-    private static final int C_DIMMED = 0xFF5C5852;
-    private static final int C_KEYCAP = 0xFF4A4742;
-    private static final int C_HUD_BAR = 0xE60B0B0A;
-    private static final int C_SHEET = 0xFF161615;
-    private static final int C_SCRIM = 0x99000000;
-    private static final int C_EXP_CHIP = 0xFF221B0F;
-    private static final int C_ROLL_PILL = 0xFF1A1918;
-    private static final int C_SPOOL = 0xFF2C2B29;
-    private static final int C_LEADER = 0xFF3A2F26;
-    private static final int C_SLOT_EMPTY = 0xFF2A2926;
-    private static final int C_DIAL_INNER = 0xFF181817;
-    private static final int C_LABEL_BAND = 0xE6141413;
+    static final int C_BG = 0xFF0B0B0A;
+    /** The background on a 12-bit screen: a level the panel shows exactly, so dithered light fades into it. */
+    static final int C_BG_EXACT = 0xFF000000;
+    static final int C_PANEL = 0xFF141413;
+    /** Two 4-bit steps above the background and one above a panel, so a selection shows on a 12-bit screen. */
+    static final int C_PANEL_HI = 0xFF242321;
+    static final int C_LINE = 0xFF2B2A27;
+    static final int C_LINE_STRONG = 0xFF3D3B37;
+    static final int C_TEXT = 0xFFECE8E1;
+    static final int C_TEXT2 = 0xFFB0A99F;
+    static final int C_TEXT3 = 0xFF7A756E;
+    static final int C_AMBER = 0xFFECA834;
+    static final int C_AMBER_DIM = 0xFF9C6E20;
+    static final int C_RED = 0xFFE0442F;
+    static final int C_DIMMED = 0xFF5C5852;
+    static final int C_KEYCAP = 0xFF4A4742;
+    static final int C_HUD_BAR = 0xE60B0B0A;
+    static final int C_SHEET = 0xFF161615;
+    static final int C_SCRIM = 0x99000000;
+    static final int C_EXP_CHIP = 0xFF221B0F;
+    static final int C_ROLL_PILL = 0xFF1A1918;
+    static final int C_SPOOL = 0xFF2C2B29;
+    static final int C_LEADER = 0xFF3A2F26;
+    static final int C_SLOT_EMPTY = 0xFF2A2926;
+    static final int C_DIAL_INNER = 0xFF181817;
+    static final int C_LABEL_BAND = 0xE6141413;
 
-    private static final char UP = '▲';
-    private static final char DOWN = '▼';
-    private static final char LEFT = '◄';
-    private static final char RIGHT = '►';
+    static final char UP = '▲';
+    static final char DOWN = '▼';
+    static final char LEFT = '◄';
+    static final char RIGHT = '►';
 
     static final String[] NUM = new String[100];
 
@@ -116,45 +132,76 @@ final class MFilmOverlayView extends View {
         for (int i = 0; i < NUM.length; i++) NUM[i] = Integer.toString(i);
     }
 
-    private static final String[] SLOT_NAMES = {"SS", "F", "ISO", "EV"};
-    private static final String[] SETTINGS_LABELS = {
-        "Viewfinder HUD", "Shooting Mode", "Storage Quality", "Memory & Card", "About"
-    };
+    static final String[] SLOT_NAMES = {"SS", "F", "ISO", "EV"};
+    static final String[] SETTINGS_CAPS = new String[Settings.ROWS];
+
+    static {
+        for (int i = 0; i < Settings.ROWS; i++) SETTINGS_CAPS[i] = Settings.LABELS[i].toUpperCase(Locale.US);
+    }
+
     // Shelf carousel slots k = -3..3 (index k + 3); the two outer slots sit off-screen for the slide.
     // Values are the canister body width u; a 135 cartridge drawn by drawCanister is about 2u tall.
-    private static final float[] CAR_CX = {-40f, 120f, 262f, 427f, 592f, 734f, 894f};
-    private static final float[] CAR_U = {34f, 46f, 62f, 86f, 62f, 46f, 34f};
-    private static final float[] CAR_DIM = {255f, 166f, 89f, 0f, 89f, 166f, 255f};
-    private static final float SHELF_FLOOR = 266f;
+    static final float[] CAR_CX = {-40f, 120f, 262f, 427f, 592f, 734f, 894f};
+    static final float[] CAR_U = {34f, 46f, 62f, 86f, 62f, 46f, 34f};
+    static final float[] CAR_DIM = {255f, 166f, 89f, 0f, 89f, 166f, 255f};
+    static final float SHELF_FLOOR = 266f;
     static final int CAR_SLOTS = 7;
 
-    // Canister sprite sizes: the distinct CAR_U slot widths, largest first. A canister of width u is copied from
-    // the smallest sprite that is at least u wide, so a canister at rest is copied 1:1.
-    private static final float[] SPRITE_U = {86f, 62f, 46f, 34f};
-    private static final int SPRITE_SLOTS = 24;
-    /** Margin (logical px) around a canister sprite for anti-aliased edges. */
-    private static final float SPRITE_PAD = 2f;
-    private static final int DIM_STEPS = 32;
+    // Canister sprites. The pictures are drawn off the camera (art/canisters) and shipped in assets/cans, one
+    // per film and size, already squeezed for the 640x480 framebuffer, so a canister at rest is a plain copy.
+    // 0..2 are the shelf's slot widths, largest first: a shelf canister of width u is copied from the smallest
+    // of them that is at least u wide. Each carries the dimming of its slot (SPRITE_DIM), so nothing is blended
+    // at rest. 3 is the small one of the darkroom's list, 4 the one with its leader out on HOME.
+    static final float[] SPRITE_U = {86f, 62f, 46f, 28f, 76f};
+    static final String[] SPRITE_FILE = {"86", "62", "46", "28", "76l"};
+    static final int[] SPRITE_DIM = {0, 89, 166, 0, 0};
+    static final int SPRITE_LIST = 3;
+    static final int SPRITE_LEADER = 4;
+    static final int SPRITE_SLOTS = 24;
+    /** How the pictures in assets/cans are laid out (art/canisters/render.py box()). */
+    static final float ASSET_SX = 640f / 854f;
+    static final int ASSET_PAD = 2;
+    static final float CAN_LEFT = 0.56f;
+    static final float CAN_RIGHT = 0.72f;
+    static final float CAN_RIGHT_LEADER = 1.34f;
+    static final float CAN_FLOOR = 2.03f;
+    static final int DIM_STEPS = 32;
+    /** Set by the PC preview (tools/ui-preview) to read assets from a folder instead of the APK. */
+    static File assetDir;
 
     // Which parts of a screen a draw pass paints.
-    private static final int LAYER_ALL = 0;
-    private static final int LAYER_BG = 1;
-    private static final int LAYER_FG = 2;
+    static final int LAYER_ALL = 0;
+    static final int LAYER_BG = 1;
+    static final int LAYER_FG = 2;
 
     /** Target frame period. The next frame is posted FRAME_MS after the previous one started, not after it ended. */
-    private static final int FRAME_MS = 16;
+    static final int FRAME_MS = 16;
     /** Furthest the shelf may lag behind its cursor (in slots) when keys or the dial are pressed quickly. */
-    private static final float SHELF_MAX_LAG = 1.35f;
+    static final float SHELF_MAX_LAG = 1.35f;
 
     /** Number of rows on HOME for the current state. */
     static int homeItemCount(UiModel m) {
-        return hasRoll(m) ? 4 : 3;
+        return hasRoll(m) ? HOME_WITH_ROLL.length : HOME_NO_ROLL.length;
     }
 
     /** HOME_* id of row i (Change film only exists while a roll is loaded). */
     static int homeItem(UiModel m, int i) {
-        if (hasRoll(m)) return i;
-        return i == 0 ? HOME_HERO : (i == 1 ? HOME_SETTINGS : HOME_EXIT);
+        int[] rows = hasRoll(m) ? HOME_WITH_ROLL : HOME_NO_ROLL;
+        return rows[clamp(i, 0, rows.length - 1)];
+    }
+
+    /** A finished roll in the darkroom's list. */
+    static final class DarkRoll {
+        RollLog roll;
+        FilmCatalog.Film film;
+        String label = "";
+        String name = "";
+        String meta = "";
+        String status = "";
+        /** 0 waiting to be developed, 1 partly, 2 all developed, 3 cannot be (no RAW). */
+        int statusKind;
+        int raw;
+        int prints;
     }
 
     static boolean hasRoll(UiModel m) {
@@ -176,6 +223,33 @@ final class MFilmOverlayView extends View {
         boolean sheetThenLoad;
 
         int settingsCursor = 0;
+        int settingsTop = 0;
+
+        // Start-up mark and rewind
+        String dBootLine = "";
+        boolean rewinding;
+
+        // Darkroom: the rolls, the developing screen, the prints
+        List<DarkRoll> darkRolls;
+        int darkCursor;
+        int darkTop;
+        String dDarkSub = "";
+        String dDevTitle = "";
+        String dDevFrame = "";
+        String dDevStage = "";
+        Bitmap devPreview;
+        int devAlpha = 255;
+        int devPermille;
+        boolean devDone;
+        boolean devError;
+        boolean devStopping;
+        Bitmap printBmp;
+        String dPrintMsg = "";
+        boolean printInfo = true;
+        String dPrintLeft = "";
+        String dPrintMid = "";
+        String dPrintRight = "";
+        String displayInfo = "";
 
         // Exposure (mirrors SonyCameraController)
         boolean exposureLive;
@@ -240,6 +314,8 @@ final class MFilmOverlayView extends View {
         boolean dStorageRed;
         String dMemValue = "";
         String dAbout = "";
+        String dAboutMore = "";
+        final String[] dSet = new String[Settings.ROWS];
         String dModeLetter = "-";
         final String[] dSlot = {"--", "f/--", "ISO --", "±0.0"};
         String dCount = "0";
@@ -301,7 +377,7 @@ final class MFilmOverlayView extends View {
                     dFrameInfo[i] = f.jpegOnly ? (fs.length() > 0 ? fs + " [JPG]" : "[JPG]") : fs;
                 }
                 dSheetTitle = full ? ("Roll " + r.rollId() + " is finished") : ("Rewind Roll " + r.rollId() + "?");
-                dSheetBody = "Closes " + RollLog.fileNameFor(r.rollNumber) + " for Darkrooms. Photos in DCIM stay untouched.";
+                dSheetBody = "Closes " + RollLog.fileNameFor(r.rollNumber) + " for the darkroom. Photos in DCIM stay untouched.";
                 dSheetAction = sheetThenLoad ? "Rewind & Load" : "Rewind & New Roll";
                 int shot = r.shotCount();
                 dCount = shot < NUM.length ? NUM[shot] : Integer.toString(shot);
@@ -350,13 +426,21 @@ final class MFilmOverlayView extends View {
             dExpVal = Integer.toString(RollStore.EXPOSURE_CHOICES[clamp(expCursor, 0, RollStore.EXPOSURE_CHOICES.length - 1)]);
 
             // Settings
-            dHudValue = storeState != null && storeState.minimalHud ? "Minimal" : "Classic";
+            dHudValue = Settings.valueName(storeState, Settings.HUD);
             dModeValue = (expMode >= ExposureModel.MODE_M && expMode <= ExposureModel.MODE_P)
                     ? (ExposureModel.MODE_LETTERS[expMode] + " · " + ExposureModel.MODE_NAMES[expMode]) : "--";
             dStorageRed = jpegOnly;
             dStorageValue = jpegOnly ? "JPEG ONLY!" : storage;
             dMemValue = "Heap " + heapShort + " · " + dCard;
-            dAbout = uiPerf.length() > 0 ? versionText + " · " + uiPerf : "M-Film Sony " + versionText;
+            dAbout = versionText;
+            dAboutMore = uiPerf.length() > 0 ? uiPerf + " · " + displayInfo : displayInfo;
+            for (int i = 0; i < Settings.ROWS; i++) {
+                if (i == Settings.MODE) dSet[i] = dModeValue;
+                else if (i == Settings.STORAGE) dSet[i] = dStorageValue;
+                else if (i == Settings.MEMORY) dSet[i] = dMemValue;
+                else if (i == Settings.ABOUT) dSet[i] = dAbout;
+                else dSet[i] = Settings.valueName(storeState, i);
+            }
 
             // Shooting
             dModeLetter = ExposureModel.letter(expMode);
@@ -385,7 +469,7 @@ final class MFilmOverlayView extends View {
             }
         }
 
-        private static String storageLabel(String fmt) {
+        static String storageLabel(String fmt) {
             if (fmt == null) return "RAW+JPG";
             String f = fmt.toLowerCase(Locale.US);
             if (f.equals("rawjpeg")) return "RAW+JPG";
@@ -393,14 +477,14 @@ final class MFilmOverlayView extends View {
             return fmt.toUpperCase(Locale.US);
         }
 
-        private static String freeText(long mb) {
+        static String freeText(long mb) {
             if (mb >= 1024) return String.format(Locale.US, "%.1f GB free", mb / 1024.0);
             if (mb >= 0) return mb + " MB free";
             return "card ?";
         }
 
         /** "HP5 Plus 400" -> "HP5", "Portra 400" -> "Portra 400" (names up to 10 chars stay whole). */
-        private static String shortLabel(String name) {
+        static String shortLabel(String name) {
             if (name == null) return "";
             if (name.length() <= 10) return name;
             int sp = name.indexOf(' ');
@@ -408,7 +492,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private static final class HintSet {
+    static final class HintSet {
         final char[][] keys;
         final String[] labels;
 
@@ -423,132 +507,151 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private final UiModel m;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint dashed = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint previewSky = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF rect = new RectF();
-    private final Path path = new Path();
-    private final Path hexPath = new Path();
-    private final Path pointerPath = new Path();
-    private final Matrix matrix = new Matrix();
-    private final LinearGradient metalGrad;
-    private final LinearGradient cylGrad;
-    private final char[] oneChar = new char[1];
-    private final char[] digits = new char[8];
-    private final RectF rect2 = new RectF();
-    private final Path sil = new Path();
-    private final float[] carP = new float[CAR_SLOTS];
-    private final int[] carOrder = new int[CAR_SLOTS];
+    final UiModel m;
+    final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint dashed = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint previewSky = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint ramp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final RectF rect = new RectF();
+    final Path path = new Path();
+    final Path hexPath = new Path();
+    final Path pointerPath = new Path();
+    final Matrix matrix = new Matrix();
+    final LinearGradient metalGrad;
+    final LinearGradient cylGrad;
+    final char[] oneChar = new char[1];
+    final char[] digits = new char[8];
+    final RectF rect2 = new RectF();
+    final Path sil = new Path();
+    final float[] carP = new float[CAR_SLOTS];
+    final int[] carOrder = new int[CAR_SLOTS];
     /** Global alpha (0..255) applied by text() and the fill/stroke primitives, for fades. */
-    private int gAlpha = 255;
+    int gAlpha = 255;
+    final HudPainter hudP;
+    final ScenePainter scenes;
+    /** Settings.SCREEN_*: how gradients and pictures are brought to what the camera's screen can show. */
+    int screenMode = -1;
+    /** The background colour for that screen (C_BG, or C_BG_EXACT on a 12-bit one). */
+    int cBg = C_BG;
+    /** Sliding and fading are skipped (Settings > Motion off). */
+    boolean motionOff;
+    /** Run once when the start-up mark has played. */
+    Runnable bootDone;
+    boolean bootStarted;
+    boolean bootFired;
 
     // ---- Type (Barlow from app/assets/fonts, system font if an asset is missing)
-    private final Typeface fRegular;
-    private final Typeface fBold;
-    private final Typeface fCond;
-    private final String fontState;
+    final Typeface fRegular;
+    final Typeface fBold;
+    final Typeface fCond;
+    final String fontState;
 
     // ---- Cached layers (UI thread only)
     /** What the current draw pass paints: LAYER_ALL (no cache), LAYER_BG (into bgBmp) or LAYER_FG (over it). */
-    private int layer = LAYER_ALL;
-    private Bitmap bgBmp;
-    private Canvas bgCanvas;
-    private boolean bgValid;
-    private int bgKeyBuilt;
-    private boolean cacheFailed;
-    private final Paint bmpPaint = new Paint();
-    private long stBgBuilds;
+    int layer = LAYER_ALL;
+    Bitmap bgBmp;
+    Canvas bgCanvas;
+    boolean bgValid;
+    int bgKeyBuilt;
+    boolean cacheFailed;
+    /** Set by the PC preview to draw everything every frame, to compare with the cached layer. */
+    boolean noLayers;
+    final Paint bmpPaint = new Paint();
+    long stBgBuilds;
     // Canister sprites, least recently used slot is reused
-    private final FilmCatalog.Film[] spFilm = new FilmCatalog.Film[SPRITE_SLOTS];
-    private final int[] spSize = new int[SPRITE_SLOTS];
-    private final Bitmap[] spBmp = new Bitmap[SPRITE_SLOTS];
-    private final long[] spUsed = new long[SPRITE_SLOTS];
-    private long spClock;
-    private long stSprites;
-    private final Paint spPaint = new Paint();
+    final FilmCatalog.Film[] spFilm = new FilmCatalog.Film[SPRITE_SLOTS];
+    final int[] spSize = new int[SPRITE_SLOTS];
+    final Bitmap[] spBmp = new Bitmap[SPRITE_SLOTS];
+    final long[] spUsed = new long[SPRITE_SLOTS];
+    long spClock;
+    long stSprites;
+    final Paint spPaint = new Paint();
     /** Shelf depth dimming as a colour filter that blends a sprite toward the background, by DIM_STEPS levels. */
-    private final PorterDuffColorFilter[] dimFilter = new PorterDuffColorFilter[DIM_STEPS + 1];
-    private final RectF spDst = new RectF();
+    final PorterDuffColorFilter[] dimFilter = new PorterDuffColorFilter[DIM_STEPS + 1];
+    final RectF spDst = new RectF();
 
     // ---- Motion state (UI thread only; all times are SystemClock.uptimeMillis, 0 = idle)
-    private long frameNow;
-    private boolean animPending;
-    private boolean freeze;
+    long frameNow;
+    boolean animPending;
+    boolean freeze;
     // Area (logical 854x480 coords) that the running animations touch; only that part is redrawn next frame.
-    private final RectF dirty = new RectF();
-    private boolean dirtyAny;
-    private boolean dirtyFull;
-    private float shelfFrom;
+    final RectF dirty = new RectF();
+    boolean dirtyAny;
+    boolean dirtyFull;
+    float shelfFrom;
     // Frame-time statistics of animated frames, logged on pause and shown in Settings > About.
-    private long stFrames;
-    private long stDrawNs;
-    private long stMaxNs;
-    private long stAnimMs;
-    private long stBurstStart;
-    private boolean stInBurst;
-    private int pScreen = -1;
-    private int pFilmCursor;
-    private int pGroup;
-    private int pHome;
-    private int pSettings;
-    private int pFocus = ExposureModel.SLOT_NONE;
-    private int pMode = ExposureModel.MODE_UNKNOWN;
-    private int pShot = -1;
-    private int pRollNo = -1;
-    private boolean pSheet;
-    private boolean pPill;
-    private String pBanner;
-    private String pCount = "0";
-    private long tScreen;
-    private long tShelf;
-    private long tTab;
-    private long tHomeSel;
-    private long tSetSel;
-    private long tSheet;
-    private long tBanner;
-    private long tMode;
-    private long tSlot;
-    private long tPillIn;
-    private long tPillOut;
-    private long tCount;
-    private int shelfDir = 1;
-    private boolean homeSelValid;
-    private float homeSelTop;
-    private float homeSelBot;
-    private float homeFromTop;
-    private float homeFromBot;
-    private boolean setSelValid;
-    private float setSelY;
-    private float setFromY;
-    private boolean tabValid;
-    private float tabX;
-    private float tabFromX;
-    private float slotShown = -1f;
-    private float slotFrom = -1f;
-    private String countFrom;
-    private boolean countPending;
+    long stFrames;
+    long stDrawNs;
+    long stMaxNs;
+    long stAnimMs;
+    long stBurstStart;
+    boolean stInBurst;
+    int pScreen = -1;
+    int pFilmCursor;
+    int pGroup;
+    int pHome;
+    int pSettings;
+    int pFocus = ExposureModel.SLOT_NONE;
+    int pMode = ExposureModel.MODE_UNKNOWN;
+    int pShot = -1;
+    int pRollNo = -1;
+    boolean pSheet;
+    boolean pPill;
+    boolean pRewinding;
+    long tRewind;
+    String pBanner;
+    String pCount = "0";
+    long tScreen;
+    long tShelf;
+    long tTab;
+    long tHomeSel;
+    long tSetSel;
+    long tSheet;
+    long tBanner;
+    long tMode;
+    long tSlot;
+    long tPillIn;
+    long tPillOut;
+    long tCount;
+    int shelfDir = 1;
+    boolean homeSelValid;
+    float homeSelTop;
+    float homeSelBot;
+    float homeFromTop;
+    float homeFromBot;
+    boolean setSelValid;
+    float setSelY;
+    float setFromY;
+    boolean tabValid;
+    float tabX;
+    float tabFromX;
+    float slotShown = -1f;
+    float slotFrom = -1f;
+    String countFrom;
+    boolean countPending;
 
-    private final HintSet hintsHome = new HintSet(new String[] {
+    final HintSet hintsHome = new HintSet(new String[] {
         "" + UP + DOWN, "Select", "CTR", "Open", "PLAY", "Roll Log", "MENU/TRASH", "Camera"});
-    private final HintSet hintsShelf = new HintSet(new String[] {
+    final HintSet hintsShelf = new HintSet(new String[] {
         "" + LEFT + RIGHT + "/DIAL", "Film", "" + UP + DOWN, "Shelf", "PLAY", "Exp 12/24/36", "CTR", "Load", "TRASH", "Back"});
-    private final HintSet hintsShelfNoRoll = new HintSet(new String[] {
+    final HintSet hintsShelfNoRoll = new HintSet(new String[] {
         "" + LEFT + RIGHT + "/DIAL", "Film", "" + UP + DOWN, "Shelf", "PLAY", "Exp 12/24/36", "CTR", "Load", "TRASH", "Home"});
-    private final HintSet hintsRoll = new HintSet(new String[] {
+    final HintSet hintsRoll = new HintSet(new String[] {
         "CTR", "Rewind roll", "TRASH/MENU", "Back"});
-    private final HintSet hintsSettings = new HintSet(new String[] {
+    final HintSet hintsSettings = new HintSet(new String[] {
         "" + UP + DOWN, "Select", "" + LEFT + RIGHT + "/CTR", "Change", "TRASH/MENU", "Back"});
-    private final char[] keyCtr = "CTR".toCharArray();
-    private final char[] keyTrash = "TRASH".toCharArray();
+    final char[] keyCtr = "CTR".toCharArray();
+    final char[] keyTrash = "TRASH".toCharArray();
 
     MFilmOverlayView(Context ctx, UiModel model) {
         super(ctx);
         this.m = model;
+        hudP = new HudPainter(this, model);
+        scenes = new ScenePainter(this, model);
         Typeface reg = loadFont(ctx, "fonts/Barlow-Medium.ttf");
         Typeface bold = loadFont(ctx, "fonts/Barlow-SemiBold.ttf");
         Typeface cond = loadFont(ctx, "fonts/BarlowCondensed-SemiBold.ttf");
@@ -558,16 +661,7 @@ final class MFilmOverlayView extends View {
         fRegular = reg != null ? reg : Typeface.DEFAULT;
         fBold = bold != null ? bold : Typeface.DEFAULT_BOLD;
         fCond = cond != null ? cond : fBold;
-        bmpPaint.setDither(true);
-        spPaint.setDither(true);
-        // gradients are dithered (the camera shows 16-bit colour: 32 levels of red/blue, 64 of green)
-        glow.setDither(true);
-        previewSky.setDither(true);
-        shade.setDither(true);
-        for (int i = 1; i <= DIM_STEPS; i++) {
-            int a = Math.min(255, i * 256 / DIM_STEPS);
-            dimFilter[i] = new PorterDuffColorFilter((a << 24) | (C_BG & 0x00FFFFFF), PorterDuff.Mode.SRC_ATOP);
-        }
+        // dithering and the dimming filters are set up for the screen's colour depth in applyScreenMode()
         fill.setStyle(Paint.Style.FILL);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeWidth(1f);
@@ -585,6 +679,7 @@ final class MFilmOverlayView extends View {
                 new float[] {0f, 0.18f, 0.32f, 0.55f, 1f}, Shader.TileMode.CLAMP);
         glow.setShader(new RadialGradient(427f, 196f, 130f, 0x40ECA834, 0x00ECA834, Shader.TileMode.CLAMP));
         previewSky.setShader(new LinearGradient(0f, 164f, 0f, 320f, 0xFF3A4250, 0xFF1E1D1B, Shader.TileMode.CLAMP));
+        ramp.setShader(new LinearGradient(552f, 0f, 814f, 0f, 0xFF000000, 0xFF5A4630, Shader.TileMode.CLAMP));
 
         // 18x18 hexagon mark centred at (33, 23)
         for (int i = 0; i < 6; i++) {
@@ -601,8 +696,9 @@ final class MFilmOverlayView extends View {
         pointerPath.close();
     }
 
-    private static Typeface loadFont(Context ctx, String asset) {
+    static Typeface loadFont(Context ctx, String asset) {
         try {
+            if (assetDir != null) return Typeface.createFromFile(new File(assetDir, asset));
             return Typeface.createFromAsset(ctx.getAssets(), asset);
         } catch (RuntimeException e) {
             return null;
@@ -618,6 +714,8 @@ final class MFilmOverlayView extends View {
     void refresh() {
         if (m.screen == SCREEN_SETTINGS) m.uiPerf = perfShort();
         m.refreshDerived();
+        applyScreenMode();
+        motionOff = !Settings.on(m.storeState, Settings.MOTION);
         // paint any canister sprite the next slide needs now, before its start time is stamped, so the
         // first frame of the slide is not the one that pays for it (that frame used to jump)
         if (m.screen == SCREEN_SHELF) prewarmSprites();
@@ -627,10 +725,36 @@ final class MFilmOverlayView extends View {
     }
 
     /**
+     * Sets up for the screen's colour depth (Settings > Screen colour). The A5000 shows the app's layer with
+     * about 16 levels a channel, so by default (12-bit) the static layer and the sprites are full colour with
+     * their gradients dithered to those levels by {@link Dither}, on a background the panel shows exactly.
+     * 16-bit is what 0.3.5 did (an RGB_565 layer dithered by Skia); 24-bit dithers nothing.
+     */
+    void applyScreenMode() {
+        int mode = Settings.get(m.storeState, Settings.SCREEN);
+        if (mode == screenMode) return;
+        screenMode = mode;
+        cBg = mode == Settings.SCREEN_12BIT ? C_BG_EXACT : C_BG;
+        boolean skia = mode == Settings.SCREEN_16BIT;
+        bmpPaint.setDither(skia);
+        spPaint.setDither(skia);
+        glow.setDither(skia);
+        previewSky.setDither(skia);
+        ramp.setDither(skia);
+        shade.setDither(skia);
+        for (int i = 1; i <= DIM_STEPS; i++) {
+            int a = Math.min(255, i * 256 / DIM_STEPS);
+            dimFilter[i] = new PorterDuffColorFilter((a << 24) | (cBg & 0x00FFFFFF), PorterDuff.Mode.SRC_ATOP);
+        }
+        releaseBg();
+        releaseSprites();
+    }
+
+    /**
      * Hash of everything the cached background layer of the current screen shows. The layer is repainted only
      * when this changes, so the fields here must cover every value a LAYER_BG part reads.
      */
-    private int bgKey() {
+    int bgKey() {
         int h = m.screen;
         h = 31 * h + hs(m.dPill);
         h = 31 * h + (m.dPillRed ? 1 : 0);
@@ -662,9 +786,17 @@ final class MFilmOverlayView extends View {
                     h = 31 * h + hs(m.dFrameInfo[i]);
                 }
                 h = 31 * h + (m.sheetOpen ? 1 : 0);
+                h = 31 * h + (m.rewinding ? 1 : 0);
                 break;
             case SCREEN_SETTINGS:
-                h = 31 * h + (m.storeState != null && m.storeState.minimalHud ? 1 : 0);
+                h = 31 * h + m.settingsCursor;
+                h = 31 * h + Settings.hash(m.storeState);
+                for (int i = Settings.MODE; i < Settings.ROWS; i++) h = 31 * h + hs(m.dSet[i]);
+                h = 31 * h + hs(m.dAboutMore);
+                h = 31 * h + (m.dStorageRed ? 1 : 0);
+                break;
+            case SCREEN_DARK:
+                h = 31 * h + hs(m.dDarkSub);
                 break;
             default:
                 break;
@@ -672,19 +804,20 @@ final class MFilmOverlayView extends View {
         return h;
     }
 
-    private static int hs(String s) {
+    static int hs(String s) {
         return s != null ? s.hashCode() : 0;
     }
 
     /** False when the screen-sized layer Bitmap cannot be had (then everything is drawn every frame). */
-    private boolean ensureBg(int w, int h) {
+    boolean ensureBg(int w, int h) {
         if (cacheFailed) return false;
         if (bgBmp != null && bgBmp.getWidth() == w && bgBmp.getHeight() == h) return true;
         releaseBg();
         try {
-            // 16-bit like the A5000's display path: gradients are dithered to 565 levels while they are painted
-            // into it, so the glow and sky do not band into coloured rings, and copying it is a plain copy.
-            bgBmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+            // full colour, with Dither bringing the gradients to the screen's 16 levels (12-bit) or left as
+            // painted (24-bit); RGB_565 dithered by Skia as it is painted in the 16-bit mode
+            bgBmp = Bitmap.createBitmap(w, h, screenMode == Settings.SCREEN_16BIT
+                    ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888);
             bgCanvas = new Canvas(bgBmp);
             return true;
         } catch (OutOfMemoryError e) {
@@ -694,7 +827,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private void releaseBg() {
+    void releaseBg() {
         if (bgBmp != null) bgBmp.recycle();
         bgBmp = null;
         bgCanvas = null;
@@ -702,7 +835,7 @@ final class MFilmOverlayView extends View {
     }
 
     /** Paints the static layer of the current screen into bgBmp. */
-    private void buildBg(int w, int h) {
+    void buildBg(int w, int h) {
         Canvas bc = bgCanvas;
         bc.save();
         bc.scale(w / W, h / H);
@@ -711,12 +844,45 @@ final class MFilmOverlayView extends View {
         drawScreen(bc);
         layer = LAYER_ALL;
         bc.restore();
+        if (screenMode == Settings.SCREEN_12BIT) ditherBg(w, h);
         bgKeyBuilt = bgKey();
         bgValid = true;
         stBgBuilds++;
     }
 
-    private void drawScreen(Canvas c) {
+    /** Brings the gradients of the layer just painted to the 16 levels a 12-bit screen shows. */
+    void ditherBg(int w, int h) {
+        float l, t, r, b;
+        if (m.screen == SCREEN_SHELF) {
+            l = 297f;       // the light pool: a circle of 130 at (427, 196)
+            t = 66f;
+            r = 557f;
+            b = 326f;
+        } else if (m.screen == SCREEN_DEVELOP) {
+            l = ScenePainter.GLOW_L;
+            t = ScenePainter.GLOW_T;
+            r = ScenePainter.GLOW_R;
+            b = ScenePainter.GLOW_B;
+        } else if (m.screen == SCREEN_SETTINGS && settingsScene(m.settingsCursor)) {
+            l = 552f;       // the viewfinder preview's sky
+            t = 164f;
+            r = 814f;
+            b = 320f;
+        } else if (m.screen == SCREEN_SETTINGS && m.settingsCursor == Settings.SCREEN) {
+            l = 552f;       // the ramp the choice is judged by
+            t = 280f;
+            r = 814f;
+            b = 324f;
+        } else {
+            return;
+        }
+        float sx = w / W;
+        float sy = h / H;
+        Dither.region(bgBmp, (int) Math.floor(l * sx), (int) Math.floor(t * sy),
+                (int) Math.ceil(r * sx), (int) Math.ceil(b * sy));
+    }
+
+    void drawScreen(Canvas c) {
         switch (m.screen) {
             case SCREEN_HOME:
                 drawHome(c);
@@ -733,16 +899,28 @@ final class MFilmOverlayView extends View {
             case SCREEN_SHOOTING:
                 drawShooting(c);
                 break;
+            case SCREEN_BOOT:
+                scenes.drawBoot(c);
+                break;
+            case SCREEN_DARK:
+                scenes.drawDark(c);
+                break;
+            case SCREEN_DEVELOP:
+                scenes.drawDevelop(c);
+                break;
+            case SCREEN_PRINTS:
+                scenes.drawPrints(c);
+                break;
             default:
                 break;
         }
     }
 
-    private boolean bgPart() {
+    boolean bgPart() {
         return layer != LAYER_FG;
     }
 
-    private boolean fgPart() {
+    boolean fgPart() {
         return layer != LAYER_BG;
     }
 
@@ -760,7 +938,7 @@ final class MFilmOverlayView extends View {
         releaseSprites();
     }
 
-    private void releaseSprites() {
+    void releaseSprites() {
         for (int i = 0; i < SPRITE_SLOTS; i++) {
             if (spBmp[i] != null) spBmp[i].recycle();
             spBmp[i] = null;
@@ -769,14 +947,20 @@ final class MFilmOverlayView extends View {
     }
 
     /** Compares the model with the last refresh and stamps the start time of each animation it triggers. */
-    private void noteChanges(long now) {
+    void noteChanges(long now) {
         RollLog r = m.storeState != null ? m.storeState.activeRoll : null;
         int shot = r != null ? r.shotCount() : -1;
         int rollNo = r != null ? r.rollNumber : -1;
         int nFilms = m.visibleFilms != null ? m.visibleFilms.size() : 0;
 
+        if (m.rewinding && !pRewinding) tRewind = now;
+        pRewinding = m.rewinding;
         if (m.screen != pScreen) {
             tScreen = m.screen == SCREEN_SHOOTING ? 0L : now;
+            if (m.screen == SCREEN_BOOT) {
+                bootStarted = false;
+                bootFired = false;
+            }
             tShelf = 0L;
             tTab = 0L;
             tHomeSel = 0L;
@@ -860,7 +1044,7 @@ final class MFilmOverlayView extends View {
         pCount = m.dCount;
     }
 
-    private static int wrapDir(int d, int n) {
+    static int wrapDir(int d, int n) {
         if (n > 1) {
             if (d > n / 2) d -= n;
             else if (d < -n / 2) d += n;
@@ -868,11 +1052,11 @@ final class MFilmOverlayView extends View {
         return d >= 0 ? 1 : -1;
     }
 
-    private static final int SHELF_MS = 280;
+    static final int SHELF_MS = 280;
 
     /** Carousel offset (slots) shown at time t: eases from shelfFrom to 0 over SHELF_MS. */
-    private float shelfOffsetAt(long t) {
-        if (tShelf == 0L) return 0f;
+    float shelfOffsetAt(long t) {
+        if (tShelf == 0L || motionOff) return 0f;
         long d = t - tShelf;
         if (d >= SHELF_MS) return 0f;
         float p = d <= 0L ? 0f : (float) d / (float) SHELF_MS;
@@ -880,7 +1064,7 @@ final class MFilmOverlayView extends View {
     }
 
     /** Marks a logical-coordinate area that a running animation draws into (redrawn next frame). */
-    private void animArea(float l, float t, float r, float b) {
+    void animArea(float l, float t, float r, float b) {
         if (dirtyFull) return;
         if (!dirtyAny) {
             dirty.set(l, t, r, b);
@@ -900,7 +1084,8 @@ final class MFilmOverlayView extends View {
 
     /** Motion stats for MFILM.LOG. */
     String perfSummary() {
-        String base = "font=" + fontState + " layers=" + (cacheFailed ? "off(OOM)" : "on")
+        String base = "font=" + fontState + " screen=" + Settings.CHOICES[Settings.SCREEN][Math.max(0, screenMode)]
+                + " layers=" + (cacheFailed ? "off(OOM)" : "on")
                 + " bgBuilds=" + stBgBuilds + " sprites=" + stSprites + " ";
         if (stFrames == 0L || stAnimMs <= 0L) return base + "no animated frames";
         return base + "frames=" + stFrames + " fps=" + (stFrames * 1000L / stAnimMs)
@@ -909,26 +1094,35 @@ final class MFilmOverlayView extends View {
     }
 
     /** 0..1 progress of an animation that started at start (0 = idle) and lasts dur ms. */
-    private float prog(long start, int dur) {
-        if (start == 0L || freeze) return 1f;
+    float prog(long start, int dur) {
+        if (start == 0L || freeze || motionOff) return 1f;
         long d = frameNow - start;
         if (d >= dur) return 1f;
         animPending = true;
         return d <= 0L ? 0f : (float) d / (float) dur;
     }
 
-    private static float easeOut(float t) {
+    /** prog() for the start-up mark and the rewind, which play whatever Settings > Motion says. */
+    float progAlways(long start, int dur) {
+        if (start == 0L) return 1f;
+        long d = frameNow - start;
+        if (d >= dur) return 1f;
+        animPending = true;
+        return d <= 0L ? 0f : (float) d / (float) dur;
+    }
+
+    static float easeOut(float t) {
         float u = 1f - t;
         return 1f - u * u * u;
     }
 
-    private static float easeOutBack(float t) {
+    static float easeOutBack(float t) {
         final float s = 1.6f;
         float u = t - 1f;
         return 1f + (s + 1f) * u * u * u + s * u * u;
     }
 
-    private static float lerp(float a, float b, float t) {
+    static float lerp(float a, float b, float t) {
         return a + (b - a) * t;
     }
 
@@ -944,11 +1138,19 @@ final class MFilmOverlayView extends View {
         dirtyAny = false;
         dirtyFull = false;
         gAlpha = 255;
+        applyScreenMode();
+        if (m.screen == SCREEN_BOOT && !bootStarted) {
+            // the mark starts with the first frame that is really drawn, not when the app asked for it
+            bootStarted = true;
+            tScreen = frameNow;
+        }
         // The shooting HUD stays a transparent overlay over live view; menu screens are opaque and cached.
-        boolean cached = m.screen != SCREEN_SHOOTING && ensureBg(w, h);
+        // The start-up mark and a print fill the screen themselves.
+        boolean menu = m.screen != SCREEN_SHOOTING && m.screen != SCREEN_BOOT && m.screen != SCREEN_PRINTS;
+        boolean cached = menu && !noLayers && ensureBg(w, h);
         if (cached && !bgValid) buildBg(w, h);
         float es = 1f;
-        if (m.screen != SCREEN_SHOOTING) {
+        if (menu) {
             es = easeOut(prog(tScreen, 240));
             if (es < 1f) dirtyFull = true;
         }
@@ -968,11 +1170,15 @@ final class MFilmOverlayView extends View {
         if (es < 1f) {
             // screen fade-in from the background colour
             gAlpha = 255;
-            fill.setColor(((int) ((1f - es) * 255f) << 24) | (C_BG & 0x00FFFFFF));
+            fill.setColor(((int) ((1f - es) * 255f) << 24) | (cBg & 0x00FFFFFF));
             c.drawRect(0f, -20f, W, H + 20f, fill);
         }
         gAlpha = 255;
         c.restore();
+        if (m.screen == SCREEN_BOOT && !bootFired && progAlways(tScreen, ScenePainter.BOOT_MS + 120) >= 1f) {
+            bootFired = true;
+            if (bootDone != null) post(bootDone);
+        }
 
         long drawNs = System.nanoTime() - t0;
         if (animPending || stInBurst) {
@@ -1004,21 +1210,28 @@ final class MFilmOverlayView extends View {
 
     // ------------------------------------------------------------ HOME
 
-    private void drawHome(Canvas c) {
+    void drawHome(Canvas c) {
         RollLog r = m.storeState != null ? m.storeState.activeRoll : null;
         int n = homeItemCount(m);
-        float total = 104f + (n - 1) * (74f + 12f);
+        // five rows (a roll is loaded, so Change film is there) are packed a little tighter than four
+        boolean tight = n > 4;
+        float heroH = tight ? 92f : 104f;
+        float rowH = tight ? 58f : 74f;
+        float gap = tight ? 8f : 12f;
+        float total = heroH + (n - 1) * (rowH + gap);
         float y = 240f - total / 2f;
 
         if (bgPart()) {
             // static layer: chrome, the IN CAMERA card (but its film strip) and the hero card base
-            c.drawColor(C_BG);
+            c.drawColor(cBg);
             drawTopBar(c, "HOME");
             roundRect(c, 24, 56, 316, 424, 16, C_PANEL);
             text(15f, C_TEXT3, true);
             tracked(c, "IN CAMERA", 170f, 84f, 2.5f, 1);
             if (r != null) {
-                drawCanister(c, 150f, 262f, 76f, m.dRollFilm, true, 0);
+                if (!drawSprite(c, 150f, 262f, 76f, m.dRollFilm, 0, SPRITE_LEADER)) {
+                    drawCanister(c, 150f, 262f, 76f, m.dRollFilm, true, 0);
+                }
                 text(15f, C_AMBER, true);
                 tracked(c, m.dRollLabel, 170f, 294f, 2.5f, 1);
                 textCond(32f, C_TEXT);
@@ -1033,8 +1246,8 @@ final class MFilmOverlayView extends View {
                 text(18f, C_TEXT3, false);
                 centered(c, "Load a roll to start", 170f, 348f);
             }
-            roundRect(c, 342f, y, 830f, y + 104f, 14f, C_PANEL);
-            strokeRound(c, 342f, y, 830f, y + 104f, 14f, C_LINE, 1f);
+            roundRect(c, 342f, y, 830f, y + heroH, 14f, C_PANEL);
+            strokeRound(c, 342f, y, 830f, y + heroH, 14f, C_LINE, 1f);
             drawHints(c, hintsHome);
         }
         if (!fgPart()) return;
@@ -1042,8 +1255,8 @@ final class MFilmOverlayView extends View {
         // moving layer: film strip fill-in, sliding selection and the action rows over it
         if (r != null) drawFilmStrip(c, r);
         int cur = clamp(m.homeCursor, 0, n - 1);
-        float selTop = cur == 0 ? y : y + 116f + (cur - 1) * 86f;
-        float selBot = selTop + (cur == 0 ? 104f : 74f);
+        float selTop = cur == 0 ? y : y + heroH + gap + (cur - 1) * (rowH + gap);
+        float selBot = selTop + (cur == 0 ? heroH : rowH);
         if (!homeSelValid || tHomeSel == 0L) {
             homeFromTop = selTop;
             homeFromBot = selBot;
@@ -1061,43 +1274,47 @@ final class MFilmOverlayView extends View {
             int item = homeItem(m, i);
             boolean sel = i == m.homeCursor;
             if (item == HOME_HERO) {
+                float mid = y + heroH / 2f;
                 if (sel) {
                     gAlpha = (int) (255f * es);
-                    strokeRound(c, 342f, y, 830f, y + 104f, 14f, C_AMBER, 2.5f);
+                    strokeRound(c, 342f, y, 830f, y + heroH, 14f, C_AMBER, 2.5f);
                     gAlpha = 255;
                 }
-                drawCanisterGlyph(c, 382f, y + 52f, sel ? C_AMBER : C_TEXT2);
+                drawCanisterGlyph(c, 382f, mid, sel ? C_AMBER : C_TEXT2);
                 text(28f, C_TEXT, true);
-                fit(c, m.dHeroTitle, 414f, y + 46f, 370f, 0);
+                fit(c, m.dHeroTitle, 414f, mid - 6f, 370f, 0);
                 text(18f, C_TEXT2, false);
-                fit(c, m.dHeroSub, 414f, y + 78f, 370f, 0);
-                triangle(c, 806f, y + 52f, 12f, RIGHT, sel ? C_AMBER : C_TEXT3);
-                y += 104f + 12f;
+                fit(c, m.dHeroSub, 414f, mid + 26f, 370f, 0);
+                triangle(c, 806f, mid, 12f, RIGHT, sel ? C_AMBER : C_TEXT3);
+                y += heroH + gap;
             } else {
                 String title;
                 String sub;
                 if (item == HOME_CHANGE) {
                     title = "Change film";
                     sub = "Rewinds this roll first";
+                } else if (item == HOME_DARK) {
+                    title = "Darkroom";
+                    sub = "Develop finished rolls in the camera";
                 } else if (item == HOME_SETTINGS) {
                     title = "Settings";
-                    sub = m.dHudValue + " HUD · Camera status";
+                    sub = m.dHudValue + " viewfinder · Camera status";
                 } else {
                     title = "Exit M-Film";
                     sub = "Return to Sony camera";
                 }
-                text(24f, C_TEXT, true);
-                c.drawText(title, 366f, y + 34f, tp);
-                text(18f, C_TEXT2, false);
-                c.drawText(sub, 366f, y + 60f, tp);
-                if (sel) triangle(c, 806f, y + 37f, 10f, RIGHT, C_AMBER);
-                y += 74f + 12f;
+                text(tight ? 22f : 24f, C_TEXT, true);
+                c.drawText(title, 366f, y + (tight ? 26f : 34f), tp);
+                text(tight ? 16f : 18f, C_TEXT2, false);
+                c.drawText(sub, 366f, y + (tight ? 47f : 60f), tp);
+                if (sel) triangle(c, 806f, y + rowH / 2f, 10f, RIGHT, C_AMBER);
+                y += rowH + gap;
             }
         }
     }
 
-    private void drawFilmStrip(Canvas c, RollLog r) {
-        roundRect(c, 40f, 344f, 300f, 368f, 4f, C_BG);
+    void drawFilmStrip(Canvas c, RollLog r) {
+        roundRect(c, 40f, 344f, 300f, 368f, 4f, cBg);
         int n = Math.max(1, r.exposures);
         int shot = r.shotCount();
         // frames fill in from the left when HOME opens
@@ -1114,7 +1331,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private void drawCanisterGlyph(Canvas c, float cx, float cy, int color) {
+    void drawCanisterGlyph(Canvas c, float cx, float cy, int color) {
         // slim 135 cartridge icon: body 16x28, nub on top, leader tongue to the right
         stroke.setColor(color);
         stroke.setStrokeWidth(2.5f);
@@ -1127,9 +1344,9 @@ final class MFilmOverlayView extends View {
 
     // ------------------------------------------------------------ SHELF
 
-    private void drawShelf(Canvas c) {
+    void drawShelf(Canvas c) {
         if (bgPart()) {
-            c.drawColor(C_BG);
+            c.drawColor(cBg);
             drawTopBar(c, "FILM");
         }
 
@@ -1263,12 +1480,12 @@ final class MFilmOverlayView extends View {
     }
 
     /** Width of a letter-spaced tab label (text paint already set). */
-    private float tabWidth(String label) {
+    float tabWidth(String label) {
         return tp.measureText(label) + 1.5f * (label.length() - 1);
     }
 
     /** Linear interpolation of a per-slot table at fractional slot p (-3..3). */
-    private static float slotLerp(float[] a, float p) {
+    static float slotLerp(float[] a, float p) {
         float q = p + 3f;
         if (q <= 0f) return a[0];
         if (q >= CAR_SLOTS - 1) return a[CAR_SLOTS - 1];
@@ -1276,12 +1493,12 @@ final class MFilmOverlayView extends View {
         return lerp(a[i], a[i + 1], q - i);
     }
 
-    private float chipWidth(String label, String value) {
+    float chipWidth(String label, String value) {
         return tp.measureText(label) + 6f + tp.measureText(value) + 28f;
     }
 
     /** Draws a chip starting at x and returns its right edge. Text paint must already be 18px bold. */
-    private float drawChip(Canvas c, float x, String label, String value, boolean amber) {
+    float drawChip(Canvas c, float x, String label, String value, boolean amber) {
         float lw = tp.measureText(label);
         float vw = tp.measureText(value);
         float r = x + lw + 6f + vw + 28f;
@@ -1303,7 +1520,7 @@ final class MFilmOverlayView extends View {
      * With leader, the film tongue comes out of the felt light-trap lip on the right.
      * dimAlpha (0..255) fades the cartridge into the background (shelf depth).
      */
-    private void drawCanister(Canvas c, float cx, float floor, float u, FilmCatalog.Film f,
+    void drawCanister(Canvas c, float cx, float floor, float u, FilmCatalog.Film f,
                               boolean leader, int dimAlpha) {
         if (dimAlpha >= 255) return;
         final float cw = u * 1.08f;       // end-cap width
@@ -1462,37 +1679,44 @@ final class MFilmOverlayView extends View {
             sil.addRect(cl, yBodyBot, cr, yB, Path.Direction.CW);
             rect2.set(cl, yB - ec / 2f, cr, yB + ec / 2f);
             sil.addOval(rect2, Path.Direction.CW);
-            fill.setColor((dimAlpha << 24) | (C_BG & 0x00FFFFFF));
+            fill.setColor((dimAlpha << 24) | (cBg & 0x00FFFFFF));
             c.drawPath(sil, fill);
         }
     }
 
     /**
-     * Copies film f's canister from its sprite: 1:1 at a slot's rest size, scaled with filtering while it slides.
-     * dim (0..255) blends it toward the background like drawCanister's depth dimming. Returns false when no
-     * sprite can be had (then the caller draws the vector canister).
+     * Copies film f's canister of body width u, standing on floor and centred on cx, from its sprite: a plain
+     * copy at a sprite's own size, scaled with filtering while it slides. dim (0..255) fades it toward the
+     * background (shelf depth). Returns false when no sprite can be had (then the caller draws the vector one).
      */
-    private boolean drawCanisterSprite(Canvas c, float cx, float floor, float u, FilmCatalog.Film f, int dim) {
+    boolean drawCanisterSprite(Canvas c, float cx, float floor, float u, FilmCatalog.Film f, int dim) {
+        return drawSprite(c, cx, floor, u, f, dim, spriteIndex(u));
+    }
+
+    boolean drawSprite(Canvas c, float cx, float floor, float u, FilmCatalog.Film f, int dim, int si) {
         if (dim >= 255) return true;
-        if (cacheFailed) return false;
-        int si = spriteIndex(u);
+        if (cacheFailed || f == null) return false;
         Bitmap b = sprite(f, si);
         if (b == null) return false;
         float sx = getWidth() / W;
         float sy = getHeight() / H;
         float su = SPRITE_U[si];
         float k = u / su;
-        float left = cx - (su * 0.54f + SPRITE_PAD) * k;
-        float top = floor - (su * 2.03f + SPRITE_PAD) * k;
-        boolean exact = Math.abs(k - 1f) < 0.001f;
+        // the canister's centre line and floor inside the picture, in logical px
+        float left = cx - (ASSET_PAD / ASSET_SX + CAN_LEFT * su) * k;
+        float top = floor - (ASSET_PAD + CAN_FLOOR * su) * k;
+        boolean exact = Math.abs(k - 1f) < 0.001f && Math.abs(sx - ASSET_SX) < 0.002f && Math.abs(sy - 1f) < 0.002f;
         if (exact) {
             // whole device pixels, so a canister at rest is a plain copy
             left = Math.round(left * sx) / sx;
             top = Math.round(top * sy) / sy;
         }
-        spDst.set(left, top, left + b.getWidth() / sx * k, top + b.getHeight() / sy * k);
+        spDst.set(left, top, left + b.getWidth() / ASSET_SX * k, top + b.getHeight() * k);
         spPaint.setFilterBitmap(!exact);
-        int step = (dim * DIM_STEPS + 128) / 256;
+        // the sprite already carries its own slot's dimming; blend in only what this position adds to it
+        int base = SPRITE_DIM[si];
+        int extra = dim <= base ? 0 : 255 - (255 - dim) * 255 / (255 - base);
+        int step = (extra * DIM_STEPS + 128) / 256;
         spPaint.setColorFilter(step > 0 ? dimFilter[Math.min(DIM_STEPS, step)] : null);
         spPaint.setAlpha(gAlpha);
         c.drawBitmap(b, null, spDst, spPaint);
@@ -1503,7 +1727,7 @@ final class MFilmOverlayView extends View {
      * Makes sure each shelf film has the sprites a slide can ask for: its own slot size and the size of the slot
      * next to it toward the centre (a canister that slides outward is drawn from the larger sprite).
      */
-    private void prewarmSprites() {
+    void prewarmSprites() {
         if (cacheFailed || getWidth() <= 0 || getHeight() <= 0) return;
         for (int k = 0; k < CAR_SLOTS; k++) {
             FilmCatalog.Film f = m.dCanFilm[k];
@@ -1514,19 +1738,20 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    /** Index of the smallest sprite size that is at least u wide. */
-    private static int spriteIndex(float u) {
-        int si = SPRITE_U.length - 1;
+    /** The darkroom list's small sprite for a canister that size, else the smallest shelf sprite at least u wide. */
+    static int spriteIndex(float u) {
+        if (u <= SPRITE_U[SPRITE_LIST] + 0.01f) return SPRITE_LIST;
+        int si = 2;
         while (si > 0 && SPRITE_U[si] < u - 0.01f) si--;
         return si;
     }
 
-    private static boolean sameFilm(FilmCatalog.Film a, FilmCatalog.Film b) {
+    static boolean sameFilm(FilmCatalog.Film a, FilmCatalog.Film b) {
         return a == b || (a != null && b != null && a.key.equals(b.key));
     }
 
-    /** The sprite of film f at size index si, painted on first use; null if it cannot be allocated. */
-    private Bitmap sprite(FilmCatalog.Film f, int si) {
+    /** The sprite of film f at size index si, made on first use; null if it cannot be had. */
+    Bitmap sprite(FilmCatalog.Film f, int si) {
         spClock++;
         int victim = 0;
         for (int i = 0; i < SPRITE_SLOTS; i++) {
@@ -1540,32 +1765,22 @@ final class MFilmOverlayView extends View {
                 victim = i;
             }
         }
-        float sx = getWidth() / W;
-        float sy = getHeight() / H;
-        if (sx <= 0f || sy <= 0f) return null;
-        float su = SPRITE_U[si];
-        float lw = su * 1.08f + 2f * SPRITE_PAD;   // end caps are the widest part (1.08u)
-        float lh = su * 2.03f + 2f * SPRITE_PAD;   // spool nub top to bottom rim is about 2.02u
-        int bw = (int) Math.ceil(lw * sx);
-        int bh = (int) Math.ceil(lh * sy);
+        if (getWidth() <= 0 || getHeight() <= 0) return null;
         if (spBmp[victim] != null) {
             spBmp[victim].recycle();
             spBmp[victim] = null;
         }
         Bitmap b;
         try {
-            b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            b = loadCanister(f, si);
+            if (b == null) b = paintCanister(f, si);
+            // its slot's dimming, then the screen's 16 levels: nothing is left to blend or to band at rest
+            b = Dither.bake(b, SPRITE_DIM[si], cBg, screenMode == Settings.SCREEN_12BIT);
         } catch (OutOfMemoryError e) {
             cacheFailed = true;
             releaseSprites();
             return null;
         }
-        Canvas sc = new Canvas(b);
-        sc.scale(sx, sy);
-        int savedAlpha = gAlpha;
-        gAlpha = 255;
-        drawCanister(sc, su * 0.54f + SPRITE_PAD, su * 2.03f + SPRITE_PAD, su, f, false, 0);
-        gAlpha = savedAlpha;
         spBmp[victim] = b;
         spFilm[victim] = f;
         spSize[victim] = si;
@@ -1574,8 +1789,52 @@ final class MFilmOverlayView extends View {
         return b;
     }
 
+    /** The drawn picture of film f's cartridge from assets/cans, or null (then the vector one is painted). */
+    Bitmap loadCanister(FilmCatalog.Film f, int si) {
+        String name = "cans/" + f.key + "_" + SPRITE_FILE[si] + ".png";
+        InputStream in = null;
+        try {
+            in = assetDir != null ? new FileInputStream(new File(assetDir, name))
+                    : getContext().getAssets().open(name);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            o.inDither = false;
+            o.inScaled = false;
+            return BitmapFactory.decodeStream(in, null, o);
+        } catch (IOException e) {
+            return null;
+        } catch (RuntimeException e) {
+            return null;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                    // nothing to do
+                }
+            }
+        }
+    }
+
+    /** The vector cartridge painted into a picture laid out like the ones in assets/cans. */
+    Bitmap paintCanister(FilmCatalog.Film f, int si) {
+        float su = SPRITE_U[si];
+        boolean leader = si == SPRITE_LEADER;
+        int bw = (int) Math.ceil((CAN_LEFT + (leader ? CAN_RIGHT_LEADER : CAN_RIGHT)) * su * ASSET_SX) + 2 * ASSET_PAD;
+        int bh = (int) Math.ceil(CAN_FLOOR * su) + 2 * ASSET_PAD;
+        Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+        Canvas sc = new Canvas(b);
+        sc.translate(ASSET_PAD, ASSET_PAD);
+        sc.scale(ASSET_SX, 1f);
+        int savedAlpha = gAlpha;
+        gAlpha = 255;
+        drawCanister(sc, CAN_LEFT * su, CAN_FLOOR * su, su, f, leader, 0);
+        gAlpha = savedAlpha;
+        return b;
+    }
+
     /** "ISO 400" centred on cx without allocating (text paint already set). */
-    private void drawIsoLine(Canvas c, int iso, float cx, float y) {
+    void drawIsoLine(Canvas c, int iso, float cx, float y) {
         int n = 0;
         int v = Math.max(0, iso);
         do {
@@ -1592,27 +1851,28 @@ final class MFilmOverlayView extends View {
 
     // ------------------------------------------------------------ ROLL
 
-    private void drawRoll(Canvas c) {
+    void drawRoll(Canvas c) {
         RollLog r = m.storeState != null ? m.storeState.activeRoll : null;
         if (bgPart()) {
-            c.drawColor(C_BG);
+            c.drawColor(cBg);
             drawTopBar(c, "ROLL");
             if (r == null) {
                 text(24f, C_TEXT2, true);
                 centered(c, "No roll loaded", 427f, 240f);
                 drawHints(c, hintsRoll);
-            } else {
+            } else if (!m.rewinding) {
                 drawRollInfo(c);
                 if (!m.sheetOpen) drawHints(c, hintsRoll);
             }
         }
         if (r == null || !fgPart()) return;
         drawDial(c, r);
-        if (m.sheetOpen) drawSheet(c);
+        if (m.rewinding) scenes.drawRewind(c, r);
+        else if (m.sheetOpen) drawSheet(c);
     }
 
     /** Right-hand roll details and the last frames (static layer). */
-    private void drawRollInfo(Canvas c) {
+    void drawRollInfo(Canvas c) {
         text(16f, C_AMBER, true);
         tracked(c, m.dRollLabel, 420f, 104f, 2.5f, 0);
         textCond(42f, C_TEXT);
@@ -1640,7 +1900,7 @@ final class MFilmOverlayView extends View {
     }
 
     /** Rewind sheet that slides up over a dimmed roll screen (moving layer). */
-    private void drawSheet(Canvas c) {
+    void drawSheet(Canvas c) {
         {
             float ps = prog(tSheet, 260);
             if (ps < 1f) dirtyFull = true;
@@ -1667,7 +1927,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private void drawDial(Canvas c, RollLog r) {
+    void drawDial(Canvas c, RollLog r) {
         final float cx = 220f;
         final float cy = 242f;
         fill.setColor(C_PANEL);
@@ -1682,10 +1942,15 @@ final class MFilmOverlayView extends View {
 
         int exp = Math.max(1, r.exposures);
         int shot = r.shotCount();
-        // the dial winds from frame 0 to the current frame when the screen opens
-        float pw = prog(tScreen, 700);
-        if (pw < 1f) animArea(60f, 84f, 384f, 400f);
-        float wind = easeOut(pw);
+        // the dial winds from frame 0 to the current frame when the screen opens, and back while the roll rewinds
+        float wind;
+        if (m.rewinding) {
+            wind = scenes.rewindWind();
+        } else {
+            float pw = prog(tScreen, 700);
+            if (pw < 1f) animArea(60f, 84f, 384f, 400f);
+            wind = easeOut(pw);
+        }
         float shotF = shot * wind;
         float deg = Math.min(18f, 330f / (exp + 3));
         // Ticks and numbers are placed with sin/cos instead of rotating the canvas: rotated text has to be
@@ -1722,105 +1987,98 @@ final class MFilmOverlayView extends View {
 
     // ------------------------------------------------------------ SETTINGS
 
-    private void drawSettings(Canvas c) {
+    /** Rows whose panel shows the little viewfinder instead of a big value. */
+    static boolean settingsScene(int row) {
+        return row == Settings.HUD || row == Settings.FOCUS || row == Settings.BATTERY;
+    }
+
+    void drawSettings(Canvas c) {
+        int cur = clamp(m.settingsCursor, 0, Settings.ROWS - 1);
+        int top = clamp(m.settingsTop, 0, Settings.ROWS - SETTINGS_VISIBLE);
         if (bgPart()) {
-            c.drawColor(C_BG);
+            c.drawColor(cBg);
             drawTopBar(c, "SETTINGS");
-            text(32f, C_TEXT, true);
-            c.drawText("Settings", 24f, 92f, tp);
-            text(18f, C_TEXT3, false);
-            c.drawText("Viewfinder HUD and camera status", 24f, 122f, tp);
-            drawHudPreview(c);
+            text(30f, C_TEXT, true);
+            c.drawText("Settings", 24f, 90f, tp);
+            text(15f, C_TEXT3, true);
+            tracked(c, (cur + 1) + " / " + Settings.ROWS, 508f, 88f, 2f, 2);
+            drawSettingsPanel(c, cur);
             drawHints(c, hintsSettings);
         }
         if (!fgPart()) return;
 
-        float selTarget = 148f + clamp(m.settingsCursor, 0, SETTINGS_ROWS - 1) * 56f;
+        float selTarget = SET_Y0 + (cur - top) * SET_PITCH;
         if (!setSelValid || tSetSel == 0L) setFromY = selTarget;
         float pSel = prog(tSetSel, 180);
-        if (pSel < 1f) animArea(20f, 140f, 514f, 430f);
+        if (pSel < 1f) animArea(20f, 100f, 514f, 432f);
         setSelY = lerp(setFromY, selTarget, easeOut(pSel));
         setSelValid = true;
-        roundRect(c, 24f, setSelY, 510f, setSelY + 52f, 12f, C_PANEL_HI);
-        rectFill(c, 24f, setSelY + 8f, 28f, setSelY + 44f, C_AMBER);
-        for (int i = 0; i < SETTINGS_ROWS; i++) {
-            float y = 148f + i * 56f;
-            boolean sel = i == m.settingsCursor;
-            text(22f, C_TEXT, false);
-            c.drawText(SETTINGS_LABELS[i], 44f, y + 34f, tp);
-            String value;
-            int col;
-            boolean interactive = i == SETTINGS_HUD || i == SETTINGS_MODE;
-            if (i == SETTINGS_HUD) {
-                value = m.dHudValue;
-                col = sel ? C_AMBER : C_TEXT2;
-            } else if (i == SETTINGS_MODE) {
-                value = m.dModeValue;
-                col = sel ? C_AMBER : C_TEXT2;
-            } else if (i == 2) {
-                value = m.dStorageValue;
-                col = m.dStorageRed ? C_RED : C_TEXT2;
-            } else if (i == 3) {
-                value = m.dMemValue;
-                col = C_TEXT2;
-            } else {
-                value = m.dAbout;
-                col = C_TEXT2;
-            }
-            text(interactive ? 22f : 18f, col, interactive || (i == 2 && m.dStorageRed));
-            float right = interactive && sel ? 474f : 494f;
-            float vw = Math.min(tp.measureText(value), 230f);
-            fit(c, value, right - vw, y + 34f, 230f, 0);
-            if (interactive && sel) {
-                triangle(c, right - vw - 14f, y + 27f, 10f, LEFT, C_AMBER);
-                triangle(c, 488f, y + 27f, 10f, RIGHT, C_AMBER);
+        roundRect(c, 24f, setSelY, 510f, setSelY + 40f, 10f, C_PANEL_HI);
+        rectFill(c, 24f, setSelY + 7f, 28f, setSelY + 33f, C_AMBER);
+        for (int i = 0; i < SETTINGS_VISIBLE && top + i < Settings.ROWS; i++) {
+            int row = top + i;
+            float y = SET_Y0 + i * SET_PITCH;
+            boolean sel = row == cur;
+            boolean info = Settings.isInfo(row);
+            text(20f, info ? C_TEXT2 : C_TEXT, false);
+            c.drawText(Settings.LABELS[row], 44f, y + 27f, tp);
+            String value = m.dSet[row] != null ? m.dSet[row] : "";
+            boolean red = row == Settings.STORAGE && m.dStorageRed;
+            text(info ? 17f : 20f, red ? C_RED : (info ? C_TEXT3 : (sel ? C_AMBER : C_TEXT2)), !info || red);
+            float right = !info && sel ? 474f : 494f;
+            float vw = Math.min(tp.measureText(value), 200f);
+            fit(c, value, right - vw, y + 27f, 200f, 0);
+            if (!info && sel) {
+                triangle(c, right - vw - 14f, y + 20f, 10f, LEFT, C_AMBER);
+                triangle(c, 488f, y + 20f, 10f, RIGHT, C_AMBER);
             }
         }
+        // more rows above or below
+        if (top > 0) triangle(c, 267f, 103f, 10f, UP, C_TEXT3);
+        if (top + SETTINGS_VISIBLE < Settings.ROWS) triangle(c, 267f, 426f, 10f, DOWN, C_TEXT3);
     }
 
-    /** Live HUD preview card on the right of Settings (static layer). */
-    private void drawHudPreview(Canvas c) {
-        boolean minimal = m.storeState != null && m.storeState.minimalHud;
-        roundRect(c, 536f, 148f, 830f, 410f, 14f, C_PANEL);
-        c.drawRect(552f, 164f, 814f, 320f, previewSky);
-        fill.setColor(0xFF2A2926);
-        path.reset();
-        path.moveTo(552f, 290f);
-        path.lineTo(610f, 250f);
-        path.lineTo(650f, 272f);
-        path.lineTo(720f, 232f);
-        path.lineTo(814f, 284f);
-        path.lineTo(814f, 320f);
-        path.lineTo(552f, 320f);
-        path.close();
-        c.drawPath(path, fill);
-        if (!minimal) {
-            rectFill(c, 552f, 298f, 814f, 320f, C_HUD_BAR);
-            rectFill(c, 552f, 298f, 552f + 262f * 0.33f, 299.5f, C_AMBER);
-            strokeRound(c, 557f, 302f, 571f, 316f, 2f, C_LINE_STRONG, 1f);
-            text(9f, C_TEXT, true);
-            c.drawText("M", 561f, 313f, tp);
-            c.drawText("1/250  f/2.8  ISO 400", 580f, 313f, tp);
-            text(13f, C_RED, true);
-            c.drawText("12", 724f, 314f, tp);
-            text(9f, C_TEXT2, false);
-            c.drawText("/36", 741f, 314f, tp);
+    /** The card beside the list: what the selected row is, as a picture or a big value, and two lines of help. */
+    void drawSettingsPanel(Canvas c, int row) {
+        roundRect(c, 536f, 104f, 830f, 420f, 14f, C_PANEL);
+        text(15f, C_AMBER, true);
+        tracked(c, SETTINGS_CAPS[row], 552f, 138f, 2.5f, 0);
+        if (settingsScene(row)) {
+            c.drawRect(552f, 164f, 814f, 320f, previewSky);
+            fill.setColor(0xFF2A2926);
+            path.reset();
+            path.moveTo(552f, 290f);
+            path.lineTo(610f, 250f);
+            path.lineTo(650f, 272f);
+            path.lineTo(720f, 232f);
+            path.lineTo(814f, 284f);
+            path.lineTo(814f, 320f);
+            path.lineTo(552f, 320f);
+            path.close();
+            c.drawPath(path, fill);
+            hudP.preview(c, Settings.get(m.storeState, Settings.HUD), Settings.get(m.storeState, Settings.FOCUS),
+                    Settings.on(m.storeState, Settings.BATTERY));
         } else {
-            roundRect(c, 734f, 300f, 810f, 317f, 3f, C_HUD_BAR);
-            text(12f, C_RED, true);
-            c.drawText("12", 752f, 313f, tp);
-            text(9f, C_TEXT2, false);
-            c.drawText("/36", 768f, 313f, tp);
+            boolean red = row == Settings.STORAGE && m.dStorageRed;
+            textCond(46f, red ? C_RED : C_TEXT);
+            fit(c, m.dSet[row] != null ? m.dSet[row] : "", 552f, 232f, 262f, 0);
+            line(c, 552f, 262f, 814f, 262f, C_LINE, 1f);
+            if (row == Settings.ABOUT) {
+                text(16f, C_TEXT3, false);
+                fit(c, m.dAboutMore, 552f, 296f, 262f, 0);
+            } else if (row == Settings.SCREEN) {
+                // a ramp to judge the choice by: it should look smooth, with no rings or stripes
+                c.drawRect(552f, 280f, 814f, 324f, ramp);
+            }
         }
-        text(18f, C_TEXT2, false);
-        fit(c, minimal ? "Minimal corner counter only" : "Full bottom bar with LED counter", 552f, 354f, 262f, 0);
-        text(16f, C_TEXT3, false);
-        fit(c, "UP (DISP) toggles while shooting", 552f, 384f, 262f, 0);
+        text(17f, C_TEXT2, false);
+        fit(c, Settings.HELP[row][0], 552f, 358f, 262f, 0);
+        fit(c, Settings.HELP[row][1], 552f, 386f, 262f, 0);
     }
 
     // ------------------------------------------------------------ SHOOTING
 
-    private void drawShooting(Canvas c) {
+    void drawShooting(Canvas c) {
         RollLog r = m.storeState != null ? m.storeState.activeRoll : null;
         if (r == null) return;
         if (m.demoMode) {
@@ -1832,15 +2090,30 @@ final class MFilmOverlayView extends View {
         }
         // never animate while the camera is writing files
         freeze = m.saving;
-        boolean minimal = m.storeState.minimalHud;
-        if (minimal) {
-            drawMinimal(c);
-        } else {
-            drawClassic(c, r);
+        int hud = Settings.get(m.storeState, Settings.HUD);
+        int focus = Settings.get(m.storeState, Settings.FOCUS);
+        boolean batt = Settings.on(m.storeState, Settings.BATTERY);
+        if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
+        switch (hud) {
+            case Settings.HUD_MINIMAL:
+                drawMinimal(c, batt);
+                break;
+            case Settings.HUD_RANGEFINDER:
+                hudP.rangefinder(c, r, batt);
+                break;
+            case Settings.HUD_CLEAN:
+                hudP.clean(c, batt);
+                break;
+            case Settings.HUD_OFF:
+                hudP.off(c);
+                break;
+            default:
+                drawClassic(c, r, batt);
+                break;
         }
     }
 
-    private void drawClassic(Canvas c, RollLog r) {
+    void drawClassic(Canvas c, RollLog r, boolean batt) {
         // Top banner: saving > transient banner > persistent alert
         if (m.saving) {
             banner(c, m.dAlertLong, BANNER_WARN);
@@ -1873,22 +2146,24 @@ final class MFilmOverlayView extends View {
 
         // Film + battery
         text(18f, C_TEXT, true);
-        fit(c, m.dHudFilm, 838f, 446f, 186f, 2);
-        text(16f, C_TEXT2, false);
-        fit(c, m.dBatt, 838f, 470f, 186f, 2);
+        fit(c, m.dHudFilm, 838f, batt ? 446f : 457f, 186f, 2);
+        if (batt) {
+            text(16f, C_TEXT2, false);
+            fit(c, m.dBatt, 838f, 470f, 186f, 2);
+        }
     }
 
-    private void drawMinimal(Canvas c) {
+    void drawMinimal(Canvas c, boolean batt) {
         if (m.bannerText != null && !m.saving) popBanner(c, m.bannerText, m.bannerKind);
 
         // Idle corner bar
         roundRect(c, 540f, 428f, 840f, 472f, 6f, C_HUD_BAR);
         text(18f, C_TEXT2, true);
         c.drawText(m.dModeLetter, 552f, 457f, tp);
-        drawBattery(c, 806f, 444f, C_TEXT2);
+        if (batt) drawBattery(c, 806f, 444f, C_TEXT2);
         text(18f, C_TEXT2, false);
         float tw = tp.measureText(m.dTotal);
-        float totalX = 798f - tw;
+        float totalX = (batt ? 798f : 828f) - tw;
         c.drawText(m.dTotal, totalX, 457f, tp);
         textCond(32f, C_RED);
         float cw = tp.measureText(m.dCount);
@@ -1936,7 +2211,7 @@ final class MFilmOverlayView extends View {
     }
 
     /** Scale of the mode badge for the P/A/S/M change pop (1 = at rest). */
-    private float badgePop() {
+    float badgePop() {
         float e = prog(tMode, 280);
         if (e >= 1f) return 1f;
         animArea(0f, 416f, 130f, H);
@@ -1947,7 +2222,7 @@ final class MFilmOverlayView extends View {
      * Mode badge centred at (39, 450), scaled by s. The box is scaled by hand and the letter uses a
      * whole-pixel size, so the pop does not force the font engine to re-rasterise at a new matrix every frame.
      */
-    private void drawBadge(Canvas c, float s, float hw, float hh, float rad, float textSize, float baseOff,
+    void drawBadge(Canvas c, float s, float hw, float hh, float rad, float textSize, float baseOff,
                            float strokeW) {
         strokeRound(c, 39f - hw * s, 450f - hh * s, 39f + hw * s, 450f + hh * s, rad * s,
                 m.badgeFlash ? C_AMBER : C_LINE_STRONG, strokeW);
@@ -1959,7 +2234,7 @@ final class MFilmOverlayView extends View {
      * Draws the frame counter at (x, y). While a shot rolls over (e < 1) the old number slides up and out
      * and the new one slides up into place, clipped to top..bottom. Text paint must already be set.
      */
-    private void drawRollingCount(Canvas c, float x, float y, float e, float top, float bottom) {
+    void drawRollingCount(Canvas c, float x, float y, float e, float top, float bottom) {
         if (e >= 1f || countFrom == null) {
             c.drawText(m.dCount, x, y, tp);
             return;
@@ -1978,7 +2253,7 @@ final class MFilmOverlayView extends View {
         c.restore();
     }
 
-    private static int withAlpha(int color, int alpha) {
+    static int withAlpha(int color, int alpha) {
         int a = ((color >>> 24) * alpha) / 255;
         return (a << 24) | (color & 0x00FFFFFF);
     }
@@ -1987,7 +2262,7 @@ final class MFilmOverlayView extends View {
      * Transient banner that drops in from above with a small overshoot and fades up. Translation only:
      * a scaled banner made the font engine re-rasterise the whole line every frame.
      */
-    private void popBanner(Canvas c, String s, int kind) {
+    void popBanner(Canvas c, String s, int kind) {
         float e = prog(tBanner, 240);
         if (e >= 1f) {
             banner(c, s, kind);
@@ -2002,7 +2277,7 @@ final class MFilmOverlayView extends View {
         c.restore();
     }
 
-    private void drawSlots(Canvas c, float left, float right, float cy, float baseline,
+    void drawSlots(Canvas c, float left, float right, float cy, float baseline,
                            float pillH, float activeSize, float dimSize) {
         float sw = (right - left) / 4f;
         int target = -1;
@@ -2043,7 +2318,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private void banner(Canvas c, String s, int kind) {
+    void banner(Canvas c, String s, int kind) {
         if (s == null) return;
         text(20f, C_TEXT, true);
         float tw = Math.min(tp.measureText(s), 760f);
@@ -2065,11 +2340,11 @@ final class MFilmOverlayView extends View {
 
     // ------------------------------------------------------------ Shared chrome
 
-    private void drawTopBar(Canvas c, String page) {
+    void drawTopBar(Canvas c, String page) {
         line(c, 0f, 46f, W, 46f, C_LINE, 1f);
         fill.setColor(C_AMBER);
         c.drawPath(hexPath, fill);
-        fill.setColor(C_BG);
+        fill.setColor(cBg);
         c.drawCircle(33f, 23f, 3.5f, fill);
         text(18f, C_TEXT, true);
         c.drawText("M·FILM", 50f, 29f, tp);
@@ -2100,7 +2375,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private void drawBattery(Canvas c, float x, float y, int color) {
+    void drawBattery(Canvas c, float x, float y, int color) {
         stroke.setColor(color);
         stroke.setStrokeWidth(1.5f);
         rect.set(x, y, x + 22f, y + 12f);
@@ -2113,7 +2388,7 @@ final class MFilmOverlayView extends View {
         }
     }
 
-    private void drawHints(Canvas c, HintSet hs) {
+    void drawHints(Canvas c, HintSet hs) {
         line(c, 0f, 434f, W, 434f, C_LINE, 1f);
         float total = 0f;
         for (int i = 0; i < hs.keys.length; i++) {
@@ -2137,7 +2412,7 @@ final class MFilmOverlayView extends View {
     }
 
     /** Draws a keycap whose text baseline is y; returns its right edge. */
-    private float drawKeycap(Canvas c, char[] key, float x, float y) {
+    float drawKeycap(Canvas c, char[] key, float x, float y) {
         text(16f, C_TEXT, true);
         float kw = keyWidth(key);
         strokeRound(c, x, y - 20f, x + kw + 16f, y + 8f, 6f, C_KEYCAP, 1.5f);
@@ -2157,7 +2432,7 @@ final class MFilmOverlayView extends View {
         return x + kw + 16f;
     }
 
-    private float keyWidth(char[] key) {
+    float keyWidth(char[] key) {
         float w = 0f;
         for (int i = 0; i < key.length; i++) {
             if (isArrow(key[i])) {
@@ -2170,12 +2445,12 @@ final class MFilmOverlayView extends View {
         return w;
     }
 
-    private static boolean isArrow(char ch) {
+    static boolean isArrow(char ch) {
         return ch == UP || ch == DOWN || ch == LEFT || ch == RIGHT;
     }
 
     /** Filled triangle centred at (cx, cy) of the given size pointing in the arrow char's direction. */
-    private void triangle(Canvas c, float cx, float cy, float size, char dir, int color) {
+    void triangle(Canvas c, float cx, float cy, float size, char dir, int color) {
         float h = size / 2f;
         path.reset();
         if (dir == UP) {
@@ -2202,14 +2477,14 @@ final class MFilmOverlayView extends View {
 
     // ------------------------------------------------------------ Primitives
 
-    private void text(float size, int color, boolean bold) {
+    void text(float size, int color, boolean bold) {
         tp.setTextSize(size);
         tp.setColor(a(color));
         tp.setTypeface(bold ? fBold : fRegular);
     }
 
     /** Barlow Condensed SemiBold, for big names and numbers (as on the ML screens). */
-    private void textCond(float size, int color) {
+    void textCond(float size, int color) {
         tp.setTextSize(size);
         tp.setColor(a(color));
         tp.setTypeface(fCond);
@@ -2219,7 +2494,7 @@ final class MFilmOverlayView extends View {
      * Letter-spaced text (Android 2.3 has no letterSpacing), drawn a glyph at a time without allocating.
      * align: 0 = left at x, 1 = centred on x, 2 = right edge at x.
      */
-    private void tracked(Canvas c, String s, float x, float y, float track, int align) {
+    void tracked(Canvas c, String s, float x, float y, float track, int align) {
         if (s == null) return;
         int n = s.length();
         if (n == 0) return;
@@ -2233,17 +2508,17 @@ final class MFilmOverlayView extends View {
     }
 
     /** color with the current fade (gAlpha) applied. */
-    private int a(int color) {
+    int a(int color) {
         return gAlpha >= 255 ? color : withAlpha(color, gAlpha);
     }
 
-    private void centered(Canvas c, String s, float cx, float y) {
+    void centered(Canvas c, String s, float cx, float y) {
         if (s == null) return;
         c.drawText(s, cx - tp.measureText(s) / 2f, y, tp);
     }
 
     /** Draws s shrunk to fit maxW. align: 0 = left at x, 1 = centred on x, 2 = right edge at x. */
-    private void fit(Canvas c, String s, float x, float y, float maxW, int align) {
+    void fit(Canvas c, String s, float x, float y, float maxW, int align) {
         if (s == null || s.length() == 0) return;
         float size = tp.getTextSize();
         float tw = tp.measureText(s);
@@ -2257,31 +2532,31 @@ final class MFilmOverlayView extends View {
         tp.setTextSize(size);
     }
 
-    private void rectFill(Canvas c, float l, float t, float r, float b, int color) {
+    void rectFill(Canvas c, float l, float t, float r, float b, int color) {
         fill.setColor(a(color));
         c.drawRect(l, t, r, b, fill);
     }
 
-    private void roundRect(Canvas c, float l, float t, float r, float b, float rad, int color) {
+    void roundRect(Canvas c, float l, float t, float r, float b, float rad, int color) {
         fill.setColor(a(color));
         rect.set(l, t, r, b);
         c.drawRoundRect(rect, rad, rad, fill);
     }
 
-    private void strokeRound(Canvas c, float l, float t, float r, float b, float rad, int color, float width) {
+    void strokeRound(Canvas c, float l, float t, float r, float b, float rad, int color, float width) {
         stroke.setColor(a(color));
         stroke.setStrokeWidth(width);
         rect.set(l, t, r, b);
         c.drawRoundRect(rect, rad, rad, stroke);
     }
 
-    private void line(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
+    void line(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
         stroke.setColor(a(color));
         stroke.setStrokeWidth(width);
         c.drawLine(x1, y1, x2, y2, stroke);
     }
 
-    private static int clamp(int v, int lo, int hi) {
+    static int clamp(int v, int lo, int hi) {
         return v < lo ? lo : (v > hi ? hi : v);
     }
 }

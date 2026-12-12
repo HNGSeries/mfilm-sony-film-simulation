@@ -1,13 +1,13 @@
-# Builds M-Film 0.3 APK for Sony PMCA cameras (Android 2.3 / API 10).
-# No Gradle: javac -> d8 -> aapt2 link -> add classes.dex -> zipalign -> apksigner.
+# Builds the M-Film APK for Sony PMCA cameras (Android 2.3 / API 10).
+# No Gradle: javac -> d8 -> aapt2 compile + link -> add classes.dex -> zipalign -> apksigner.
 # app\stubs holds compile-only stand-ins for Sony firmware classes (never put into classes.dex).
 param(
     [string]$Jdk = "D:\Claude\_tools\jdk17\jdk-17.0.21.1+2",
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.3.5",
-    [int]$VersionCode = 15
+    [string]$Version = "0.1.0-beta",
+    [int]$VersionCode = 100
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -30,8 +30,8 @@ New-Item -ItemType Directory -Force "$out\stubs", "$out\classes", "$out\dex" | O
 $stubSrcs = @(Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\stubs") | ForEach-Object { $_.FullName })
 Invoke-Checked "javac stubs" { & "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath $androidJar -d "$out\stubs" @stubSrcs }
 
-# 2. Compile M-Film 0.3 sources against Android API 10 + stubs.
-$srcs = @(Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\src") | ForEach-Object { $_.FullName })
+# 2. Compile the app and the RAW core (core\src: the ARW reader the darkroom develops from) against Android API 10 + stubs.
+$srcs = @(Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\src"), (Join-Path $root "core\src") | ForEach-Object { $_.FullName })
 Invoke-Checked "javac app" { & "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath $androidJar -classpath "$out\stubs" -d "$out\classes" @srcs }
 
 # 3. Dex app classes ONLY for min-api 10 (stubs on classpath only).
@@ -49,8 +49,11 @@ $dexText = [System.Text.Encoding]::ASCII.GetString($dexBytes)
 $refs = [regex]::Matches($dexText, "Lcom/sony/[A-Za-z0-9_/$]+;") | ForEach-Object { $_.Value } | Sort-Object -Unique
 Write-Output "Sony types referenced by DEX (provided by camera firmware): $($refs -join ', ')"
 
-# 5. Package manifest (API 10) and assets (Barlow fonts, stored uncompressed so Typeface.createFromAsset can map them).
-Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version }
+# 5. Package manifest (API 10), resources (the name and icon the camera's application list shows) and assets.
+#    Fonts, cartridge pictures and film looks are stored uncompressed: Typeface.createFromAsset maps the fonts,
+#    and Android 2.3 cannot open a compressed asset larger than 1 MB.
+Invoke-Checked "aapt2 compile" { & "$bt\aapt2.exe" compile --dir (Join-Path $root "app\res") -o "$out\res.zip" }
+Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf -0 lut -0 png --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version "$out\res.zip" }
 
 # 6. Insert classes.dex.
 $py = @'

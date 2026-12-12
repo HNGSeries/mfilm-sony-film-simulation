@@ -44,7 +44,17 @@ public final class RollStore {
         public int shootMode = ExposureModel.MODE_UNKNOWN;
         public int iso = -1;              // -1 unknown, 0 AUTO
         public int ev = EV_UNKNOWN;       // 1/3 EV steps
+        /** User settings (Settings screen), kept in STATE.TXT as "p.<name>=<value>" lines. */
+        public final Map<String, String> prefs = new TreeMap<String, String>();
         public String lastStateWarning = null;
+
+        public int pref(String name, int def) {
+            return parseInt(prefs.get(name), def);
+        }
+
+        public void setPref(String name, int value) {
+            prefs.put(name, Integer.toString(value));
+        }
         public final List<String> recoveryNotes = new ArrayList<String>();
         public final List<String> recoveryWarnings = new ArrayList<String>();
     }
@@ -78,6 +88,11 @@ public final class RollStore {
         if (FilmCatalog.byKey(st.lastFilmKey) == null) st.lastFilmKey = DEFAULT_FILM;
         st.lastExposures = validExposures(parseInt(kv.get("lastExp"), DEFAULT_EXPOSURES));
         st.minimalHud = "1".equals(kv.get("minimalHud"));
+        for (Map.Entry<String, String> e : kv.entrySet()) {
+            if (e.getKey().startsWith("p.") && e.getKey().length() > 2) {
+                st.prefs.put(e.getKey().substring(2), e.getValue());
+            }
+        }
         st.interruptedSaving = "1".equals(kv.get("pendingShot"));
         st.pendingAfterDir = parseInt(kv.get("pendingDir"), -1);
         st.pendingAfterFile = parseInt(kv.get("pendingFile"), -1);
@@ -291,6 +306,9 @@ public final class RollStore {
             sb.append("shootMode=").append(ExposureModel.letter(st.shootMode)).append('\n');
         }
         if (st.iso >= 0) sb.append("iso=").append(st.iso).append('\n');
+        for (Map.Entry<String, String> e : st.prefs.entrySet()) {
+            sb.append("p.").append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        }
         if (st.ev != EV_UNKNOWN) sb.append("ev=").append(st.ev).append('\n');
         if (st.activeRoll != null) {
             sb.append("shot=").append(st.activeRoll.shotCount()).append('\n');
@@ -340,6 +358,30 @@ public final class RollStore {
         }
         Collections.sort(nums);
         return nums;
+    }
+
+    /**
+     * Every readable roll log on the card, oldest first (for the darkroom's list). Read-only: nothing is
+     * recovered or rewritten here, {@link #loadAndRecover()} has done that at launch.
+     */
+    public List<RollLog> loadAllRolls() {
+        List<RollLog> out = new ArrayList<RollLog>();
+        if (mfilmDir == null || !mfilmDir.isDirectory()) return out;
+        List<Integer> nums = discoverRollNumbers();
+        for (int i = 0; i < nums.size(); i++) {
+            int num = nums.get(i);
+            File f = new File(mfilmDir, RollLog.fileNameFor(num));
+            if (!f.exists()) continue;
+            try {
+                byte[] raw = AtomicCardIo.readFile(f);
+                RollLog log = RollLog.parse(raw, num);
+                if (log == null) log = RollLog.parseRecovering(raw, num).roll;
+                if (log != null) out.add(log);
+            } catch (IOException ignored) {
+                // an unreadable roll is left out of the list
+            }
+        }
+        return out;
     }
 
     private Map<String, String> readStateMap() {

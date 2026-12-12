@@ -1,7 +1,38 @@
 # Third-party credits
 
-No third-party code is bundled in the APK. The APK bundles one third-party asset, the Barlow typeface; the other
-projects below were used as references.
+No third-party code is bundled in the APK. The APK bundles these third-party assets: the Barlow typeface and the
+film colour tables. The other projects below were used as references.
+
+## The film colour tables (CC BY-SA 4.0)
+
+`app/assets/looks/<key>.lut` are the colour tables of M-Film for Canon, release v0.2.5 (`LOOKnn.LUT` in
+`mfilm-canon-film-simulation`), copied byte for byte by `tools/gen_looks.py`, which checks each one against the
+SHA-256 in `app/assets/looks/TABLES.txt`. That file says where every table comes from:
+
+- `lut`: adapted from a film emulation table by **Pat David** (https://patdavid.net), CC BY-SA 4.0. M-Film's
+  Canon build resampled each one to 33 points a side over Cineon code and gave its input the tone curve of a
+  finished photo.
+- `spektrafilm`: derived from **spektrafilm** by **Andrea Volpato** (https://github.com/andreavolpato/spektrafilm),
+  CC BY-SA 4.0; rendered and changed by M-Film as `app/assets/looks/SPEKTRAFILM_CHANGELOG.txt` says. Licence and
+  preamble: `app/assets/looks/SPEKTRAFILM_LICENSE.txt`.
+- `look` and `reference`: M-Film's own.
+
+The `lut` and `spektrafilm` tables are licensed under Creative Commons Attribution-ShareAlike 4.0 International
+(https://creativecommons.org/licenses/by-sa/4.0/), not under this repository's GPL. They are data the app reads,
+kept apart from it. They are looks, not measurements of the films they are named after.
+
+## The cartridge pictures and the icon
+
+`app/assets/cans/*.png`, `art/canisters/masters/*.png` and the launcher icon are drawn by `art/canisters/render.py`
+from the descriptions in `art/canisters/liveries.py`. Each livery was drawn after a photograph of the real
+cartridge (colours and layout), not copied from its artwork: the type is set in Barlow and Liberation Serif, and
+no maker's logo is reproduced. Film and maker names are descriptive; this project is not affiliated with or
+endorsed by Kodak, Fujifilm, Ilford, Agfa, CineStill, Lomography, Rollei or others.
+
+## Liberation Serif (SIL Open Font License 1.1)
+
+Used only by the drawing tool (`art/canisters/fonts/LiberationSerif-*.ttf`, licence `LIBERATION-OFL.txt`) for the
+serif words on some cartridges. Not bundled in the APK as a font.
 
 ## Barlow typeface (SIL Open Font License 1.1)
 

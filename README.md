@@ -1,6 +1,6 @@
 # M-Film for Sony (PlayMemories Camera Apps bodies)
 
-Branch `sony/a5000-probe`. First target body: **Sony a5000 (ILCE-5000)**. Not reviewed yet; nothing here is released.
+First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.0 beta** (not yet run on a real a5000; see `docs/a5000-mfilm-0.1.0-beta-th.md`).
 
 ## What is here
 
@@ -12,10 +12,14 @@ Branch `sony/a5000-probe`. First target body: **Sony a5000 (ILCE-5000)**. Not re
 | `tools/run_core_tests.ps1` | Compile and run the core tests on the PC |
 | `tools/build_probe.ps1` | Build and sign the probe APK without Gradle (javac, d8, aapt2, zipalign, apksigner) |
 | `docs/a5000-probe-th.md` | Thai install and test guide for the a5000 |
-| `app/` | M-Film 0.3 camera app (roll logging, Film OS Canvas UI in `MFilmOverlayView`, Barlow fonts in `app/assets/fonts`) |
+| `app/` | The M-Film camera app, 0.1.0 beta: film shelf, roll logging, five viewfinder styles, boot and rewind animations, and the in-camera darkroom (`app/src/.../dark`: develops a roll's ARW files into JPEG prints in `MFILM/ROLLnnn`). Canvas UI in `MFilmOverlayView` with `HudPainter`, `ScenePainter`, `Dither`; name and icon in `app/res` |
+| `app/assets` | Barlow fonts, the 68 film colour tables (`looks/`, CC BY-SA 4.0 in part, see `THIRD_PARTY.md`) and the cartridge pictures (`cans/`) |
+| `art/canisters` | The cartridge drawings: `liveries.py` describes each stock's label after a photograph of the real one, `render.py` draws it, `gen.py` writes `masters/<key>.png` (square pixels, with the leader, for any port to use) and the Sony app's sizes |
+| `art/icon` | The launcher icon and its script |
+| `tools/gen_looks.py` | Brings the colour tables and per-stock numbers over from the Canon repository |
 | `tools/build_app.ps1` | Build and sign the M-Film app APK (`build\mfilm-sony-<version>.apk`) |
 | `tools/ui-preview/` | PC preview of the app UI with Robolectric: renders every screen to `build/ui-preview/*.png`, checks the cached-layer drawing against drawing everything, times animation frames (`mvn test`) |
-| `docs/a5000-mfilm-0.3.x-th.md` | Thai install and test guides for each app build |
+| `docs/a5000-mfilm-*-th.md` | Thai install and test guides for each app build |
 
 ## Build and test
 

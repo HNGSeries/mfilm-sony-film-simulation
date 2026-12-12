@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 $srcs = @(
     Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\src\app\mfilm\sony\roll") | ForEach-Object { $_.FullName }
 ) + @(
-    Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\test") | ForEach-Object { $_.FullName }
+    Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\test\app\mfilm\sony\roll") | ForEach-Object { $_.FullName }
 )
 
 Write-Output "=== 1. Compiling & running RollTests (Java) ==="

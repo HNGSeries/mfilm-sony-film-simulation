@@ -1,6 +1,7 @@
 package app.mfilm.sony.app;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.os.Looper;
 import android.view.View;
@@ -9,8 +10,8 @@ import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.lang.reflect.Field;
 import java.time.Duration;
+import java.util.ArrayList;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -21,7 +22,12 @@ import static org.robolectric.Shadows.shadowOf;
 
 /**
  * Renders MFilmOverlayView screens on the PC (Robolectric native graphics, Android 13 Skia) for review.
- * Fonts are injected from app/assets/fonts because Robolectric does not see the APK assets here.
+ * Fonts and canister pictures are read from app/assets (MFilmOverlayView.assetDir), because Robolectric
+ * does not see the APK's assets here.
+ *
+ * Each screen is saved twice: name.png is what the app draws, name-lcd.png what a panel with 16 levels a
+ * channel makes of it (each channel cut to 4 bits). The A5000 shows the app's layer like that, so the
+ * -lcd pictures are the ones to judge rings and stripes by.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 33)
@@ -30,21 +36,28 @@ public class RenderTest {
     static final int W = 640, H = 480;
     File out = new File(System.getProperty("outDir", "build/ui-preview"));
 
-    MFilmOverlayView.UiModel model() {
-        MFilmOverlayView.UiModel m = new MFilmOverlayView.UiModel();
-        RollStore.State st = new RollStore.State();
-        RollLog r = new RollLog(12, "portra400", 36, "2026-12-11 10:00:00");
-        for (int i = 1; i <= 14; i++) {
+    static RollLog roll(int no, String film, int shots, boolean rewound) {
+        RollLog r = new RollLog(no, film, 36, "2026-12-11 10:00:00");
+        for (int i = 1; i <= shots; i++) {
             r.frames.add(new RollLog.Frame(i, String.format("DSC0%04d.ARW", 5540 + i), "2026-12-11 10:00:00",
                     i % 3 == 0 ? null : "f/4.0", 100, 5540 + i, false));
         }
-        st.activeRoll = r;
+        if (rewound) r.rewound = "2026-12-12 18:30:00";
+        return r;
+    }
+
+    MFilmOverlayView.UiModel model() {
+        MFilmOverlayView.UiModel m = new MFilmOverlayView.UiModel();
+        RollStore.State st = new RollStore.State();
+        st.activeRoll = roll(12, "portra400", 14, false);
         m.storeState = st;
         m.visibleFilms = FilmCatalog.forGroup(FilmCatalog.GROUP_ALL);
         m.filmCursor = 0;
         m.batteryPct = 82;
         m.cardFreeMb = 7700;
-        m.versionText = "0.3.5";
+        m.versionText = MFilmActivity.VERSION;
+        m.dBootLine = "SONY · FULL " + MFilmActivity.VERSION.toUpperCase();
+        m.displayInfo = "LCD 640x480 format 7";
         m.heapShort = "6/24MB";
         m.exposureLive = true;
         m.expMode = 0;
@@ -53,31 +66,15 @@ public class RenderTest {
         return m;
     }
 
-    MFilmOverlayView view(MFilmOverlayView.UiModel m, boolean cache) throws Exception {
+    MFilmOverlayView view(MFilmOverlayView.UiModel m, boolean layers) {
+        MFilmOverlayView.assetDir = new File(System.getProperty("assetDir", "../../app/assets"));
         MFilmOverlayView v = new MFilmOverlayView(RuntimeEnvironment.getApplication(), m);
-        if (!cache) {
-            try {
-                Field f = MFilmOverlayView.class.getDeclaredField("cacheFailed");
-                f.setAccessible(true);
-                f.setBoolean(v, true);
-            } catch (NoSuchFieldException e) { /* 0.3.3 has no cache */ }
-        }
-        String fd = System.getProperty("fontDir", "../../app/assets/fonts");
-        setFont(v, "fRegular", fd + "/Barlow-Medium.ttf");
-        setFont(v, "fBold", fd + "/Barlow-SemiBold.ttf");
-        setFont(v, "fCond", fd + "/BarlowCondensed-SemiBold.ttf");
+        v.noLayers = !layers;
+        org.junit.Assert.assertEquals("Barlow", v.fontState());
         v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, W, H);
         return v;
-    }
-
-    static void setFont(Object v, String field, String file) throws Exception {
-        try {
-            Field f = MFilmOverlayView.class.getDeclaredField(field);
-            f.setAccessible(true);
-            f.set(v, android.graphics.Typeface.createFromFile(file));
-        } catch (NoSuchFieldException e) { /* 0.3.3 uses the system font */ }
     }
 
     Bitmap shot(View v) {
@@ -96,15 +93,21 @@ public class RenderTest {
         }
     }
 
-    /** What a 16-bit display path shows: each channel cut to 5/6/5 bits, no dithering. */
-    static Bitmap to565(Bitmap b) {
-        Bitmap o = b.copy(Bitmap.Config.ARGB_8888, true);
-        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-            int p = o.getPixel(x, y);
-            int r = (p >> 16) & 0xF8, g = (p >> 8) & 0xFC, bl = p & 0xF8;
-            o.setPixel(x, y, 0xFF000000 | ((r | r >> 5) << 16) | ((g | g >> 6) << 8) | (bl | bl >> 5));
+    /** What a panel with 16 levels a channel shows: each channel cut to its top 4 bits. */
+    static Bitmap to4bit(Bitmap b) {
+        int[] px = new int[W * H];
+        b.getPixels(px, 0, W, 0, 0, W, H);
+        for (int i = 0; i < px.length; i++) {
+            int p = px[i];
+            int r = ((p >> 20) & 15) * 17, g = ((p >> 12) & 15) * 17, bl = ((p >> 4) & 15) * 17;
+            px[i] = 0xFF000000 | r << 16 | g << 8 | bl;
         }
-        return o;
+        return Bitmap.createBitmap(px, W, H, Bitmap.Config.ARGB_8888);
+    }
+
+    void both(Bitmap b, String name) throws Exception {
+        save(b, name);
+        save(to4bit(b), name + "-lcd");
     }
 
     static void idle(long ms) {
@@ -125,36 +128,59 @@ public class RenderTest {
         return n / (double) (W * H);
     }
 
-    void screen(String name, int screen, boolean sheet, boolean minimal) throws Exception {
+    /** The longest run of rows or columns without a change of level, as a share of the glow's radius. */
+    static int levels(Bitmap b, int x0, int y, int x1) {
+        int n = 0, last = -1;
+        for (int x = x0; x < x1; x++) {
+            int r = (b.getPixel(x, y) >> 16) & 255;
+            if (r != last) n++;
+            last = r;
+        }
+        return n;
+    }
+
+    interface Setup {
+        void on(MFilmOverlayView.UiModel m);
+    }
+
+    /** Renders one screen at rest in the 12-bit mode and saves it, and returns the view for more. */
+    MFilmOverlayView still(String name, int screen, Setup s) throws Exception {
+        MFilmOverlayView.UiModel m = model();
+        m.screen = screen;
+        if (s != null) s.on(m);
+        MFilmOverlayView v = view(m, true);
+        v.refresh();
+        idle(3000);
+        shot(v);
+        both(shot(v), name);
+        return v;
+    }
+
+    /** The cached layer must look like drawing everything (compared in 24-bit, where nothing is dithered). */
+    void sameAsDirect(String name, int screen, Setup s) throws Exception {
         Bitmap[] r = new Bitmap[2];
         for (int pass = 0; pass < 2; pass++) {
             MFilmOverlayView.UiModel m = model();
             m.screen = screen;
-            m.sheetOpen = sheet;
-            m.storeState.minimalHud = minimal;
-            if (screen == MFilmOverlayView.SCREEN_HOME) m.homeCursor = 0;
+            Settings.set(m.storeState, Settings.SCREEN, Settings.SCREEN_24BIT);
+            if (s != null) s.on(m);
             MFilmOverlayView v = view(m, pass == 1);
             v.refresh();
-            idle(1500);
-            r[pass] = shot(v);
-            // second frame: cached path reuses the layer
+            idle(3000);
+            shot(v);
             r[pass] = shot(v);
         }
-        save(r[1], name);
-        save(to565(r[1]), name + "-565");
-        save(r[0], name + "-direct");
         int[] mx = new int[1];
-        double d = diff(r[0], r[1], 16, mx); // the cached layer is RGB_565 with dithering
-        System.out.printf("CMP %-12s cached-vs-direct: %.4f%% px differ >16, max %d%n", name, d * 100, mx[0]);
-        // the cached layer must look like drawing everything; shelf canisters are sprites, so allow AA shifts there
-        org.junit.Assert.assertTrue(name + " cached layer differs", d < (screen == MFilmOverlayView.SCREEN_SHELF ? 0.03 : 0.0001));
+        double d = diff(r[0], r[1], 8, mx);
+        System.out.printf("CMP %-14s cached-vs-direct: %.4f%% px differ >8, max %d%n", name, d * 100, mx[0]);
+        org.junit.Assert.assertTrue(name + " cached layer differs", d < 0.0005);
     }
 
     /** Average ms per frame of an animation, drawn as full frames (no dirty-rect clip). */
-    double bench(int screen, boolean cache, java.util.function.Consumer<MFilmOverlayView.UiModel> change) throws Exception {
+    double bench(int screen, boolean layers, java.util.function.Consumer<MFilmOverlayView.UiModel> change) throws Exception {
         MFilmOverlayView.UiModel m = model();
         m.screen = screen;
-        MFilmOverlayView v = view(m, cache);
+        MFilmOverlayView v = view(m, layers);
         v.refresh();
         idle(1500);
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
@@ -179,45 +205,217 @@ public class RenderTest {
     @Test
     public void speed() throws Exception {
         for (int pass = 0; pass < 2; pass++) {
-            boolean cache = pass == 1;
-            double shelf = bench(MFilmOverlayView.SCREEN_SHELF, cache, m -> m.filmCursor = (m.filmCursor + 1) % m.visibleFilms.size());
-            double home = bench(MFilmOverlayView.SCREEN_HOME, cache, m -> m.homeCursor = (m.homeCursor + 1) % 4);
-            double set = bench(MFilmOverlayView.SCREEN_SETTINGS, cache, m -> m.settingsCursor = (m.settingsCursor + 1) % 5);
-            System.out.printf("SPEED cache=%b shelf=%.2fms home=%.2fms settings=%.2fms%n", cache, shelf, home, set);
+            boolean layers = pass == 1;
+            double shelf = bench(MFilmOverlayView.SCREEN_SHELF, layers, m -> m.filmCursor = (m.filmCursor + 1) % m.visibleFilms.size());
+            double home = bench(MFilmOverlayView.SCREEN_HOME, layers, m -> m.homeCursor = (m.homeCursor + 1) % 5);
+            double set = bench(MFilmOverlayView.SCREEN_SETTINGS, layers, m -> m.settingsCursor = (m.settingsCursor + 1) % 7);
+            System.out.printf("SPEED layers=%b shelf=%.2fms home=%.2fms settings=%.2fms%n", layers, shelf, home, set);
         }
+    }
+
+    static ArrayList<MFilmOverlayView.DarkRoll> darkRolls() {
+        String[] films = {"portra400", "hp5", "velvia50", "cinestill800t", "gold200", "trix400"};
+        int[] shots = {36, 24, 36, 12, 36, 36};
+        int[] prints = {0, 24, 20, 0, 36, 0};
+        ArrayList<MFilmOverlayView.DarkRoll> l = new ArrayList<>();
+        for (int i = 0; i < films.length; i++) {
+            MFilmOverlayView.DarkRoll d = new MFilmOverlayView.DarkRoll();
+            d.roll = roll(11 - i, films[i], shots[i], true);
+            d.film = FilmCatalog.byKey(films[i]);
+            d.label = "ROLL " + d.roll.rollId();
+            d.name = d.film.name;
+            d.meta = shots[i] + " frames · 2026-12-" + (12 - i);
+            d.raw = shots[i];
+            d.prints = prints[i];
+            d.statusKind = prints[i] == 0 ? 0 : (prints[i] < shots[i] ? 1 : 2);
+            d.status = prints[i] == 0 ? "TO DEVELOP" : (prints[i] < shots[i] ? prints[i] + "/" + shots[i] + " PRINTS" : "DEVELOPED");
+            l.add(d);
+        }
+        return l;
+    }
+
+    /** A print for the darkroom screens: the first JPEG in -DprintDir, or a made-up scene. */
+    static int[] print(int[] size) {
+        String dir = System.getProperty("printDir", "");
+        File[] fs = dir.length() > 0 ? new File(dir).listFiles((d, n) -> n.toUpperCase().endsWith(".JPG")) : null;
+        if (fs != null && fs.length > 0) {
+            java.util.Arrays.sort(fs);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 2;
+            Bitmap b = BitmapFactory.decodeFile(fs[0].getPath(), o);
+            if (b != null) {
+                int[] px = new int[b.getWidth() * b.getHeight()];
+                b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+                size[0] = b.getWidth();
+                size[1] = b.getHeight();
+                return px;
+            }
+        }
+        int w = 682, h = 454;
+        int[] px = new int[w * h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            float sky = 1f - y / (float) h;
+            boolean hill = y > 300 - 60 * Math.sin(x / 90.0) - 30 * Math.sin(x / 37.0);
+            int r = hill ? 60 + x / 12 : (int) (120 + 110 * sky), g = hill ? 80 + x / 16 : (int) (150 + 80 * sky), b = hill ? 40 : (int) (200 + 40 * sky);
+            px[y * w + x] = 0xFF000000 | Math.min(255, r) << 16 | Math.min(255, g) << 8 | Math.min(255, b);
+        }
+        size[0] = w;
+        size[1] = h;
+        return px;
     }
 
     @Test
     public void render() throws Exception {
-        screen("home", MFilmOverlayView.SCREEN_HOME, false, false);
-        screen("shelf", MFilmOverlayView.SCREEN_SHELF, false, false);
-        screen("roll", MFilmOverlayView.SCREEN_ROLL, false, false);
-        screen("roll-sheet", MFilmOverlayView.SCREEN_ROLL, true, false);
-        screen("settings", MFilmOverlayView.SCREEN_SETTINGS, false, false);
-        screen("hud", MFilmOverlayView.SCREEN_SHOOTING, false, false);
-        screen("hud-minimal", MFilmOverlayView.SCREEN_SHOOTING, false, true);
+        // ---- start-up mark: partway and at its end
+        {
+            MFilmOverlayView.UiModel m = model();
+            m.screen = MFilmOverlayView.SCREEN_BOOT;
+            MFilmOverlayView v = view(m, true);
+            v.refresh();
+            shot(v);
+            idle(520);
+            save(shot(v), "boot-1");
+            idle(450);
+            save(shot(v), "boot-2");
+            idle(900);
+            both(shot(v), "boot");
+            idle(200);
+            shot(v);
+            // (the view posts bootDone to the app at this point; a view outside a window cannot run it here)
+            org.junit.Assert.assertTrue("the start-up mark must report its end", v.bootFired);
+        }
 
-        // shelf mid-slide and home selection mid-slide, plus a cursor move without a layer repaint
-        for (int pass = 0; pass < 2; pass++) {
+        // ---- menus
+        still("home", MFilmOverlayView.SCREEN_HOME, null);
+        still("home-nofilm", MFilmOverlayView.SCREEN_HOME, m -> m.storeState.activeRoll = null);
+        MFilmOverlayView shelf = still("shelf", MFilmOverlayView.SCREEN_SHELF, null);
+        still("roll", MFilmOverlayView.SCREEN_ROLL, null);
+        still("roll-sheet", MFilmOverlayView.SCREEN_ROLL, m -> m.sheetOpen = true);
+        still("settings", MFilmOverlayView.SCREEN_SETTINGS, null);
+        still("settings-screen", MFilmOverlayView.SCREEN_SETTINGS, m -> {
+            m.settingsCursor = Settings.SCREEN;
+            m.settingsTop = Settings.SCREEN - 5;
+        });
+        still("settings-about", MFilmOverlayView.SCREEN_SETTINGS, m -> {
+            m.settingsCursor = Settings.ABOUT;
+            m.settingsTop = Settings.ROWS - MFilmOverlayView.SETTINGS_VISIBLE;
+            m.uiPerf = "UI 38 fps · 11 ms";
+        });
+
+        // ---- the shelf's glow on a 12-bit panel: rings in the old modes, none when dithered to its levels
+        {
+            Bitmap now = shot(shelf);
             MFilmOverlayView.UiModel m = model();
             m.screen = MFilmOverlayView.SCREEN_SHELF;
-            MFilmOverlayView v = view(m, pass == 1);
+            Settings.set(m.storeState, Settings.SCREEN, Settings.SCREEN_24BIT);
+            MFilmOverlayView v = view(m, true);
+            v.refresh();
+            idle(3000);
+            shot(v);
+            Bitmap old = shot(v);
+            save(to4bit(old), "shelf-undithered-lcd");
+            // along a row through the glow, away from the canisters: a banded picture has a few wide steps,
+            // a dithered one changes level every pixel or two
+            int y = 80 * H / 480, x0 = 300 * W / 854, x1 = 554 * W / 854;
+            int stepsOld = levels(to4bit(old), x0, y, x1), stepsNew = levels(to4bit(now), x0, y, x1);
+            System.out.printf("GLOW row %d: level changes undithered=%d dithered=%d%n", y, stepsOld, stepsNew);
+            org.junit.Assert.assertTrue("glow is not dithered to the panel's levels", stepsNew > 4 * stepsOld);
+        }
+
+        // ---- shelf mid-slide, and a cursor move must not repaint the static layer
+        {
+            MFilmOverlayView.UiModel m = model();
+            m.screen = MFilmOverlayView.SCREEN_SHELF;
+            MFilmOverlayView v = view(m, true);
             v.refresh();
             idle(1500);
             shot(v);
             m.filmCursor = 1;
             v.refresh();
             idle(120);
-            Bitmap mid = shot(v);
-            if (pass == 1) save(mid, "shelf-sliding");
+            both(shot(v), "shelf-sliding");
             idle(1500);
-            Bitmap end = shot(v);
-            if (pass == 1) save(end, "shelf-next");
-            System.out.println("PERF pass" + pass + " " + v.perfSummary());
-            if (pass == 1) {
-                // a film cursor move must not repaint the static layer
-                org.junit.Assert.assertTrue(v.perfSummary(), v.perfSummary().contains("bgBuilds=1 "));
-            }
+            shot(v);
+            System.out.println("PERF " + v.perfSummary());
+            org.junit.Assert.assertTrue(v.perfSummary(), v.perfSummary().contains("bgBuilds=1 "));
         }
+
+        // ---- rewind, partway
+        {
+            MFilmOverlayView.UiModel m = model();
+            m.screen = MFilmOverlayView.SCREEN_ROLL;
+            MFilmOverlayView v = view(m, true);
+            v.refresh();
+            idle(1500);
+            shot(v);
+            m.rewinding = true;
+            v.refresh();
+            shot(v);
+            idle(700);
+            both(shot(v), "rewind-1");
+            idle(900);
+            both(shot(v), "rewind-2");
+        }
+
+        // ---- viewfinder styles
+        String[] hud = {"classic", "minimal", "rangefinder", "clean", "off"};
+        for (int i = 0; i < hud.length; i++) {
+            final int style = i;
+            still("hud-" + hud[i], MFilmOverlayView.SCREEN_SHOOTING, m -> {
+                Settings.set(m.storeState, Settings.HUD, style);
+                Settings.set(m.storeState, Settings.FOCUS, style == Settings.HUD_RANGEFINDER || style == Settings.HUD_CLEAN ? 1 : 0);
+                m.expPill = style == Settings.HUD_OFF;
+            });
+        }
+        still("hud-grid", MFilmOverlayView.SCREEN_SHOOTING, m -> Settings.set(m.storeState, Settings.FOCUS, 2));
+
+        // ---- darkroom
+        still("dark", MFilmOverlayView.SCREEN_DARK, m -> {
+            m.darkRolls = darkRolls();
+            m.darkCursor = 1;
+            m.dDarkSub = "4 rolls to develop";
+        });
+        still("dark-empty", MFilmOverlayView.SCREEN_DARK, m -> {
+            m.darkRolls = new ArrayList<>();
+            m.dDarkSub = "Develop a finished roll into prints, here in the camera";
+        });
+        int[] size = new int[2];
+        int[] px = print(size);
+        float s = Math.min(340f / size[0], 227f / size[1]);
+        int pw = Math.round(size[0] * s * W / 854f), ph = Math.round(size[1] * s * H / 480f);
+        still("develop", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+            m.dDevTitle = "DEVELOPING ROLL 011 · KODAK PORTRA 400";
+            m.dDevFrame = "Frame 7 of 36";
+            m.dDevStage = "In the developer · about 16 min left";
+            m.devPermille = 185;
+            m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, true, true);
+        });
+        still("develop-done", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+            m.dDevTitle = "DEVELOPING ROLL 011 · KODAK PORTRA 400";
+            m.dDevFrame = "36 prints";
+            m.dDevStage = "In MFILM/ROLL011 on the card";
+            m.devPermille = 1000;
+            m.devDone = true;
+            m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, false, true);
+        });
+        float f = Math.min(854f / size[0], 480f / size[1]);
+        int fw = Math.round(size[0] * f * W / 854f), fh = Math.round(size[1] * f * H / 480f);
+        still("print", MFilmOverlayView.SCREEN_PRINTS, m -> {
+            m.printBmp = Dither.picture(px, size[0], size[1], fw, fh, false, true);
+            m.dPrintLeft = "7 / 36";
+            m.dPrintMid = "Roll 011 · Kodak Portra 400 · R011_F07.JPG";
+            m.dPrintRight = "Print";
+        });
+
+        // ---- the cached layer against drawing everything
+        sameAsDirect("home", MFilmOverlayView.SCREEN_HOME, null);
+        sameAsDirect("shelf", MFilmOverlayView.SCREEN_SHELF, null);
+        sameAsDirect("roll", MFilmOverlayView.SCREEN_ROLL, null);
+        sameAsDirect("roll-sheet", MFilmOverlayView.SCREEN_ROLL, m -> m.sheetOpen = true);
+        sameAsDirect("settings", MFilmOverlayView.SCREEN_SETTINGS, null);
+        sameAsDirect("dark", MFilmOverlayView.SCREEN_DARK, m -> {
+            m.darkRolls = darkRolls();
+            m.dDarkSub = "4 rolls to develop";
+        });
     }
 }

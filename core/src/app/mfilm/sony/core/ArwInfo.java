@@ -30,6 +30,8 @@ public final class ArwInfo {
 
     /** True when the encrypted SR2 block was found and decoded. */
     public boolean sr2Decrypted;
+    /** TIFF Orientation of the main image (1 = as shot landscape, 6 = turn right, 8 = turn left, 3 = upside down). */
+    public int orientation = 1;
 
     /** Sony "ARW 2" lossy 8 bits/pixel layout that {@link Arw2Decoder} reads. */
     public boolean isArw2() {
