@@ -1,0 +1,1858 @@
+package app.mfilm.sony.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.Debug;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.StatFs;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+import android.view.SurfaceView;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
+
+import app.mfilm.sony.roll.AppLogger;
+import app.mfilm.sony.roll.CameraTime;
+import app.mfilm.sony.roll.DcimScanner;
+import app.mfilm.sony.roll.ExposureModel;
+import app.mfilm.sony.roll.Favorites;
+import app.mfilm.sony.roll.FilmCatalog;
+import app.mfilm.sony.roll.RollLog;
+import app.mfilm.sony.roll.RollStore;
+
+/**
+ * M-Film main Activity for Sony PMCA cameras (tested target: A5000, API 10, 640x480 framebuffer).
+ *
+ * Lifecycle & safety contract:
+ * - Writes ONLY inside <SD>/MFILM/ using strict 8.3 atomic files (ROLL_001.TXT..ROLL_999.TXT, STATE.TXT, MFILM.LOG).
+ * - DCIM/ is READ-ONLY (file discovery, size-stability polling, EXIF time); never scanned on the UI thread.
+ * - Opens Sony CameraEx once, holds it open across the session, releases in onPause()/onDestroy(); the controller
+ *   restores the camera's own mode/ISO/EV on release while M-Film remembers its last values in STATE.TXT.
+ * - pendingShot is persisted the moment a shot starts (N6) and cleared only after the interrupted-shot check (N1).
+ *
+ * Button map (0.3.1, approved): MOVIE = cycle P/A/S/M, LEFT/RIGHT = focus SS/F/ISO/EV, dial = adjust,
+ * DOWN = quick toggle, UP (DISP) = next viewfinder style, MENU = Home, PLAY = Roll, TRASH = back/exit.
+ * On the film shelf MOVIE stars a film (0.1.2: the FAVORITES shelf, five films at most).
+ *
+ * 0.1.0 (the first full version; the 0.3.x builds before it were the probe series) adds the start-up mark,
+ * the rewind, the settings list ({@link Settings}) and the darkroom ({@link DarkroomController}), which
+ * writes its prints to MFILM/ROLLnnn/ and nowhere else.
+ */
+public class MFilmActivity extends Activity implements SonyCameraController.Listener {
+    static final String VERSION = "0.1.2 beta";
+
+    private static final long MIN_CARD_FREE_MB = 100L;
+    private static final long SHUTTER_TIMEOUT_MS = 3500L;
+    private static final long FILE_TIMEOUT_MS = 15000L;
+    private static final long FILE_STABLE_MS = 500L;
+    private static final long POLL_STEP_MS = 150L;
+    private static final long FALLBACK_SCAN_DELAY_MS = 1500L;
+    private static final long FALLBACK_SCAN_INTERVAL_MS = 750L;
+    private static final long DIR_RESOLVE_INTERVAL_MS = 500L;
+    private static final long RECONCILE_STABLE_MS = 600L;
+    private static final long RECONCILE_MAX_WAIT_MS = 4000L;
+    private static final long MODE_TOAST_MS = 1500L;
+    private static final long EXP_PILL_MS = 2000L;
+    private static final long EXPOSURE_SAVE_DELAY_MS = 1500L;
+
+    final Handler ui = new Handler();
+    final MFilmOverlayView.UiModel uiModel = new MFilmOverlayView.UiModel();
+
+    File mfilmDir;
+    File dcimDir;
+    AppLogger logger;
+    RollStore rollStore;
+    RollStore.State storeState;
+
+    SonyCameraController camera;
+    MFilmOverlayView overlay;
+    private DarkroomController dark;
+    SoundBox sounds;
+    PanelPower panel;
+
+    volatile boolean paused;
+    private volatile boolean saving;
+    /** Where the start-up mark leads, and the banner that waits for it. */
+    private int bootTarget = MFilmOverlayView.SCREEN_SHELF;
+    private String startBanner;
+    private int startBannerKind;
+    private long startBannerMs;
+    private volatile DcimScanner.Snapshot dcimBaseline;
+    private volatile boolean baselineScanRunning;
+    private int demoCounter = 1;
+    private boolean reconciling;
+    private boolean clockWarned;
+
+    // Interruption recovery state (same process). Cold relaunch uses STATE.TXT pendingShot/pendingAfter.
+    private boolean interruptedSaving;
+    private DcimScanner.Snapshot interruptedShotBaseline;
+    private String[] interruptedExpectedExts;
+    private boolean interruptedJpegOnly;
+    private DcimScanner.Snapshot currentShotBaseline;
+    private String[] currentExpectedExts;
+    private boolean currentJpegOnly;
+
+    // Synchronized handoff between CameraEx UI-thread callbacks and the shot-watcher background thread.
+    private final Object shotLock = new Object();
+    private long activeShotSeq = 0;
+    private boolean gotShutter;
+    private int shutterStatus;
+    private boolean gotReviewInfo;
+    private int reviewDirNo;
+    private int reviewFileNo;
+    private String reviewFstop;
+    private String reviewRecTime;
+    private boolean gotCamError;
+    private String camErrorMsg;
+
+    private final Runnable clearBannerTask = new Runnable() {
+        public void run() {
+            uiModel.bannerText = null;
+            uiModel.bannerKind = MFilmOverlayView.BANNER_INFO;
+            redraw();
+        }
+    };
+
+    private final Runnable clearBadgeTask = new Runnable() {
+        public void run() {
+            uiModel.badgeFlash = false;
+            redraw();
+        }
+    };
+
+    private final Runnable clearPillTask = new Runnable() {
+        public void run() {
+            uiModel.expPill = false;
+            redraw();
+        }
+    };
+
+    private final Runnable saveExposureTask = new Runnable() {
+        public void run() {
+            saveStateQuiet("exposure");
+        }
+    };
+
+    private final Runnable endBootTask = new Runnable() {
+        public void run() {
+            endBoot();
+        }
+    };
+
+    private final Runnable rewindDoneTask = new Runnable() {
+        public void run() {
+            if (!uiModel.rewinding) return;
+            uiModel.rewinding = false;
+            rewindActiveRoll();
+        }
+    };
+
+    private final Runnable loadDoneTask = new Runnable() {
+        public void run() {
+            if (!uiModel.loading) return;
+            uiModel.loading = false;
+            loadSelectedRoll();
+            if (!hasRoll()) redraw();
+        }
+    };
+
+    private final Runnable clearShelfNoteTask = new Runnable() {
+        public void run() {
+            uiModel.shelfNote = null;
+            redraw();
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+
+        FrameLayout root = new FrameLayout(this);
+        SurfaceView surfaceView = new SurfaceView(this);
+        root.addView(surfaceView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.FILL_PARENT, ViewGroup.LayoutParams.FILL_PARENT));
+
+        overlay = new MFilmOverlayView(this, uiModel);
+        root.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.FILL_PARENT, ViewGroup.LayoutParams.FILL_PARENT));
+        setContentView(root);
+
+        File sdRoot = Environment.getExternalStorageDirectory();
+        mfilmDir = new File(sdRoot, "MFILM");
+        dcimDir = new File(sdRoot, "DCIM");
+        logger = new AppLogger(mfilmDir);
+        logger.info("======== M-Film " + VERSION + " launch ========");
+        logger.info("ui font: " + overlay.fontState());
+        try {
+            android.view.Display disp = getWindowManager().getDefaultDisplay();
+            int pf = disp.getPixelFormat();
+            uiModel.displayInfo = "LCD " + disp.getWidth() + "x" + disp.getHeight() + " format " + pf;
+            logger.info("display: " + disp.getWidth() + "x" + disp.getHeight() + " pixelFormat=" + pf
+                    + " (1 RGBA_8888, 2 RGBX_8888, 4 RGB_565, 7 RGBA_4444)");
+        } catch (RuntimeException e) {
+            logger.info("display: unreadable: " + e);
+        }
+
+        rollStore = new RollStore(mfilmDir);
+        storeState = rollStore.loadAndRecover();
+        uiModel.storeState = storeState;
+        uiModel.versionText = VERSION;
+        uiModel.dBootLine = "SONY · FULL " + VERSION.toUpperCase(Locale.US);
+        sounds = new SoundBox(this, logger);
+        panel = new PanelPower(this, logger);
+        dark = new DarkroomController(this, uiModel);
+        for (int i = 0; i < storeState.recoveryNotes.size(); i++) {
+            logger.info("recovery: " + storeState.recoveryNotes.get(i));
+        }
+
+        // The shelf opens on FAVORITES when a film is starred, else on the last used film's own shelf.
+        resetShelfSelection();
+
+        // Remembered exposure is shown until the camera reports its real values.
+        uiModel.expMode = storeState.shootMode;
+        uiModel.iso = storeState.iso;
+        uiModel.ev = storeState.ev != RollStore.EV_UNKNOWN ? storeState.ev : 0;
+        uiModel.focusSlot = ExposureModel.defaultSlot(uiModel.expMode, false);
+
+        refreshSystemTelemetry();
+        // Settings > Start screen: straight to the viewfinder (or the shelf when no film is loaded), or Home
+        boolean startHome = Settings.get(storeState, Settings.START) != 0;
+        if (storeState.activeRoll != null) {
+            bootTarget = startHome ? MFilmOverlayView.SCREEN_HOME : MFilmOverlayView.SCREEN_SHOOTING;
+            if (storeState.interruptedSaving) {
+                interruptedSaving = true;
+            }
+            if (!storeState.recoveryWarnings.isEmpty()) {
+                startBanner = "WARN: " + storeState.recoveryWarnings.get(0);
+                startBannerKind = MFilmOverlayView.BANNER_WARN;
+                startBannerMs = 8000;
+            } else {
+                startBanner = "RESUMED ROLL " + storeState.activeRoll.rollId()
+                        + " (" + storeState.activeRoll.shotCount() + "/" + storeState.activeRoll.exposures + ")";
+                startBannerKind = MFilmOverlayView.BANNER_INFO;
+                startBannerMs = 3000;
+            }
+        } else {
+            bootTarget = startHome ? MFilmOverlayView.SCREEN_HOME : MFilmOverlayView.SCREEN_SHELF;
+            if (!storeState.recoveryWarnings.isEmpty()) {
+                startBanner = "WARN: " + storeState.recoveryWarnings.get(0);
+                startBannerKind = MFilmOverlayView.BANNER_WARN;
+                startBannerMs = 8000;
+            }
+        }
+        if (Settings.on(storeState, Settings.BOOT)) {
+            // the mark plays over the camera opening behind it; the view says when it has finished
+            uiModel.screen = MFilmOverlayView.SCREEN_BOOT;
+            overlay.bootDone = endBootTask;
+            ui.postDelayed(endBootTask, ScenePainter.BOOT_MS + 3000L);   // in case no frame is ever drawn
+        } else {
+            uiModel.screen = bootTarget;
+            showStartBanner();
+        }
+
+        camera = new SonyCameraController(surfaceView, logger, this);
+        logger.info("heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB batt=" + uiModel.batteryPct + "%");
+        logger.flushAtomic();
+        redraw();
+    }
+
+    /** The start-up mark has played, or a key cut it short. */
+    private void endBoot() {
+        ui.removeCallbacks(endBootTask);
+        if (uiModel.screen != MFilmOverlayView.SCREEN_BOOT) return;
+        uiModel.screen = bootTarget;
+        if (bootTarget == MFilmOverlayView.SCREEN_HOME) uiModel.homeCursor = 0;
+        showStartBanner();
+        redraw();
+    }
+
+    private void showStartBanner() {
+        if (startBanner == null) return;
+        String text = startBanner;
+        startBanner = null;
+        showBanner(text, startBannerKind, startBannerMs);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        paused = false;
+        // Guarantee SAVING state is never left locked across pause/resume.
+        synchronized (shotLock) {
+            activeShotSeq++;
+        }
+        saving = false;
+        uiModel.saving = false;
+
+        notifyAppInfo();
+        if (camera != null) {
+            if (!camera.isOpen()) {
+                camera.open();
+            } else {
+                uiModel.storageFmt = camera.getStorageFormat();
+                uiModel.jpegOnly = DcimScanner.isJpegOnlyFormat(uiModel.storageFmt);
+            }
+        }
+        refreshSystemTelemetry();
+
+        boolean pending = interruptedSaving || (storeState != null && storeState.interruptedSaving);
+        if (pending && storeState != null && storeState.activeRoll != null) {
+            startReconcile();
+        } else {
+            if (pending && storeState != null) {
+                // No open roll to reconcile against: just drop the flag.
+                interruptedSaving = false;
+                clearShotPendingQuiet();
+            }
+            refreshDcimBaselineAsync();
+        }
+        redraw();
+    }
+
+    @Override
+    protected void onPause() {
+        boolean wasSaving = saving;
+        paused = true;
+        // Invalidate any active shot watcher / reconcile immediately and unlock the saving UI state.
+        synchronized (shotLock) {
+            activeShotSeq++;
+            shotLock.notifyAll();
+        }
+        saving = false;
+        uiModel.saving = false;
+        reconciling = false;
+        // a rewind that was playing is dropped (the roll stays as it was); the darkroom stops after its band
+        ui.removeCallbacks(rewindDoneTask);
+        uiModel.rewinding = false;
+        // a roll that was only on its way in is not loaded
+        ui.removeCallbacks(loadDoneTask);
+        uiModel.loading = false;
+        ui.removeCallbacks(clearShelfNoteTask);
+        uiModel.shelfNote = null;
+        ui.removeCallbacks(endBootTask);
+        if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
+            uiModel.screen = bootTarget;
+            startBanner = null;
+        }
+        if (dark != null) dark.onPause();
+        if (sounds != null) sounds.release();
+        if (panel != null) panel.on();
+        uiModel.devRest = 0;
+        redraw();
+
+        if (wasSaving && storeState != null && storeState.activeRoll != null) {
+            interruptedSaving = true;
+            interruptedShotBaseline = currentShotBaseline;
+            interruptedExpectedExts = currentExpectedExts;
+            interruptedJpegOnly = currentJpegOnly;
+            if (!storeState.interruptedSaving) {
+                // markShotPending normally persisted this already when the shot started.
+                storeState.interruptedSaving = true;
+                saveStateQuiet("onPause");
+            }
+            logger.info("WARN onPause interrupted active SAVING on roll " + storeState.activeRoll.rollId());
+        }
+
+        ui.removeCallbacks(clearBannerTask);
+        ui.removeCallbacks(clearBadgeTask);
+        ui.removeCallbacks(clearPillTask);
+        // Flush a pending debounced exposure save before the camera settings are restored.
+        ui.removeCallbacks(saveExposureTask);
+        saveStateQuiet("onPause exposure");
+        setAutoPowerOff(true);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (camera != null) {
+            camera.release("onPause");
+        }
+        if (overlay != null) logger.info("ui motion: " + overlay.perfSummary());
+        logger.info("onPause complete, heap=" + readHeapText());
+        logger.flushAtomic();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        paused = true;
+        synchronized (shotLock) {
+            activeShotSeq++;
+            shotLock.notifyAll();
+        }
+        saving = false;
+        ui.removeCallbacks(clearBannerTask);
+        ui.removeCallbacks(clearBadgeTask);
+        ui.removeCallbacks(clearPillTask);
+        ui.removeCallbacks(saveExposureTask);
+        ui.removeCallbacks(endBootTask);
+        ui.removeCallbacks(rewindDoneTask);
+        ui.removeCallbacks(loadDoneTask);
+        ui.removeCallbacks(clearShelfNoteTask);
+        if (dark != null) dark.onPause();
+        if (sounds != null) sounds.release();
+        if (panel != null) panel.on();
+        if (camera != null) {
+            camera.release("onDestroy");
+        }
+        if (logger != null) {
+            logger.flushAtomic();
+        }
+        super.onDestroy();
+    }
+
+    private void refreshDcimBaselineAsync() {
+        if (baselineScanRunning) return;
+        baselineScanRunning = true;
+        final File dir = dcimDir;
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    dcimBaseline = DcimScanner.takeSnapshot(dir);
+                } finally {
+                    baselineScanRunning = false;
+                }
+            }
+        }, "mfilm-dcim-scan");
+        t.start();
+    }
+
+    /**
+     * Interrupted-shot check (N1/N2/N3/N6). All roll data is copied here on the UI thread; the worker only
+     * touches DCIM (read-only). pendingShot stays set in STATE.TXT until the result is applied, and the shutter
+     * is blocked while the check runs.
+     */
+    private void startReconcile() {
+        final RollLog roll = storeState.activeRoll;
+        final int rollNo = roll.rollNumber;
+        final long[] keys = DcimScanner.recordedKeys(roll);
+        final boolean usable = !roll.isRewound() && !roll.isFull();
+        final DcimScanner.Snapshot pre = interruptedShotBaseline;
+        int aDir = storeState.pendingAfterDir;
+        int aFile = storeState.pendingAfterFile;
+        if (aDir < 100 || aFile < 0) {
+            RollLog.Frame last = roll.lastFrame();
+            if (last != null) {
+                aDir = last.dirNo;
+                aFile = last.fileNo;
+            }
+        }
+        final int afterDir = aDir;
+        final int afterFile = aFile;
+        final String[] exts = interruptedExpectedExts != null
+                ? interruptedExpectedExts : DcimScanner.expectedExtensions(uiModel.storageFmt);
+        final boolean jpgOnly = interruptedJpegOnly || uiModel.jpegOnly;
+
+        interruptedSaving = false;
+        interruptedShotBaseline = null;
+        interruptedExpectedExts = null;
+        interruptedJpegOnly = false;
+
+        final long checkSeq;
+        synchronized (shotLock) {
+            checkSeq = activeShotSeq;
+        }
+        reconciling = true;
+        showBanner("CHECKING LAST SHOT", MFilmOverlayView.BANNER_INFO, 10000);
+        logger.info("reconcile start roll=" + roll.rollId() + " pre=" + (pre != null)
+                + " after=" + afterDir + "/" + afterFile);
+
+        final File dir = dcimDir;
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                final DcimScanner.InterruptedShotResult res = DcimScanner.checkInterruptedShot(
+                        dir, keys, usable, pre, afterDir, afterFile, exts, RECONCILE_STABLE_MS, RECONCILE_MAX_WAIT_MS);
+                String exif = null;
+                if (res.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME && res.filename != null) {
+                    exif = readExifFor(dir, res.dirNo, res.filename);
+                }
+                final String exifTime = exif;
+                dcimBaseline = DcimScanner.takeSnapshot(dir);
+                ui.post(new Runnable() {
+                    public void run() {
+                        applyReconcile(checkSeq, rollNo, res, exifTime, jpgOnly);
+                    }
+                });
+            }
+        }, "mfilm-reconcile");
+        t.start();
+    }
+
+    private void applyReconcile(long checkSeq, int rollNo, DcimScanner.InterruptedShotResult res,
+                                String exifTime, boolean jpgOnly) {
+        synchronized (shotLock) {
+            if (checkSeq != activeShotSeq) return; // paused meanwhile: pendingShot stays set, rechecked on resume
+        }
+        if (paused) return;
+        reconciling = false;
+        if (uiModel.bannerText != null && uiModel.bannerText.startsWith("CHECKING LAST SHOT")) {
+            ui.removeCallbacks(clearBannerTask);
+            uiModel.bannerText = null;
+        }
+        if (storeState == null || storeState.activeRoll == null || storeState.activeRoll.rollNumber != rollNo) {
+            clearShotPendingQuiet();
+            redraw();
+            return;
+        }
+        if (res.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME && res.filename != null) {
+            try {
+                String when = pickFrameTime(null, exifTime, -1L);
+                RollLog.Frame frame = rollStore.recordFrame(
+                        storeState, res.filename, res.dirNo, res.fileNo, null, jpgOnly || res.jpegOnly, when);
+                if (dcimBaseline != null) {
+                    dcimBaseline = dcimBaseline.withAdded(res.dirNo, res.fileNo);
+                }
+                if (storeState.lastStateWarning != null) {
+                    logger.info("WARN " + storeState.lastStateWarning);
+                }
+                logger.info("recovered interrupted frame " + frame.no + " " + frame.filename + " at " + frame.when);
+                showBanner(res.message, MFilmOverlayView.BANNER_WARN, 6500);
+            } catch (IOException e) {
+                logger.info("FAIL recover interrupted shot: " + e);
+                showBanner("SHOT INTERRUPTED - COULD NOT SAVE FRAME: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 8000);
+            } catch (RuntimeException e) {
+                logger.info("FAIL recover interrupted shot (runtime): " + e);
+                showBanner("SHOT INTERRUPTED - CHECK LAST FRAME", MFilmOverlayView.BANNER_WARN, 8000);
+            }
+        } else {
+            logger.info("WARN " + res.message);
+            showBanner(res.message, MFilmOverlayView.BANNER_WARN, 8000);
+        }
+        if (storeState.interruptedSaving) clearShotPendingQuiet();
+        logger.flushAtomic();
+        redraw();
+    }
+
+    // ------------------------------------------------------------ Camera callbacks (UI thread)
+
+    public void onCameraReady(boolean demoMode, String storageFmt) {
+        uiModel.demoMode = demoMode;
+        uiModel.storageFmt = storageFmt != null ? storageFmt : "rawjpeg";
+        uiModel.jpegOnly = DcimScanner.isJpegOnlyFormat(uiModel.storageFmt);
+        refreshSystemTelemetry();
+        if (uiModel.jpegOnly) {
+            logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
+        }
+        if (!demoMode && camera != null && camera.canControlExposure()) {
+            int iso = storeState.iso;
+            int filmIso = lockedFilmIso();
+            if (filmIso > 0) iso = filmIso;      // Settings > Film ISO: Locked
+            camera.applyRemembered(storeState.shootMode, iso, storeState.ev, RollStore.EV_UNKNOWN);
+        }
+        syncExposure(false);
+        redraw();
+    }
+
+    public void onCameraError(String message) {
+        synchronized (shotLock) {
+            gotCamError = true;
+            camErrorMsg = message;
+            shotLock.notifyAll();
+        }
+        showBanner(message, MFilmOverlayView.BANNER_WARN, 4000);
+    }
+
+    public void onShutterEvent(int status) {
+        synchronized (shotLock) {
+            gotShutter = true;
+            shutterStatus = status;
+            shotLock.notifyAll();
+        }
+    }
+
+    public void onReviewInfo(int dirNo, int fileNo, String fstop, String recTime) {
+        if (recTime != null && !CameraTime.isEpochGarbage(recTime)) {
+            CameraTime.learn(recTime, System.currentTimeMillis());
+        }
+        synchronized (shotLock) {
+            if (fileNo >= 0) {
+                gotReviewInfo = true;
+                reviewDirNo = dirNo;
+                reviewFileNo = fileNo;
+                reviewFstop = fstop;
+                reviewRecTime = recTime;
+                shotLock.notifyAll();
+            }
+        }
+    }
+
+    public void onPreviewRestarted() {
+        // File recording does NOT depend on preview restart (verified in probe 0.2.2/0.2.5).
+        redraw();
+    }
+
+    public void onExposureChanged() {
+        syncExposure(true);
+        redraw();
+    }
+
+    /** Copies the camera exposure into the UI model and (debounced) into STATE.TXT when it changed. */
+    private void syncExposure(boolean persist) {
+        if (camera == null) return;
+        boolean live = camera.canControlExposure() && !uiModel.demoMode;
+        uiModel.exposureLive = live;
+        if (!live) return;
+        uiModel.expMode = camera.getMode();
+        uiModel.iso = camera.getIso();
+        uiModel.ev = camera.getEv();
+        uiModel.ssNum = camera.getShutterNum();
+        uiModel.ssDen = camera.getShutterDen();
+        uiModel.apertureX100 = camera.getApertureX100();
+        uiModel.apertureKnown = camera.isApertureKnown();
+        uiModel.focusSlot = ExposureModel.sanitizeSlot(uiModel.expMode, uiModel.focusSlot, uiModel.apertureKnown);
+
+        boolean changed = false;
+        if (uiModel.expMode != ExposureModel.MODE_UNKNOWN && uiModel.expMode != storeState.shootMode) {
+            storeState.shootMode = uiModel.expMode;
+            changed = true;
+        }
+        if (uiModel.iso >= 0 && uiModel.iso != storeState.iso) {
+            storeState.iso = uiModel.iso;
+            changed = true;
+        }
+        if (uiModel.ev != storeState.ev) {
+            storeState.ev = uiModel.ev;
+            changed = true;
+        }
+        if (changed && persist) {
+            ui.removeCallbacks(saveExposureTask);
+            ui.postDelayed(saveExposureTask, EXPOSURE_SAVE_DELAY_MS);
+        }
+    }
+
+    // ------------------------------------------------------------ Key handling
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        int sc = event.getScanCode();
+        int rep = event.getRepeatCount();
+        if (A5000Keys.isBackOrTrash(keyCode, sc)) {
+            return true; // handled on keyUp to match Sony/probe behavior
+        }
+        if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
+            if (rep == 0) endBoot();    // any key skips the start-up mark, and does nothing else
+            return true;
+        }
+        if (uiModel.rewinding || uiModel.loading) {
+            return true;                // the roll is winding back, or going in: nothing to do until it has
+        }
+        if (A5000Keys.isShutterHalf(sc)) {
+            if (rep == 0) handleShutterHalfDown();
+            return true;
+        }
+        if (A5000Keys.isShutterFull(keyCode, sc)) {
+            if (rep == 0) handleShutterFullDown();
+            return true;
+        }
+        switch (uiModel.screen) {
+            case MFilmOverlayView.SCREEN_HOME:
+                handleHomeKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_SHELF:
+                handleShelfKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_ROLL:
+                handleRollKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_SETTINGS:
+                handleSettingsKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_SHOOTING:
+                handleShootingKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_DARK:
+            case MFilmOverlayView.SCREEN_DEVELOP:
+            case MFilmOverlayView.SCREEN_PRINTS:
+                dark.onKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_SUPPORT:
+                if (rep == 0 && (A5000Keys.isEnter(keyCode, sc) || A5000Keys.isMenu(keyCode, sc))) closeSupport();
+                break;
+            default:
+                break;
+        }
+        return true; // swallow everything (MOVIE must never reach the Sony video recorder)
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        int sc = event.getScanCode();
+        if (A5000Keys.isShutterHalf(sc)) {
+            if (camera != null) camera.cancelAutoFocus();
+            return true;
+        }
+        if (A5000Keys.isShutterFull(keyCode, sc)) {
+            if (camera != null) camera.cancelTakePictureOnRelease();
+            return true;
+        }
+        if (A5000Keys.isBackOrTrash(keyCode, sc)) {
+            handleBackOrTrash();
+            return true;
+        }
+        return true;
+    }
+
+    private boolean hasRoll() {
+        return storeState != null && storeState.activeRoll != null;
+    }
+
+    private void handleBackOrTrash() {
+        if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
+            endBoot();
+            return;
+        }
+        if (uiModel.rewinding || uiModel.loading) return;
+        if (saving) {
+            showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
+            return;
+        }
+        switch (uiModel.screen) {
+            case MFilmOverlayView.SCREEN_SUPPORT:
+                closeSupport();
+                break;
+            case MFilmOverlayView.SCREEN_DARK:
+            case MFilmOverlayView.SCREEN_DEVELOP:
+            case MFilmOverlayView.SCREEN_PRINTS:
+                dark.back();
+                break;
+            case MFilmOverlayView.SCREEN_SHOOTING:
+                finish();
+                break;
+            case MFilmOverlayView.SCREEN_HOME:
+                if (hasRoll()) goShooting();
+                else finish();
+                break;
+            case MFilmOverlayView.SCREEN_SHELF:
+                goHome();
+                break;
+            case MFilmOverlayView.SCREEN_ROLL:
+                if (uiModel.sheetOpen) closeSheet();
+                else leaveRoll();
+                break;
+            case MFilmOverlayView.SCREEN_SETTINGS:
+                goHome();
+                break;
+            default:
+                finish();
+                break;
+        }
+    }
+
+    // ---- navigation helpers
+
+    /** Every change of screen goes through here, so a darkroom screen that is left gives its pictures back. */
+    void setScreen(int screen) {
+        int from = uiModel.screen;
+        if (from != screen && dark != null) dark.leaving(from);
+        if (from == MFilmOverlayView.SCREEN_SUPPORT && from != screen) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        uiModel.screen = screen;
+    }
+
+    void goHome() {
+        refreshSystemTelemetry();
+        boolean fromDark = uiModel.screen == MFilmOverlayView.SCREEN_DARK;
+        setScreen(MFilmOverlayView.SCREEN_HOME);
+        uiModel.homeCursor = 0;
+        if (fromDark) {
+            // back on the row it was opened from
+            int n = MFilmOverlayView.homeItemCount(uiModel);
+            for (int i = 0; i < n; i++) {
+                if (MFilmOverlayView.homeItem(uiModel, i) == MFilmOverlayView.HOME_DARK) uiModel.homeCursor = i;
+            }
+        }
+        uiModel.sheetOpen = false;
+        uiModel.sheetThenLoad = false;
+        redraw();
+    }
+
+    private void goShooting() {
+        if (!hasRoll()) {
+            goHome();
+            return;
+        }
+        setScreen(MFilmOverlayView.SCREEN_SHOOTING);
+        uiModel.sheetOpen = false;
+        uiModel.sheetThenLoad = false;
+        redraw();
+    }
+
+    private void goShelf() {
+        refreshSystemTelemetry();
+        setScreen(MFilmOverlayView.SCREEN_SHELF);
+        uiModel.sheetOpen = false;
+        uiModel.sheetThenLoad = false;
+        redraw();
+    }
+
+    /** Opens ROLL; the rewind sheet opens by itself when the roll is full. */
+    private void goRoll(boolean openSheet, boolean thenLoad) {
+        if (!hasRoll()) {
+            goShelf();
+            return;
+        }
+        refreshSystemTelemetry();
+        setScreen(MFilmOverlayView.SCREEN_ROLL);
+        uiModel.sheetOpen = openSheet || storeState.activeRoll.isFull();
+        uiModel.sheetThenLoad = thenLoad;
+        redraw();
+    }
+
+    private void closeSheet() {
+        boolean fromShelf = uiModel.sheetThenLoad;
+        uiModel.sheetOpen = false;
+        uiModel.sheetThenLoad = false;
+        if (fromShelf) {
+            goShelf();
+        } else {
+            redraw();
+        }
+    }
+
+    private void leaveRoll() {
+        if (hasRoll()) goShooting();
+        else goHome();
+    }
+
+    /** The films of shelf groupIndex: the starred ones (0), or a catalog group (1..4). */
+    private List<FilmCatalog.Film> shelfFilms(int groupIndex) {
+        return groupIndex == 0 ? Favorites.films(storeState.favorites) : FilmCatalog.forGroup(groupIndex - 1);
+    }
+
+    private static int indexOfFilm(List<FilmCatalog.Film> films, String key) {
+        for (int i = 0; i < films.size(); i++) {
+            if (films.get(i).key.equals(key)) return i;
+        }
+        return -1;
+    }
+
+    private void resetShelfSelection() {
+        FilmCatalog.Film last = FilmCatalog.byKey(storeState.lastFilmKey);
+        // FAVORITES when a film is starred; else the shelf the last used film stands on
+        uiModel.groupIndex = !storeState.favorites.isEmpty() ? 0 : (last != null ? last.group + 1 : 1);
+        uiModel.visibleFilms = shelfFilms(uiModel.groupIndex);
+        uiModel.filmCursor = Math.max(0, indexOfFilm(uiModel.visibleFilms, storeState.lastFilmKey));
+        uiModel.expCursor = expIndexFor(storeState.lastExposures);
+    }
+
+    // ---- SUPPORT (the donation code): opened from Settings > About or Support M-Film
+
+    private void openSupport() {
+        setScreen(MFilmOverlayView.SCREEN_SUPPORT);
+        // a phone must be able to read it: keep the screen lit while it is up
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        redraw();
+    }
+
+    private void closeSupport() {
+        setScreen(MFilmOverlayView.SCREEN_SETTINGS);
+        redraw();
+    }
+
+    // ---- HOME
+
+    private void handleHomeKey(int keyCode, int sc, int rep) {
+        int n = MFilmOverlayView.homeItemCount(uiModel);
+        if (A5000Keys.isUp(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
+            uiModel.homeCursor = (uiModel.homeCursor + n - 1) % n;
+            redraw();
+        } else if (A5000Keys.isDown(keyCode, sc) || A5000Keys.isDialNext(sc)) {
+            uiModel.homeCursor = (uiModel.homeCursor + 1) % n;
+            redraw();
+        } else if (rep != 0) {
+            return;
+        } else if (A5000Keys.isEnter(keyCode, sc)) {
+            int item = MFilmOverlayView.homeItem(uiModel, Math.min(uiModel.homeCursor, n - 1));
+            switch (item) {
+                case MFilmOverlayView.HOME_HERO:
+                    if (!hasRoll()) goShelf();
+                    else if (storeState.activeRoll.isFull()) goRoll(true, false);
+                    else goShooting();
+                    break;
+                case MFilmOverlayView.HOME_CHANGE:
+                    goShelf();
+                    break;
+                case MFilmOverlayView.HOME_DARK:
+                    dark.open();
+                    break;
+                case MFilmOverlayView.HOME_SETTINGS:
+                    setScreen(MFilmOverlayView.SCREEN_SETTINGS);
+                    uiModel.settingsCursor = 0;
+                    uiModel.settingsTop = 0;
+                    refreshSystemTelemetry();
+                    redraw();
+                    break;
+                case MFilmOverlayView.HOME_EXIT:
+                    finish();
+                    break;
+                default:
+                    break;
+            }
+        } else if (A5000Keys.isPlayback(keyCode, sc)) {
+            if (hasRoll()) goRoll(false, false);
+        } else if (A5000Keys.isMenu(keyCode, sc)) {
+            if (hasRoll()) goShooting();
+            else finish();
+        }
+    }
+
+    // ---- SHELF
+
+    private void handleShelfKey(int keyCode, int sc, int rep) {
+        int n = uiModel.visibleFilms != null ? uiModel.visibleFilms.size() : 0;
+        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
+            if (n > 0) {
+                uiModel.filmCursor = (uiModel.filmCursor + n - 1) % n;
+                redraw();
+            }
+        } else if (A5000Keys.isRight(keyCode, sc) || A5000Keys.isDialNext(sc)) {
+            if (n > 0) {
+                uiModel.filmCursor = (uiModel.filmCursor + 1) % n;
+                redraw();
+            }
+        } else if (A5000Keys.isUp(keyCode, sc)) {
+            switchFilmGroup(-1);
+        } else if (A5000Keys.isDown(keyCode, sc)) {
+            switchFilmGroup(1);
+        } else if (rep != 0) {
+            return;
+        } else if (A5000Keys.isPlayback(keyCode, sc) || A5000Keys.isMenu(keyCode, sc)) {
+            int c = RollStore.EXPOSURE_CHOICES.length;
+            uiModel.expCursor = (uiModel.expCursor + c - 1) % c; // 36 -> 24 -> 12 -> 36
+            redraw();
+        } else if (A5000Keys.isMovie(sc)) {
+            toggleFavorite();
+        } else if (A5000Keys.isEnter(keyCode, sc)) {
+            if (n == 0) return;
+            if (hasRoll()) {
+                goRoll(true, true); // rewind first, then load the selected film
+            } else {
+                beginLoad();
+            }
+        }
+    }
+
+    /** MOVIE on the shelf: stars the selected film, or takes its star away. Five films at most. */
+    private void toggleFavorite() {
+        List<FilmCatalog.Film> films = uiModel.visibleFilms;
+        if (films == null || films.isEmpty()) {
+            shelfNote("Pick a film on another shelf first", true);
+            return;
+        }
+        int cur = Math.max(0, Math.min(uiModel.filmCursor, films.size() - 1));
+        FilmCatalog.Film film = films.get(cur);
+        int res = Favorites.toggle(storeState.favorites, film.key);
+        if (res == Favorites.FULL) {
+            shelfNote("Favorites are full (" + Favorites.MAX + "): unstar one first", true);
+            return;
+        }
+        logger.info("favorite " + (res == Favorites.ADDED ? "+" : "-") + film.key + " -> "
+                + Favorites.format(storeState.favorites));
+        saveStateSoon();
+        if (uiModel.groupIndex == 0) {
+            // on the FAVORITES shelf itself the film leaves at once
+            uiModel.visibleFilms = shelfFilms(0);
+            uiModel.filmCursor = Math.max(0, Math.min(cur, uiModel.visibleFilms.size() - 1));
+        }
+        shelfNote(res == Favorites.ADDED
+                ? film.name + " starred (" + storeState.favorites.size() + " of " + Favorites.MAX + ")"
+                : film.name + " unstarred", false);
+    }
+
+    private void shelfNote(String text, boolean warn) {
+        uiModel.shelfNote = text;
+        uiModel.shelfNoteWarn = warn;
+        ui.removeCallbacks(clearShelfNoteTask);
+        ui.postDelayed(clearShelfNoteTask, 2200L);
+        redraw();
+    }
+
+    /**
+     * ENTER on the shelf with no roll in the camera: the film is seen going in, then the roll
+     * is opened. Keys are ignored meanwhile, as they are during a rewind.
+     */
+    private void beginLoad() {
+        if (uiModel.loading) return;
+        refreshSystemTelemetry();
+        if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
+            showBanner("CARD LOW (<100 MB): CANNOT START ROLL", MFilmOverlayView.BANNER_WARN, 3000);
+            shelfNote("Card low (<100 MB): cannot start a roll", true);
+            return;
+        }
+        if (uiModel.visibleFilms == null || uiModel.visibleFilms.isEmpty()) return;
+        int cur = Math.max(0, Math.min(uiModel.filmCursor, uiModel.visibleFilms.size() - 1));
+        FilmCatalog.Film film = uiModel.visibleFilms.get(cur);
+        uiModel.loadFilm = film;
+        uiModel.dLoadName = film.displayName();
+        uiModel.dLoadSub = "ISO " + film.iso + " \u00b7 " + film.process + " \u00b7 "
+                + RollStore.EXPOSURE_CHOICES[uiModel.expCursor] + " exposures";
+        uiModel.shelfNote = null;
+        uiModel.loading = true;
+        redraw();
+        ui.removeCallbacks(loadDoneTask);
+        // Settings > Motion off: nothing moves, so the roll opens at once
+        ui.postDelayed(loadDoneTask, Settings.on(storeState, Settings.MOTION) ? ScenePainter.LOAD_MS + 200L : 250L);
+    }
+
+    private void switchFilmGroup(int delta) {
+        int gCount = FilmCatalog.GROUP_NAMES.length;
+        String keepKey = null;
+        if (uiModel.visibleFilms != null && !uiModel.visibleFilms.isEmpty()) {
+            int cur = Math.max(0, Math.min(uiModel.filmCursor, uiModel.visibleFilms.size() - 1));
+            keepKey = uiModel.visibleFilms.get(cur).key;
+        }
+        uiModel.groupIndex = (uiModel.groupIndex + gCount + delta) % gCount;
+        List<FilmCatalog.Film> films = shelfFilms(uiModel.groupIndex);
+        uiModel.visibleFilms = films;
+        uiModel.filmCursor = 0;
+        if (keepKey != null) {
+            for (int i = 0; i < films.size(); i++) {
+                if (keepKey.equals(films.get(i).key)) {
+                    uiModel.filmCursor = i;
+                    break;
+                }
+            }
+        }
+        redraw();
+    }
+
+    private void loadSelectedRoll() {
+        refreshSystemTelemetry();
+        if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
+            showBanner("CARD LOW (<100 MB): CANNOT START ROLL", MFilmOverlayView.BANNER_WARN, 3000);
+            redraw();
+            return;
+        }
+        if (uiModel.visibleFilms == null || uiModel.visibleFilms.isEmpty()) return;
+        int cur = Math.max(0, Math.min(uiModel.filmCursor, uiModel.visibleFilms.size() - 1));
+        FilmCatalog.Film film = uiModel.visibleFilms.get(cur);
+        int exp = RollStore.EXPOSURE_CHOICES[uiModel.expCursor];
+        try {
+            RollLog roll = rollStore.startNewRoll(storeState, film.key, exp, nowTimestamp());
+            logger.info("loaded roll " + roll.rollId() + " film=" + roll.filmKey + " exp=" + roll.exposures
+                    + " loaded=" + roll.loaded);
+            if (storeState.lastStateWarning != null) {
+                logger.info("WARN " + storeState.lastStateWarning);
+            }
+            logger.flushAtomic();
+            applyFilmIso(film);
+            goShooting();
+            if (storeState.lastStateWarning != null) {
+                showBanner("LOADED ROLL " + roll.rollId() + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
+            } else {
+                showBanner("LOADED ROLL " + roll.rollId() + ": " + film.displayName().toUpperCase(Locale.US),
+                        MFilmOverlayView.BANNER_INFO, 2200);
+            }
+        } catch (IOException e) {
+            logger.info("FAIL startNewRoll: " + e);
+            logger.flushAtomic();
+            showBanner("ROLL WRITE FAILED: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+        } catch (RuntimeException e) {
+            logger.info("FAIL startNewRoll (runtime): " + e);
+            logger.flushAtomic();
+            showBanner("ROLL LOAD ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+        }
+    }
+
+    /** The camera ISO that stands for film's box speed (-1 when the camera offers none). */
+    private int cameraIsoFor(FilmCatalog.Film film) {
+        if (film == null) return -1;
+        return ExposureModel.nearestIso(camera != null ? camera.getIsoValues() : null, film.iso);
+    }
+
+    /** The loaded film's ISO when Settings > Film ISO is Locked, else -1. */
+    private int lockedFilmIso() {
+        if (!hasRoll() || !Settings.on(storeState, Settings.ISO_LOCK)) return -1;
+        return cameraIsoFor(FilmCatalog.byKey(storeState.activeRoll.filmKey));
+    }
+
+    /**
+     * A roll starts at its film's own speed (Portra 400: ISO 400). It can be changed afterwards, unless
+     * Settings > Film ISO is Locked. Remembered in STATE.TXT like any other ISO, so it is there next time.
+     */
+    private void applyFilmIso(FilmCatalog.Film film) {
+        int iso = cameraIsoFor(film);
+        if (iso <= 0) return;
+        storeState.iso = iso;
+        uiModel.iso = iso;
+        boolean set = camera != null && uiModel.exposureLive && camera.setIso(iso);
+        logger.info("film ISO " + film.iso + " -> camera ISO " + iso + (set ? "" : " (kept for when the camera is ready)"));
+        syncExposure(false);
+        saveStateSoon();
+    }
+
+    // ---- ROLL
+
+    private void handleRollKey(int keyCode, int sc, int rep) {
+        if (rep != 0) return;
+        if (uiModel.sheetOpen) {
+            if (A5000Keys.isEnter(keyCode, sc)) {
+                beginRewind();
+            } else if (A5000Keys.isMenu(keyCode, sc)) {
+                closeSheet();
+            }
+            return;
+        }
+        if (A5000Keys.isEnter(keyCode, sc)) {
+            if (hasRoll()) {
+                uiModel.sheetOpen = true;
+                uiModel.sheetThenLoad = false;
+                redraw();
+            }
+        } else if (A5000Keys.isMenu(keyCode, sc) || A5000Keys.isPlayback(keyCode, sc)) {
+            leaveRoll();
+        }
+    }
+
+    /**
+     * ENTER on the rewind sheet. In the Realistic film mode the roll is first seen winding back into its
+     * cartridge (keys are ignored meanwhile); the roll log is closed when it is in. Basic closes it at once.
+     */
+    private void beginRewind() {
+        if (saving) {
+            showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
+            return;
+        }
+        if (!hasRoll() || uiModel.rewinding) return;
+        boolean sound = Settings.on(storeState, Settings.SOUND);
+        if (!Settings.on(storeState, Settings.FILM_MODE)) {
+            if (sound) sounds.play(SoundBox.REWIND_SHORT);
+            rewindActiveRoll();
+            return;
+        }
+        if (sound) sounds.play(SoundBox.REWIND);
+        uiModel.sheetOpen = false;      // sheetThenLoad is kept for rewindActiveRoll()
+        uiModel.rewinding = true;
+        redraw();
+        ui.removeCallbacks(rewindDoneTask);
+        ui.postDelayed(rewindDoneTask, ScenePainter.REWIND_MS + 250L);
+    }
+
+    private void rewindActiveRoll() {
+        if (saving) {
+            showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
+            return;
+        }
+        boolean thenLoad = uiModel.sheetThenLoad;
+        try {
+            String closedId = storeState.activeRoll != null ? storeState.activeRoll.rollId() : "?";
+            int count = storeState.activeRoll != null ? storeState.activeRoll.shotCount() : 0;
+            String when = nowTimestamp();
+            rollStore.rewindRoll(storeState, when);
+            logger.info("rewound roll " + closedId + " (" + count + " frames) at " + when);
+            if (storeState.lastStateWarning != null) {
+                logger.info("WARN " + storeState.lastStateWarning);
+            }
+            logger.flushAtomic();
+            uiModel.sheetOpen = false;
+            uiModel.sheetThenLoad = false;
+            if (thenLoad) {
+                // back to the shelf, where the chosen film is seen going in
+                goShelf();
+                beginLoad();
+                return;
+            }
+            resetShelfSelection();
+            goShelf();
+            if (storeState.lastStateWarning != null) {
+                showBanner("REWOUND ROLL " + closedId + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
+            } else {
+                showBanner("REWOUND ROLL " + closedId + " (" + count + " FRAMES) - READY FOR THE DARKROOM",
+                        MFilmOverlayView.BANNER_INFO, 3500);
+            }
+        } catch (IOException e) {
+            logger.info("FAIL rewindRoll: " + e);
+            logger.flushAtomic();
+            showBanner("REWIND FAILED: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+        } catch (RuntimeException e) {
+            logger.info("FAIL rewindRoll (runtime): " + e);
+            logger.flushAtomic();
+            showBanner("REWIND ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+        }
+    }
+
+    // ---- SETTINGS
+
+    private void handleSettingsKey(int keyCode, int sc, int rep) {
+        int n = Settings.ROWS;
+        if (A5000Keys.isUp(keyCode, sc)) {
+            moveSettings((uiModel.settingsCursor + n - 1) % n);
+            return;
+        }
+        if (A5000Keys.isDown(keyCode, sc)) {
+            moveSettings((uiModel.settingsCursor + 1) % n);
+            return;
+        }
+        int dir = 0;
+        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isDialPrev(sc)) dir = -1;
+        else if (A5000Keys.isRight(keyCode, sc) || A5000Keys.isDialNext(sc)) dir = 1;
+        else if (rep == 0 && A5000Keys.isEnter(keyCode, sc)) dir = 1;
+        else if (rep == 0 && A5000Keys.isMenu(keyCode, sc)) {
+            goHome();
+            return;
+        }
+        if (dir == 0) return;
+        int row = uiModel.settingsCursor;
+        if (row == Settings.ABOUT || row == Settings.SUPPORT) {
+            if (rep == 0 && A5000Keys.isEnter(keyCode, sc)) openSupport();
+            return;
+        }
+        if (row == Settings.MODE) {
+            int m = uiModel.expMode;
+            int next = dir > 0 ? ExposureModel.nextMode(m)
+                    : ((m < ExposureModel.MODE_M || m > ExposureModel.MODE_P) ? ExposureModel.MODE_M : (m + 3) % 4);
+            changeMode(next, false);
+        } else if (!Settings.isInfo(row)) {
+            Settings.step(storeState, row, dir);
+            if (row == Settings.ISO_LOCK && Settings.on(storeState, row) && hasRoll()) {
+                // locked from now on: the film's own speed goes into the camera at once
+                applyFilmIso(FilmCatalog.byKey(storeState.activeRoll.filmKey));
+            }
+            if (row == Settings.SOUND && !Settings.on(storeState, row)) sounds.stop();
+            saveStateSoon();
+            redraw();
+        }
+    }
+
+    private void moveSettings(int row) {
+        uiModel.settingsCursor = row;
+        if (row < uiModel.settingsTop) uiModel.settingsTop = row;
+        if (row >= uiModel.settingsTop + MFilmOverlayView.SETTINGS_VISIBLE) {
+            uiModel.settingsTop = row - MFilmOverlayView.SETTINGS_VISIBLE + 1;
+        }
+        redraw();
+    }
+
+    /** UP (DISP) while shooting: the next viewfinder style, named for a moment (also when it is Off). */
+    private void cycleHud() {
+        Settings.step(storeState, Settings.HUD, 1);
+        saveStateSoon();
+        showBanner("VIEWFINDER: " + Settings.valueName(storeState, Settings.HUD).toUpperCase(Locale.US),
+                MFilmOverlayView.BANNER_INFO, 1200);
+    }
+
+    /** STATE.TXT is written a moment after the last change, not on every key press (and always in onPause). */
+    private void saveStateSoon() {
+        ui.removeCallbacks(saveExposureTask);
+        ui.postDelayed(saveExposureTask, 800L);
+    }
+
+    // ---- SHOOTING
+
+    private void handleShootingKey(int keyCode, int sc, int rep) {
+        boolean dialPrev = A5000Keys.isDialPrev(sc);
+        boolean dialNext = A5000Keys.isDialNext(sc);
+        if (dialPrev || dialNext) {
+            adjustFocusedSlot(dialNext ? 1 : -1);
+            return;
+        }
+        if (rep != 0) return;
+        if (A5000Keys.isMovie(sc)) {
+            int next = ExposureModel.nextMode(uiModel.expMode);
+            changeMode(next, true);
+            return;
+        }
+        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isRight(keyCode, sc)) {
+            if (!exposureUsable()) return;
+            int dir = A5000Keys.isRight(keyCode, sc) ? 1 : -1;
+            int slot = ExposureModel.moveSlot(uiModel.expMode, uiModel.focusSlot, dir, uiModel.apertureKnown);
+            if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
+                // the ISO belongs to the film: step over it
+                slot = ExposureModel.moveSlot(uiModel.expMode, slot, dir, uiModel.apertureKnown);
+                if (slot == ExposureModel.SLOT_ISO) slot = uiModel.focusSlot;
+            }
+            uiModel.focusSlot = slot;
+            popExposurePill();
+            redraw();
+            return;
+        }
+        if (A5000Keys.isDown(keyCode, sc)) {
+            if (!exposureUsable()) return;
+            uiModel.focusSlot = ExposureModel.downToggle(uiModel.expMode, uiModel.focusSlot, uiModel.apertureKnown);
+            popExposurePill();
+            redraw();
+            return;
+        }
+        if (saving) return;
+        if (A5000Keys.isUp(keyCode, sc)) {
+            cycleHud();
+        } else if (A5000Keys.isMenu(keyCode, sc)) {
+            goHome();
+        } else if (A5000Keys.isEnter(keyCode, sc)) {
+            if (hasRoll() && storeState.activeRoll.isFull()) goRoll(true, false);
+            else goHome();
+        } else if (A5000Keys.isPlayback(keyCode, sc)) {
+            goRoll(false, false);
+        }
+    }
+
+    /** Exposure keys work only with a live CameraEx and never while a frame is being saved. */
+    private boolean exposureUsable() {
+        if (saving) return false;
+        if (camera == null || !uiModel.exposureLive) {
+            showBanner(uiModel.demoMode ? "NO CAMERA CONTROL IN DEMO MODE" : "CAMERA NOT READY",
+                    MFilmOverlayView.BANNER_INFO, 1500);
+            return false;
+        }
+        return true;
+    }
+
+    private void changeMode(int mode, boolean fromMovieKey) {
+        if (!exposureUsable()) return;
+        boolean ok = camera.setMode(mode);
+        syncExposure(true);
+        uiModel.focusSlot = ExposureModel.defaultSlot(uiModel.expMode, uiModel.apertureKnown);
+        logger.info("mode -> " + ExposureModel.letter(mode) + (ok ? "" : " FAILED") + " readback="
+                + ExposureModel.letter(uiModel.expMode));
+        if (!ok) {
+            showBanner("MODE CHANGE FAILED", MFilmOverlayView.BANNER_WARN, 2000);
+            redraw();
+            return;
+        }
+        if (fromMovieKey) {
+            showBanner(ExposureModel.modeToast(uiModel.expMode), MFilmOverlayView.BANNER_INFO, MODE_TOAST_MS);
+            uiModel.badgeFlash = true;
+            ui.removeCallbacks(clearBadgeTask);
+            ui.postDelayed(clearBadgeTask, MODE_TOAST_MS);
+            popExposurePill();
+        }
+        redraw();
+    }
+
+    private void adjustFocusedSlot(int dir) {
+        if (!exposureUsable()) return;
+        int slot = ExposureModel.sanitizeSlot(uiModel.expMode, uiModel.focusSlot, uiModel.apertureKnown);
+        uiModel.focusSlot = slot;
+        switch (slot) {
+            case ExposureModel.SLOT_SS:
+                camera.stepShutter(dir);
+                break;
+            case ExposureModel.SLOT_F:
+                camera.stepAperture(dir);
+                break;
+            case ExposureModel.SLOT_ISO:
+                if (lockedFilmIso() > 0) {
+                    showBanner("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)", MFilmOverlayView.BANNER_INFO, 1800);
+                    return;
+                }
+                camera.stepIso(dir);
+                break;
+            case ExposureModel.SLOT_EV:
+                camera.stepEv(dir);
+                break;
+            default:
+                break;
+        }
+        syncExposure(true);
+        popExposurePill();
+        redraw();
+    }
+
+    /** Shows the exposure pill for 2 s after any exposure key (the styles without a standing readout). */
+    private void popExposurePill() {
+        uiModel.expPill = true;
+        ui.removeCallbacks(clearPillTask);
+        ui.postDelayed(clearPillTask, EXP_PILL_MS);
+    }
+
+    // ------------------------------------------------------------ Capture & file-stability loop
+
+    /** Shutter from a menu jumps back to SHOOTING (active, not full, rewind sheet closed). */
+    private boolean bringToShooting() {
+        if (!hasRoll()) return false;
+        if (uiModel.screen == MFilmOverlayView.SCREEN_SHOOTING) return true;
+        // not out of the start-up mark, a rewind, or a roll in the developer (the camera is released then)
+        if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT || uiModel.screen == MFilmOverlayView.SCREEN_DEVELOP
+                || uiModel.rewinding || uiModel.loading) {
+            return false;
+        }
+        if (storeState.activeRoll.isFull() || uiModel.sheetOpen) return false;
+        goShooting();
+        return true;
+    }
+
+    private void handleShutterHalfDown() {
+        if (!bringToShooting()) return;
+        if (saving || reconciling || storeState.activeRoll.isFull()) return;
+        if (camera != null) camera.startAutoFocus();
+    }
+
+    private void handleShutterFullDown() {
+        if (!bringToShooting()) return;
+        if (saving) return;
+        if (reconciling) {
+            showBanner("CHECKING LAST SHOT - WAIT", MFilmOverlayView.BANNER_WARN, 1500);
+            return;
+        }
+
+        RollLog roll = storeState.activeRoll;
+        if (roll.isFull()) {
+            showBanner("ROLL COMPLETE - PRESS ENTER", MFilmOverlayView.BANNER_AMBER, 2500);
+            return;
+        }
+        refreshSystemTelemetry();
+        if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
+            showBanner("CARD LOW (<100 MB) - CANNOT SHOOT", MFilmOverlayView.BANNER_WARN, 3000);
+            return;
+        }
+        if (camera == null || !camera.isOpen()) {
+            showBanner("CAMERA NOT READY", MFilmOverlayView.BANNER_WARN, 2000);
+            return;
+        }
+
+        final boolean demo = camera.isDemoMode();
+        // N4: never shoot without a pre-shot DCIM baseline (it decides which file is the new frame).
+        final DcimScanner.Snapshot preShotBaseline = dcimBaseline;
+        if (preShotBaseline == null && !demo) {
+            showBanner("PREPARING CARD - TRY AGAIN", MFilmOverlayView.BANNER_INFO, 2000);
+            refreshDcimBaselineAsync();
+            return;
+        }
+
+        final String fmt = camera.getStorageFormat();
+        final boolean jpegOnly = DcimScanner.isJpegOnlyFormat(fmt);
+        final String[] expectedExts = DcimScanner.expectedExtensions(fmt);
+        uiModel.storageFmt = fmt;
+        uiModel.jpegOnly = jpegOnly;
+
+        final RollLog.Frame lastRecorded = roll.lastFrame();
+        final int lastDirNo = lastRecorded != null ? lastRecorded.dirNo : -1;
+        final int lastFileNo = lastRecorded != null ? lastRecorded.fileNo : -1;
+        currentShotBaseline = preShotBaseline;
+        currentExpectedExts = expectedExts;
+        currentJpegOnly = jpegOnly;
+
+        final long mySeq;
+        synchronized (shotLock) {
+            activeShotSeq++;
+            mySeq = activeShotSeq;
+            gotShutter = false;
+            shutterStatus = -1;
+            gotReviewInfo = false;
+            reviewDirNo = -1;
+            reviewFileNo = -1;
+            reviewFstop = null;
+            reviewRecTime = null;
+            gotCamError = false;
+            camErrorMsg = null;
+        }
+
+        if (!camera.takePicture()) return;
+        final long pressWallMs = System.currentTimeMillis();
+
+        saving = true;
+        uiModel.saving = true;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setAutoPowerOff(false);
+        redraw();
+
+        // N6: persist pendingShot right away with the newest photo already on the card.
+        if (!demo) {
+            int aDir = lastDirNo;
+            int aFile = lastFileNo;
+            if (preShotBaseline != null && preShotBaseline.newest != null) {
+                aDir = preShotBaseline.newest.dirNo;
+                aFile = preShotBaseline.newest.fileNo;
+            }
+            try {
+                rollStore.markShotPending(storeState, aDir, aFile);
+            } catch (IOException e) {
+                logger.info("WARN markShotPending failed: " + e);
+            } catch (RuntimeException e) {
+                logger.info("WARN markShotPending failed (runtime): " + e);
+            }
+        }
+
+        final long tPress = SystemClock.uptimeMillis();
+        Thread watcher = new Thread(new Runnable() {
+            public void run() {
+                if (demo) {
+                    finishDemoShot(mySeq, jpegOnly);
+                } else {
+                    watchRealShot(mySeq, tPress, pressWallMs, preShotBaseline, lastDirNo, lastFileNo,
+                            expectedExts, jpegOnly);
+                }
+            }
+        }, "mfilm-shot");
+        watcher.start();
+    }
+
+    private void finishDemoShot(final long seq, final boolean jpegOnly) {
+        try {
+            Thread.sleep(350);
+        } catch (InterruptedException ignored) {
+        }
+        final int num = demoCounter++;
+        final String fname = String.format(Locale.US, "DSC0%04d.ARW", 9000 + num);
+        completeShotRecord(seq, fname, 100, 9000 + num, "f/4.0", jpegOnly, 350L, null, null);
+    }
+
+    private DcimScanner.DcfNumber findFallbackNewPhoto(DcimScanner.Snapshot preShotBaseline,
+                                                       int lastDirNo, int lastFileNo) {
+        if (preShotBaseline != null) {
+            return DcimScanner.findNewPhotoAfter(dcimDir, preShotBaseline);
+        }
+        if (lastDirNo >= 100 && lastFileNo >= 0) {
+            List<DcimScanner.DcfNumber> newer = DcimScanner.findPhotosNewerThan(dcimDir, lastDirNo, lastFileNo);
+            return newer.isEmpty() ? null : newer.get(newer.size() - 1);
+        }
+        return null;
+    }
+
+    private void watchRealShot(long seq, long tPress, long pressWallMs, DcimScanner.Snapshot preShotBaseline,
+                               int lastDirNo, int lastFileNo, String[] expectedExts, boolean jpegOnly) {
+        int targetDir = -1;
+        int targetFile = -1;
+        String fstop = null;
+        String recTime = null;
+        boolean reviewApplied = false;
+
+        long lastSig = Long.MIN_VALUE;
+        long stableSince = 0L;
+        long lastFallbackScan = 0L;
+        long lastDirResolve = 0L;
+        String resolvedName = null;
+        boolean resolvedHasArw = false;
+
+        while (!paused) {
+            long now = SystemClock.uptimeMillis();
+            long el = now - tPress;
+
+            boolean shutterReady;
+            int sStatus;
+            boolean errFlag;
+            String errText;
+            synchronized (shotLock) {
+                if (seq != activeShotSeq) return;
+                shutterReady = gotShutter;
+                sStatus = shutterStatus;
+                errFlag = gotCamError;
+                errText = camErrorMsg;
+                if (!reviewApplied && gotReviewInfo && reviewFileNo >= 0) {
+                    reviewApplied = true;
+                    fstop = reviewFstop;
+                    recTime = reviewRecTime;
+                    // N5: never invent folder 100; an unknown folder is resolved from the card below.
+                    int rDir = reviewDirNo >= 100 ? reviewDirNo
+                            : ((targetDir >= 100 && targetFile == reviewFileNo) ? targetDir : -1);
+                    if (rDir != targetDir || reviewFileNo != targetFile) {
+                        targetDir = rDir;
+                        targetFile = reviewFileNo;
+                        lastSig = Long.MIN_VALUE;
+                        stableSince = 0L;
+                        resolvedName = null;
+                    }
+                }
+            }
+
+            if (errFlag) {
+                completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, errText != null ? errText : "Camera error", null);
+                return;
+            }
+            if (shutterReady && sStatus != 0) {
+                completeShotRecord(seq, null, -1, -1, null, jpegOnly, el,
+                        sStatus == 1 ? "Shutter canceled" : ("Shutter error " + sStatus), null);
+                return;
+            }
+            if (!shutterReady && el > SHUTTER_TIMEOUT_MS) {
+                completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Shutter timeout", null);
+                return;
+            }
+
+            // N5: ReviewInfo gave a file number but no usable folder: find the folder holding that new file.
+            if (shutterReady && targetFile >= 0 && targetDir < 100 && now - lastDirResolve >= DIR_RESOLVE_INTERVAL_MS) {
+                lastDirResolve = now;
+                int d = DcimScanner.findDirForFileNo(dcimDir, targetFile, preShotBaseline);
+                if (d >= 100) {
+                    targetDir = d;
+                    lastSig = Long.MIN_VALUE;
+                    stableSince = 0L;
+                }
+            }
+
+            // Fallback when half-press skipped ReviewInfo: discover ANY new DCF file added since preShotBaseline.
+            if (shutterReady && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
+                    && (now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS)) {
+                lastFallbackScan = now;
+                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo);
+                if (found != null) {
+                    targetDir = found.dirNo;
+                    targetFile = found.fileNo;
+                    lastSig = Long.MIN_VALUE;
+                    stableSince = 0L;
+                    resolvedName = null;
+                }
+            }
+
+            // Poll card file sizes directly (never relies on PreviewStartListener).
+            if (shutterReady && targetFile >= 0 && targetDir >= 100) {
+                DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, targetDir, targetFile, expectedExts);
+                if (probe.primaryFilename != null) {
+                    resolvedName = probe.primaryFilename;
+                    resolvedHasArw = probe.hasArw;
+                }
+                if (probe.sizeSignature != lastSig) {
+                    lastSig = probe.sizeSignature;
+                    stableSince = now;
+                }
+                if (probe.allExpectedPresent && now - stableSince >= FILE_STABLE_MS) {
+                    String when = frameTimeFor(recTime, targetDir, resolvedName, pressWallMs);
+                    completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
+                            jpegOnly || !resolvedHasArw, el, null, when);
+                    return;
+                }
+            }
+
+            if (el > FILE_TIMEOUT_MS) {
+                if (resolvedName == null && shutterReady) {
+                    DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo);
+                    if (found != null) {
+                        DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, found.dirNo, found.fileNo, expectedExts);
+                        if (probe.primaryFilename != null) {
+                            targetDir = found.dirNo;
+                            targetFile = found.fileNo;
+                            resolvedName = probe.primaryFilename;
+                            resolvedHasArw = probe.hasArw;
+                        }
+                    }
+                }
+                if (resolvedName != null) {
+                    String when = frameTimeFor(recTime, targetDir, resolvedName, pressWallMs);
+                    completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
+                            jpegOnly || !resolvedHasArw, el, null, when);
+                } else {
+                    completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Photo file not seen in 15 s", null);
+                }
+                return;
+            }
+
+            synchronized (shotLock) {
+                try {
+                    shotLock.wait(POLL_STEP_MS);
+                } catch (InterruptedException ignored) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Worker thread: camera rec* time, else EXIF of the new file (read-only), else best clock. */
+    private String frameTimeFor(String recTime, int dirNo, String filename, long pressWallMs) {
+        String exif = null;
+        if (recTime == null || CameraTime.isEpochGarbage(recTime)) {
+            exif = readExifFor(dcimDir, dirNo, filename);
+        }
+        return pickFrameTime(recTime, exif, pressWallMs);
+    }
+
+    private static String readExifFor(File dcim, int dirNo, String filename) {
+        if (filename == null) return null;
+        File dir = DcimScanner.findDir(dcim, dirNo);
+        if (dir == null) return null;
+        return CameraTime.readExifDateTime(new File(dir, filename));
+    }
+
+    /** Frame time order: rec* -> EXIF -> Android+camera offset -> Android clock. Each camera time teaches the offset. */
+    private static String pickFrameTime(String recTime, String exifTime, long pressWallMs) {
+        long now = System.currentTimeMillis();
+        if (recTime != null && !CameraTime.isEpochGarbage(recTime) && CameraTime.parseMs(recTime) >= 0) {
+            return recTime;
+        }
+        if (exifTime != null && !CameraTime.isEpochGarbage(exifTime) && CameraTime.parseMs(exifTime) >= 0) {
+            CameraTime.learn(exifTime, pressWallMs > 0 ? pressWallMs : now);
+            return exifTime;
+        }
+        String best = CameraTime.bestNow(now);
+        return best != null ? best : RollLog.nowTimestamp();
+    }
+
+    /** loaded= / rewound timestamps: Android clock corrected by the learned camera offset when known. */
+    private static String nowTimestamp() {
+        String best = CameraTime.bestNow(System.currentTimeMillis());
+        return best != null ? best : RollLog.nowTimestamp();
+    }
+
+    private void completeShotRecord(final long seq, final String filename, final int dirNo, final int fileNo,
+                                    final String fstop, final boolean jpegOnly, final long elapsedMs,
+                                    final String error, final String when) {
+        ui.post(new Runnable() {
+            public void run() {
+                synchronized (shotLock) {
+                    if (seq != activeShotSeq) return;
+                }
+                saving = false;
+                uiModel.saving = false;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (!paused) setAutoPowerOff(true);
+
+                if (error != null || filename == null) {
+                    logger.info("shot failed (" + elapsedMs + " ms): " + error);
+                    clearShotPendingQuiet();
+                    logger.flushAtomic();
+                    showBanner(error != null ? error.toUpperCase(Locale.US) : "CAPTURE FAILED",
+                            MFilmOverlayView.BANNER_WARN, 3500);
+                    redraw();
+                    return;
+                }
+
+                try {
+                    String ts = when != null ? when : nowTimestamp();
+                    RollLog.Frame frame = rollStore.recordFrame(
+                            storeState, filename, dirNo, fileNo, fstop, jpegOnly, ts);
+                    if (dcimBaseline != null && dirNo >= 100 && fileNo >= 0) {
+                        dcimBaseline = dcimBaseline.withAdded(dirNo, fileNo);
+                    }
+                    refreshSystemTelemetry();
+                    logger.info("frame " + frame.no + "/" + storeState.activeRoll.exposures
+                            + " " + frame.filename + " dir=" + dirNo + " at " + frame.when + " " + elapsedMs + "ms"
+                            + " heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB"
+                            + (jpegOnly ? " [JPEG-ONLY]" : ""));
+                    if (storeState.lastStateWarning != null) {
+                        logger.info("WARN " + storeState.lastStateWarning);
+                    }
+                    logger.flushAtomic();
+                    if (storeState.lastStateWarning != null) {
+                        showBanner("SAVED " + filename + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 3500);
+                    } else if (storeState.activeRoll.isFull()) {
+                        showBanner("ROLL COMPLETE (" + storeState.activeRoll.shotCount()
+                                + "/" + storeState.activeRoll.exposures + ") - PRESS ENTER",
+                                MFilmOverlayView.BANNER_AMBER, 5000);
+                    } else if (CameraTime.cameraClockUnset() && !clockWarned) {
+                        clockWarned = true;
+                        showBanner("CAMERA CLOCK NOT SET - CHECK DATE/TIME", MFilmOverlayView.BANNER_WARN, 5000);
+                    } else if (jpegOnly) {
+                        showBanner("SAVED " + filename + " (JPEG ONLY! SET RAW+JPG)", MFilmOverlayView.BANNER_WARN, 3000);
+                    } else {
+                        showBanner("SAVED " + filename, MFilmOverlayView.BANNER_INFO, 1800);
+                    }
+                } catch (IOException e) {
+                    logger.info("FAIL recordFrame: " + e);
+                    clearShotPendingQuiet();
+                    logger.flushAtomic();
+                    showBanner("ROLL LOG WRITE FAILED: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+                } catch (RuntimeException e) {
+                    logger.info("FAIL recordFrame (runtime): " + e);
+                    clearShotPendingQuiet();
+                    logger.flushAtomic();
+                    showBanner("ROLL LOG ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+                }
+                redraw();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ Helpers
+
+    private void saveStateQuiet(String op) {
+        if (storeState == null) return;
+        try {
+            rollStore.saveState(storeState);
+        } catch (IOException e) {
+            logger.info("WARN saveState (" + op + ") failed: " + e);
+        } catch (RuntimeException e) {
+            logger.info("WARN saveState (" + op + ") failed: " + e);
+        }
+    }
+
+    private void clearShotPendingQuiet() {
+        if (storeState == null) return;
+        try {
+            rollStore.clearShotPending(storeState);
+        } catch (IOException e) {
+            logger.info("WARN clearShotPending failed: " + e);
+        } catch (RuntimeException e) {
+            logger.info("WARN clearShotPending failed: " + e);
+        }
+    }
+
+    private void showBanner(String text, int kind, long durationMs) {
+        ui.removeCallbacks(clearBannerTask);
+        uiModel.bannerText = text;
+        uiModel.bannerKind = kind;
+        redraw();
+        ui.postDelayed(clearBannerTask, durationMs);
+    }
+
+    void refreshSystemTelemetry() {
+        uiModel.batteryPct = readBatteryPercent();
+        uiModel.cardFreeMb = readCardFreeMb();
+        uiModel.heapText = readHeapText();
+        uiModel.heapShort = readHeapShort();
+        // 0.3.1: the Android clock is always 1970 on the A5000; only the camera's own year means "unset".
+        uiModel.clockUnset = CameraTime.cameraClockUnset();
+    }
+
+    private int readBatteryPercent() {
+        try {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b == null) return -1;
+            int level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            if (level >= 0 && scale > 0) return (level * 100) / scale;
+        } catch (Throwable ignored) {
+        }
+        return -1;
+    }
+
+    private long readCardFreeMb() {
+        try {
+            StatFs sf = new StatFs(Environment.getExternalStorageDirectory().getPath());
+            return ((long) sf.getAvailableBlocks() * (long) sf.getBlockSize()) / (1024L * 1024L);
+        } catch (Throwable ignored) {
+            return -1L;
+        }
+    }
+
+    private static String readHeapText() {
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory());
+        long nat = Debug.getNativeHeapAllocatedSize();
+        return String.format(Locale.US, "%.1f/%.0fMB nat %.1fMB",
+                used / (1024.0 * 1024.0), rt.maxMemory() / (1024.0 * 1024.0), nat / (1024.0 * 1024.0));
+    }
+
+    private static String readHeapShort() {
+        Runtime rt = Runtime.getRuntime();
+        long used = (rt.totalMemory() - rt.freeMemory());
+        return String.format(Locale.US, "%.1f/%.0fMB", used / (1024.0 * 1024.0), rt.maxMemory() / (1024.0 * 1024.0));
+    }
+
+    private static int expIndexFor(int exp) {
+        for (int i = 0; i < RollStore.EXPOSURE_CHOICES.length; i++) {
+            if (RollStore.EXPOSURE_CHOICES[i] == exp) return i;
+        }
+        return RollStore.EXPOSURE_CHOICES.length - 1;
+    }
+
+    private void notifyAppInfo() {
+        try {
+            Intent intent = new Intent("com.android.server.DAConnectionManagerService.AppInfoReceive");
+            intent.putExtra("package_name", getComponentName().getPackageName());
+            intent.putExtra("class_name", getComponentName().getClassName());
+            sendBroadcast(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    void setAutoPowerOff(boolean enable) {
+        try {
+            Intent intent = new Intent("com.android.server.DAConnectionManagerService.apo");
+            intent.putExtra("apo_info", enable ? "APO/NORMAL" : "APO/NO");
+            sendBroadcast(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    void redraw() {
+        if (overlay != null) overlay.refresh();
+    }
+}

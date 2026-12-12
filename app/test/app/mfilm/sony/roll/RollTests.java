@@ -1,0 +1,1013 @@
+package app.mfilm.sony.roll;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * Pure-Java unit tests for M-Film 0.3 Sony roll storage, 8.3 enforcement, crash/battery-pull
+ * recovery, DCIM read-only scanning, interrupted-shot reconciliation, and Darkrooms fixture export.
+ *
+ * Usage:
+ *   java app.mfilm.sony.roll.RollTests [optional-darkrooms-fixture-dir]
+ */
+public final class RollTests {
+    private static int passed;
+    private static int failed;
+
+    public static void main(String[] args) throws Exception {
+        File tmpRoot = new File(System.getProperty("java.io.tmpdir"), "mfilm-sony-roll-tests-" + System.currentTimeMillis());
+        tmpRoot.mkdirs();
+        try {
+            run("8.3 filename validation", new TestBody() { public void run() { test83Validation(); } });
+            run("FilmCatalog integrity & groups", new TestBody() { public void run() { testFilmCatalog(); } });
+            run("Roll lifecycle: load, 36 frames, rewind, next roll", new TestBody() {
+                public void run() throws Exception { testFullRollLifecycle(sub(tmpRoot, "t1")); }
+            });
+            run("Battery pull mid-swap (.TMP newer with frame 2, target missing)", new TestBody() {
+                public void run() throws Exception { testBatteryPullRecoverFromTmp(sub(tmpRoot, "t2")); }
+            });
+            run("Battery pull mid-swap (corrupt .TMP + valid .BAK, target missing)", new TestBody() {
+                public void run() throws Exception { testBatteryPullRecoverFromBak(sub(tmpRoot, "t3")); }
+            });
+            run("Battery pull with NUL-corrupted target -> restores .BAK", new TestBody() {
+                public void run() throws Exception { testCorruptNulTargetRestoresBak(sub(tmpRoot, "t4")); }
+            });
+            run("Battery pull between ROLL_001.TXT and STATE.TXT -> resumes open roll", new TestBody() {
+                public void run() throws Exception { testStateLagRecovery(sub(tmpRoot, "t5")); }
+            });
+            run("CRC mismatch with valid .BAK restores clean .BAK", new TestBody() {
+                public void run() throws Exception { testCrcTamperDetectionWithBak(sub(tmpRoot, "t6")); }
+            });
+            run("R1: Single bad CRC without .BAK preserves valid frames & surfaces warning", new TestBody() {
+                public void run() throws Exception { testPartialCrcRecovery(sub(tmpRoot, "t6b")); }
+            });
+            run("R2: roll= header mismatch rejected & cannot overwrite another roll", new TestBody() {
+                public void run() throws Exception { testRollHeaderMismatchRejected(sub(tmpRoot, "t6c")); }
+            });
+            run("R3: Newer valid .TMP (more frames or rewound) promoted over valid target", new TestBody() {
+                public void run() throws Exception { testNewerTmpPromotedOverValidTarget(sub(tmpRoot, "t6d")); }
+            });
+            run("B2: Failed rewind leaves roll open & next frame succeeds without exception", new TestBody() {
+                public void run() throws Exception { testFailedRewindDoesNotPoisonRoll(sub(tmpRoot, "t6e")); }
+            });
+            run("R5: saveState failure after ROLL write prevents duplicate open rolls", new TestBody() {
+                public void run() throws Exception { testSaveStateFailureHandled(sub(tmpRoot, "t6f")); }
+            });
+            run("B1: Interrupted SAVING recovery (1 new, 0 new, >1 new, cold relaunch via STATE.TXT)", new TestBody() {
+                public void run() throws Exception { testInterruptedShotRecovery(sub(tmpRoot, "t6g")); }
+            });
+            run("Clock reset to 2014 mid-roll preserves frame order & dedup", new TestBody() {
+                public void run() throws Exception { testClockResetOrdering(sub(tmpRoot, "t7")); }
+            });
+            run("DcimScanner read-only check, DSC0/_DSC, size-sig stability & JPEG-only detect", new TestBody() {
+                public void run() throws Exception { testDcimScannerReadOnlyAndStability(sub(tmpRoot, "t8")); }
+            });
+            run("R4: DcimScanner Snapshot diff on empty card, jumped numbers & multiple folders", new TestBody() {
+                public void run() throws Exception { testDcimSnapshotEmptyJumpMultiFolder(sub(tmpRoot, "t8b")); }
+            });
+            run("AppLogger atomic write & .TMP/.BAK crash recovery", new TestBody() {
+                public void run() throws Exception { testAppLoggerAtomicAndRecovery(sub(tmpRoot, "t9")); }
+            });
+            run("All created files in MFILM/ strictly satisfy 8.3", new TestBody() {
+                public void run() throws Exception { testAllGeneratedFiles83(sub(tmpRoot, "t10")); }
+            });
+            run("0.3.1 ExposureModel: PASM cycle, slots, DOWN toggle, ISO/EV/SS/F format", new TestBody() {
+                public void run() { testExposureModel(); }
+            });
+            run("0.3.1 CameraTime: rec* fields, offset/bestNow, clock-unset only from camera", new TestBody() {
+                public void run() { testCameraTimeOffset(); }
+            });
+            run("0.3.1 CameraTime: EXIF DateTimeOriginal from JPEG APP1, TIFF/ARW (II+MM), scan fallback", new TestBody() {
+                public void run() throws Exception { testCameraTimeExif(sub(tmpRoot, "t11")); }
+            });
+            run("0.3.1 RollStore: 1970 loaded= backfill, STATE mode/iso/ev/pending round-trip", new TestBody() {
+                public void run() throws Exception { testRollStore031State(sub(tmpRoot, "t12")); }
+            });
+            run("0.3.1 N2/N3/N6: interrupted shot waits for stable files, key-copy API, pendingAfter cold path", new TestBody() {
+                public void run() throws Exception { testInterruptedShotStability(sub(tmpRoot, "t13")); }
+            });
+            run("0.3.1 N5: resolve DCF folder from fileNo when ReviewInfo dirNo is missing", new TestBody() {
+                public void run() throws Exception { testFindDirForFileNo(sub(tmpRoot, "t14")); }
+            });
+
+            run("0.1.2 Favorites: five at most, order kept, STATE.TXT round-trip; film ISO to camera ISO", new TestBody() {
+                public void run() throws Exception { testFavoritesAndFilmIso(sub(tmpRoot, "t15")); }
+            });
+
+            if (args.length >= 1) {
+                final File fixtureDir = new File(args[0]);
+                run("Generate Darkrooms integration fixtures (RAW+JPG and JPEG-only)", new TestBody() {
+                    public void run() throws Exception { generateDarkroomsFixtures(fixtureDir); }
+                });
+            }
+        } finally {
+            deleteRec(tmpRoot);
+        }
+
+        System.out.println("RollTests: " + passed + " passed, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+
+    private interface TestBody {
+        void run() throws Exception;
+    }
+
+    private static void run(String name, TestBody body) {
+        try {
+            body.run();
+            passed++;
+            System.out.println("  PASS  " + name);
+        } catch (Throwable t) {
+            failed++;
+            System.out.println("  FAIL  " + name + ": " + t);
+            t.printStackTrace(System.out);
+        }
+    }
+
+    private static void test83Validation() {
+        check(AtomicCardIo.isValid83Name("ROLL_001.TXT"), "ROLL_001.TXT valid");
+        check(AtomicCardIo.isValid83Name("ROLL_999.TXT"), "ROLL_999.TXT valid");
+        check(AtomicCardIo.isValid83Name("ROLL_001.TMP"), "ROLL_001.TMP valid");
+        check(AtomicCardIo.isValid83Name("ROLL_001.BAK"), "ROLL_001.BAK valid");
+        check(AtomicCardIo.isValid83Name("STATE.TXT"), "STATE.TXT valid");
+        check(AtomicCardIo.isValid83Name("MFILM.LOG"), "MFILM.LOG valid");
+        check(!AtomicCardIo.isValid83Name("ROLL_SYNC.TXT"), "9-char base rejected (failed on A5000 in 0.2.3)");
+        check(!AtomicCardIo.isValid83Name("ROLL_1000.TXT"), "ROLL_1000 rejected");
+        check(!AtomicCardIo.isValid83Name("roll_001.txt"), "lowercase rejected");
+        check(!AtomicCardIo.isValid83Name("A.TEXT"), "4-char ext rejected");
+        check(!AtomicCardIo.isValid83Name("A B.TXT"), "space rejected");
+        check(!AtomicCardIo.isValid83Name("../ROLL.TXT"), "path separator rejected");
+        check("ROLL_042.TXT".equals(RollLog.fileNameFor(42)), "RollLog.fileNameFor(42)");
+        boolean threw = false;
+        try {
+            RollLog.fileNameFor(1000);
+        } catch (IllegalArgumentException e) {
+            threw = true;
+        }
+        check(threw, "roll 1000 throws");
+    }
+
+    private static void testFilmCatalog() {
+        check(FilmCatalog.ALL.length == 68, "68 films synced from Darkrooms films.json");
+        String[] required = {"portra400", "gold200", "ektar100", "superia400", "cinestill800t", "hp5", "trix400", "velvia50"};
+        for (int i = 0; i < required.length; i++) {
+            check(FilmCatalog.byKey(required[i]) != null, "film present: " + required[i]);
+        }
+        int sumGroups = 0;
+        for (int g = 0; g < 4; g++) {
+            List<FilmCatalog.Film> list = FilmCatalog.forGroup(g);
+            check(list.size() > 0, "group " + g + " non-empty");
+            sumGroups += list.size();
+        }
+        check(sumGroups == FilmCatalog.ALL.length, "all films covered by groups 0..3");
+    }
+
+    private static void testFullRollLifecycle(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        check(st.activeRoll == null, "fresh card has no active roll");
+        check(st.nextRollNumber == 1, "next roll is 1");
+
+        RollLog r1 = store.startNewRoll(st, "portra400", 36, "2026-12-11 22:00:00");
+        check(r1.rollNumber == 1, "roll 1 started");
+        check(new File(dir, "ROLL_001.TXT").exists(), "ROLL_001.TXT created");
+        check(!new File(dir, "ROLL_001.TMP").exists(), "no leftover TMP");
+        check(!new File(dir, "ROLL_001.BAK").exists(), "no leftover BAK");
+
+        for (int i = 1; i <= 36; i++) {
+            String fname = String.format("DSC0%04d.ARW", 5541 + i);
+            RollLog.Frame f = store.recordFrame(st, fname, 100, 5541 + i, "f/4.0", false,
+                    String.format("2026-12-11 22:%02d:10", i));
+            check(f.no == i, "frame no matches " + i);
+        }
+        check(st.activeRoll.isFull(), "roll full at 36");
+        check(st.activeRoll.remainingCount() == 0, "0 remaining");
+
+        // Duplicate frame must not increment counter
+        store.recordFrame(st, "DSC05577.ARW", 100, 5577, "f/4.0", false, "2026-12-11 22:36:10");
+        check(st.activeRoll.shotCount() == 36, "dedup prevented frame 37");
+
+        store.rewindRoll(st, "2026-12-11 22:40:00");
+        check(st.activeRoll == null, "active roll cleared after rewind");
+        check(st.nextRollNumber == 2, "nextRoll advanced to 2");
+
+        // Relaunch check
+        RollStore.State st2 = store.loadAndRecover();
+        check(st2.activeRoll == null, "no open roll on relaunch");
+        check(st2.nextRollNumber == 2, "relaunch nextRoll=2");
+        check("portra400".equals(st2.lastFilmKey), "lastFilm persisted");
+
+        RollLog r2 = store.startNewRoll(st2, "hp5", 12, "2026-12-11 23:00:00");
+        check(r2.rollNumber == 2, "roll 2 created");
+        check(new File(dir, "ROLL_002.TXT").exists(), "ROLL_002.TXT exists");
+    }
+
+    private static void testBatteryPullRecoverFromTmp(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "gold200", 24, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/2.8", false, "2026-12-11 10:01:00");
+        byte[] oldOneFrame = st.activeRoll.toUtf8Bytes();
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, "f/4.0", false, "2026-12-11 10:02:00");
+        byte[] newerTwoFrames = st.activeRoll.toUtf8Bytes();
+
+        // Simulate battery pull right after target->BAK (target missing) while .TMP has the newer 2-frame file
+        File target = new File(dir, "ROLL_001.TXT");
+        File tmp = new File(dir, "ROLL_001.TMP");
+        File bak = new File(dir, "ROLL_001.BAK");
+        check(target.delete(), "simulated missing target");
+        writeRaw(bak, oldOneFrame);
+        writeRaw(tmp, newerTwoFrames);
+
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null, "recovered roll from TMP");
+        check(rec.activeRoll.shotCount() == 2, "recovered newer 2 frames from TMP over 1-frame BAK");
+        check("DSC05543.ARW".equals(rec.activeRoll.frames.get(1).filename), "frame 2 intact");
+        check(target.exists() && !tmp.exists() && !bak.exists(), "target restored and TMP/BAK cleaned");
+    }
+
+    private static void testBatteryPullRecoverFromBak(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "ektar100", 36, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, null, false, "2026-12-11 10:01:00");
+
+        // Simulate battery pull while .TMP was cut in half and target was already renamed to .BAK
+        File target = new File(dir, "ROLL_001.TXT");
+        File tmp = new File(dir, "ROLL_001.TMP");
+        File bak = new File(dir, "ROLL_001.BAK");
+        check(target.renameTo(bak), "moved target to BAK");
+        writeRaw(tmp, "roll=001\nfilm=".getBytes("UTF-8")); // truncated TMP
+
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null, "recovered roll from BAK");
+        check(rec.activeRoll.shotCount() == 1, "previous frame preserved via BAK");
+        check(target.exists() && !tmp.exists() && !bak.exists(), "BAK promoted, truncated TMP removed");
+    }
+
+    private static void testCorruptNulTargetRestoresBak(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "velvia50", 12, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, null, false, "2026-12-11 10:01:00");
+        byte[] backupBytes = st.activeRoll.toUtf8Bytes();
+
+        // Target corrupted with NUL bytes (FAT zero-fill), valid BAK exists
+        writeRaw(new File(dir, "ROLL_001.TXT"), new byte[] {0, 0, 0, 0, 0, 0, 0, 0});
+        writeRaw(new File(dir, "ROLL_001.BAK"), backupBytes);
+
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null && rec.activeRoll.shotCount() == 1, "NUL target replaced by valid BAK");
+    }
+
+    private static void testStateLagRecovery(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "cinestill800t", 36, "2026-12-11 20:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/2.0", false, "2026-12-11 20:01:00");
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, "f/2.0", false, "2026-12-11 20:02:00");
+
+        // Delete STATE.TXT completely (simulates power loss before STATE.TXT was updated)
+        check(new File(dir, "STATE.TXT").delete(), "deleted STATE.TXT");
+
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null, "resumed open roll without STATE.TXT");
+        check(rec.activeRoll.rollNumber == 1, "roll number 1");
+        check("cinestill800t".equals(rec.activeRoll.filmKey), "film key restored");
+        check(rec.activeRoll.shotCount() == 2, "both frames preserved");
+        check(rec.nextRollNumber == 2, "nextRollNumber=2");
+    }
+
+    private static void testCrcTamperDetectionWithBak(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "trix400", 24, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, null, false, "2026-12-11 10:01:00");
+        byte[] good = st.activeRoll.toUtf8Bytes();
+        String tampered = new String(good, "UTF-8").replace("DSC05542.ARW", "DSC09999.ARW");
+        check(RollLog.parse(tampered.getBytes("UTF-8"), 1) == null, "strict CRC mismatch rejects tampered roll");
+
+        writeRaw(new File(dir, "ROLL_001.TXT"), tampered.getBytes("UTF-8"));
+        writeRaw(new File(dir, "ROLL_001.BAK"), good);
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null && "DSC05542.ARW".equals(rec.activeRoll.frames.get(0).filename),
+                "tampered target replaced by valid BAK");
+        check(rec.recoveryWarnings.isEmpty(), "clean BAK restore leaves no corruption warning");
+    }
+
+    private static void testPartialCrcRecovery(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "portra400", 36, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/4.0", false, "2026-12-11 10:01:00");
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, "f/4.0", false, "2026-12-11 10:02:00");
+        store.recordFrame(st, "DSC05544.ARW", 100, 5544, "f/4.0", false, "2026-12-11 10:03:00");
+
+        // Corrupt ONLY frame 2 with no .BAK/.TMP present
+        String broken = st.activeRoll.format().replace("DSC05543.ARW", "DSC09999.ARW");
+        writeRaw(new File(dir, "ROLL_001.TXT"), broken.getBytes("UTF-8"));
+
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null, "roll NOT dropped on single bad CRC line");
+        check(rec.activeRoll.shotCount() == 2, "kept the 2 valid frames");
+        check("DSC05542.ARW".equals(rec.activeRoll.frames.get(0).filename), "frame 1 preserved");
+        check("DSC05544.ARW".equals(rec.activeRoll.frames.get(1).filename), "frame 3 preserved");
+        check(!rec.recoveryWarnings.isEmpty(), "surfaces user-visible warning for red banner");
+        check(rec.activeRoll.nextFrameNumber() == 4, "next frame advances past #3 to #4");
+    }
+
+    private static void testRollHeaderMismatchRejected(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "portra400", 12, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, null, false, "2026-12-11 10:01:00");
+        byte[] goodRoll1 = st.activeRoll.toUtf8Bytes();
+        store.rewindRoll(st, "2026-12-11 10:05:00");
+
+        store.startNewRoll(st, "hp5", 24, "2026-12-11 10:10:00");
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, null, false, "2026-12-11 10:11:00");
+        byte[] roll2Before = AtomicCardIo.readFile(new File(dir, "ROLL_002.TXT"));
+
+        // Corrupt ROLL_001.TXT so its header claims roll=002 (must NOT parse as roll 2 or overwrite ROLL_002.TXT)
+        String mismatched = new String(goodRoll1, "UTF-8").replace("roll=001", "roll=002");
+        check(RollLog.parse(mismatched.getBytes("UTF-8"), 1) == null, "strict parse rejects roll=002 in ROLL_001");
+        check(RollLog.parseRecovering(mismatched.getBytes("UTF-8"), 1).roll == null, "recovering parse also rejects roll mismatch");
+
+        writeRaw(new File(dir, "ROLL_001.TXT"), mismatched.getBytes("UTF-8"));
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll != null && rec.activeRoll.rollNumber == 2, "real ROLL_002 remains active");
+        check("hp5".equals(rec.activeRoll.filmKey), "ROLL_002 film intact");
+        check(!rec.recoveryWarnings.isEmpty(), "mismatch surfaced in recoveryWarnings");
+        check(new String(AtomicCardIo.readFile(new File(dir, "ROLL_002.TXT")), "UTF-8")
+                .equals(new String(roll2Before, "UTF-8")), "ROLL_002.TXT untouched");
+
+        // When a clean ROLL_001.BAK exists, recoverAtomic replaces mismatched ROLL_001.TXT with valid BAK
+        writeRaw(new File(dir, "ROLL_001.BAK"), goodRoll1);
+        RollStore.State rec2 = store.loadAndRecover();
+        RollLog restored1 = RollLog.parse(AtomicCardIo.readFile(new File(dir, "ROLL_001.TXT")), 1);
+        check(restored1 != null && restored1.rollNumber == 1, "mismatched ROLL_001 replaced by valid BAK");
+        check(rec2.recoveryWarnings.isEmpty(), "no warning after clean BAK restore");
+    }
+
+    private static void testNewerTmpPromotedOverValidTarget(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "gold200", 24, "2026-12-11 11:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/4.0", false, "2026-12-11 11:01:00");
+        byte[] oneFrameBytes = st.activeRoll.toUtf8Bytes();
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, "f/5.6", false, "2026-12-11 11:02:00");
+        byte[] twoFrameBytes = st.activeRoll.toUtf8Bytes();
+        byte[] rewoundTwoFrameBytes = st.activeRoll.toUtf8BytesWithRewound("2026-12-11 11:05:00");
+
+        File target = new File(dir, "ROLL_001.TXT");
+        File tmp = new File(dir, "ROLL_001.TMP");
+
+        // Case A: valid target (1 frame) + newer valid .TMP (2 frames) -> promote .TMP
+        writeRaw(target, oneFrameBytes);
+        writeRaw(tmp, twoFrameBytes);
+        RollStore.State recA = store.loadAndRecover();
+        check(recA.activeRoll != null && recA.activeRoll.shotCount() == 2, "newer 2-frame TMP promoted over 1-frame target");
+        check(!tmp.exists(), "TMP consumed on promotion");
+
+        // Case B: valid target (2 frames) + stale older .TMP (1 frame) -> keep target, delete stale .TMP
+        writeRaw(target, twoFrameBytes);
+        writeRaw(tmp, oneFrameBytes);
+        RollStore.State recB = store.loadAndRecover();
+        check(recB.activeRoll != null && recB.activeRoll.shotCount() == 2, "2-frame target kept over older 1-frame TMP");
+        check(!tmp.exists(), "stale TMP deleted");
+
+        // Case C: valid open target (2 frames) + valid rewound .TMP (2 frames + # rewound) -> promote rewound .TMP
+        writeRaw(target, twoFrameBytes);
+        writeRaw(tmp, rewoundTwoFrameBytes);
+        RollStore.State recC = store.loadAndRecover();
+        check(recC.activeRoll == null, "rewound TMP promoted over open target with same frame count");
+        check(!tmp.exists(), "rewound TMP consumed");
+    }
+
+    private static void testFailedRewindDoesNotPoisonRoll(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "portra400", 12, "2026-12-11 12:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/4.0", false, "2026-12-11 12:01:00");
+
+        // Block atomic write to ROLL_001.TMP by placing a directory at that exact path
+        File blockingTmp = new File(dir, "ROLL_001.TMP");
+        check(blockingTmp.mkdir(), "created blocking ROLL_001.TMP dir");
+
+        boolean failedAsExpected = false;
+        try {
+            store.rewindRoll(st, "2026-12-11 12:02:00");
+        } catch (IOException e) {
+            failedAsExpected = true;
+        }
+        check(failedAsExpected, "rewindRoll threw IOException when TMP blocked");
+        check(st.activeRoll != null, "activeRoll still present after failed rewind");
+        check(!st.activeRoll.isRewound(), "activeRoll NOT marked rewound after failed rewind");
+
+        // Unblock and verify next shutter frame records cleanly without IllegalStateException
+        check(blockingTmp.delete(), "removed blocking ROLL_001.TMP dir");
+        RollLog.Frame f2 = store.recordFrame(st, "DSC05543.ARW", 100, 5543, "f/4.0", false, "2026-12-11 12:03:00");
+        check(f2.no == 2 && st.activeRoll.shotCount() == 2, "next frame recorded cleanly after failed rewind");
+    }
+
+    private static void testSaveStateFailureHandled(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+
+        // Block STATE.TXT writes via a directory named STATE.TMP
+        File blockingStateTmp = new File(dir, "STATE.TMP");
+        check(blockingStateTmp.mkdir(), "created blocking STATE.TMP dir");
+
+        // 1. startNewRoll writes ROLL_001.TXT, sets activeRoll, and surfaces lastStateWarning without throwing
+        RollLog r1 = store.startNewRoll(st, "ektar100", 24, "2026-12-11 13:00:00");
+        check(r1.rollNumber == 1 && st.activeRoll == r1, "roll 1 active despite STATE.TXT failure");
+        check(st.lastStateWarning != null, "lastStateWarning set on startNewRoll");
+
+        // 2. Guard prevents accidentally opening a second open roll while roll 1 is active
+        boolean blockedDup = false;
+        try {
+            store.startNewRoll(st, "hp5", 24, "2026-12-11 13:00:05");
+        } catch (IllegalStateException e) {
+            blockedDup = true;
+        }
+        check(blockedDup, "second startNewRoll blocked while activeRoll is open");
+        check(!new File(dir, "ROLL_002.TXT").exists(), "no duplicate ROLL_002.TXT created");
+
+        // 3. recordFrame still succeeds on ROLL_001.TXT and reports state warning (not roll write failure)
+        RollLog.Frame f1 = store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/5.6", false, "2026-12-11 13:01:00");
+        check(f1.no == 1 && st.lastStateWarning != null, "frame saved to ROLL_001 despite STATE.TXT failure");
+
+        // 4. rewindRoll still closes ROLL_001.TXT cleanly
+        store.rewindRoll(st, "2026-12-11 13:02:00");
+        check(st.activeRoll == null && st.lastStateWarning != null, "roll rewound despite STATE.TXT failure");
+
+        // 5. Remove blocker and verify relaunch sees closed ROLL_001 and nextRoll=2
+        check(blockingStateTmp.delete(), "removed blocking STATE.TMP dir");
+        RollStore.State rec = store.loadAndRecover();
+        check(rec.activeRoll == null && rec.nextRollNumber == 2, "relaunch reconciled closed ROLL_001 cleanly");
+    }
+
+    private static void testInterruptedShotRecovery(File root) throws Exception {
+        File mfilm = sub(root, "MFILM");
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+
+        RollStore store = new RollStore(mfilm);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "portra400", 12, "2026-12-11 14:00:00");
+        writeRaw(new File(d100, "DSC05542.ARW"), new byte[2048]);
+        writeRaw(new File(d100, "DSC05542.JPG"), new byte[1024]);
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/4.0", false, "2026-12-11 14:01:00");
+
+        DcimScanner.Snapshot preShot = DcimScanner.takeSnapshot(dcim);
+
+        // Case 1: 0 new photos on card -> WARN_MISSING
+        DcimScanner.InterruptedShotResult r0 = DcimScanner.checkInterruptedShot(
+                dcim, st.activeRoll, preShot, new String[] {"ARW", "JPG"});
+        check(r0.action == DcimScanner.InterruptedShotResult.ACTION_WARN_MISSING, "0 new files -> warn missing");
+
+        // Case 2: 1 unambiguous new photo on card -> ACTION_RECORD_FRAME
+        writeRaw(new File(d100, "DSC05543.ARW"), new byte[2048]);
+        writeRaw(new File(d100, "DSC05543.JPG"), new byte[1024]);
+        DcimScanner.InterruptedShotResult r1 = DcimScanner.checkInterruptedShot(
+                dcim, st.activeRoll, preShot, new String[] {"ARW", "JPG"});
+        check(r1.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME, "1 new file -> record frame");
+        check("DSC05543.ARW".equals(r1.filename) && r1.dirNo == 100 && r1.fileNo == 5543 && !r1.jpegOnly,
+                "recovered exact DSC05543.ARW");
+
+        // Case 3: Cold relaunch via STATE.TXT pendingShot=1 (no in-memory baseline, compares to roll.lastFrame)
+        st.interruptedSaving = true;
+        store.saveState(st);
+        RollStore.State cold = store.loadAndRecover();
+        check(cold.interruptedSaving, "pendingShot=1 persisted across relaunch");
+        DcimScanner.InterruptedShotResult rCold = DcimScanner.checkInterruptedShot(
+                dcim, cold.activeRoll, null, new String[] {"ARW", "JPG"});
+        check(rCold.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME
+                && "DSC05543.ARW".equals(rCold.filename), "cold relaunch finds DSC05543.ARW after lastFrame 5542");
+
+        // Case 4: >1 new photos -> WARN_AMBIGUOUS (never guesses)
+        writeRaw(new File(d100, "DSC05544.ARW"), new byte[2048]);
+        DcimScanner.InterruptedShotResult rMulti = DcimScanner.checkInterruptedShot(
+                dcim, st.activeRoll, preShot, new String[] {"ARW", "JPG"});
+        check(rMulti.action == DcimScanner.InterruptedShotResult.ACTION_WARN_AMBIGUOUS, "2 new files -> warn ambiguous");
+    }
+
+    private static void testClockResetOrdering(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "superia400", 36, "2026-12-11 18:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, null, false, "2026-12-11 18:01:00");
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, null, false, "2026-12-11 18:02:00");
+        // Battery pull resets A5000 clock back to 2014-01-01
+        RollStore.State rec = store.loadAndRecover();
+        store.recordFrame(rec, "DSC05544.ARW", 100, 5544, null, false, "2014-01-01 00:01:12");
+        store.recordFrame(rec, "_DSC5545.ARW", 100, 5545, null, false, "2014-01-01 00:01:25");
+        // Duplicate of 2014 frame must be deduped by (dirNo, fileNo) regardless of timestamp
+        store.recordFrame(rec, "DSC05544.ARW", 100, 5544, null, false, "2014-01-01 00:02:00");
+
+        RollStore.State rec2 = store.loadAndRecover();
+        check(rec2.activeRoll.shotCount() == 4, "4 frames kept (deduped 2014 repeat)");
+        check(rec2.activeRoll.frames.get(0).no == 1 && "DSC05542.ARW".equals(rec2.activeRoll.frames.get(0).filename), "frame 1 first");
+        check(rec2.activeRoll.frames.get(2).no == 3 && "DSC05544.ARW".equals(rec2.activeRoll.frames.get(2).filename), "2014 frame stays #3");
+        check(rec2.activeRoll.frames.get(3).no == 4 && "_DSC5545.ARW".equals(rec2.activeRoll.frames.get(3).filename), "Adobe RGB _DSC frame stays #4");
+    }
+
+    private static void testDcimScannerReadOnlyAndStability(File root) throws Exception {
+        File dcim = new File(root, "DCIM");
+        File d100 = new File(dcim, "100MSDCF");
+        d100.mkdirs();
+        File f1 = new File(d100, "DSC05541.JPG");
+        File f2 = new File(d100, "DSC05541.ARW");
+        File f3 = new File(d100, "_DSC5542.ARW");
+        File f4 = new File(d100, "_DSC5542.JPG");
+        writeRaw(f1, new byte[1024]);
+        writeRaw(f2, new byte[4096]);
+        writeRaw(f3, new byte[4096]);
+        writeRaw(f4, new byte[2048]);
+        long m3Before = f3.lastModified();
+        int countBefore = d100.list().length;
+
+        DcimScanner.DcfNumber newest = DcimScanner.findNewest(dcim);
+        check(newest != null && newest.dirNo == 100 && newest.fileNo == 5542, "newest is 100/5542");
+        DcimScanner.DcfNumber next = DcimScanner.guessNext(dcim);
+        check(next.dirNo == 100 && next.fileNo == 5543, "guessNext is 100/5543");
+
+        String[] exts = DcimScanner.expectedExtensions("rawjpeg");
+        DcimScanner.ProbeResult p1 = DcimScanner.probeFiles(dcim, 100, 5542, exts);
+        check(p1.allExpectedPresent && p1.hasArw && p1.hasJpg, "both ARW and JPG found");
+        check("_DSC5542.ARW".equals(p1.primaryFilename), "primary prefers ARW (_DSC5542.ARW)");
+
+        // Stability signature stays identical when file sizes do not change, and changes when ARW grows
+        DcimScanner.ProbeResult p2 = DcimScanner.probeFiles(dcim, 100, 5542, exts);
+        check(p1.sizeSignature == p2.sizeSignature, "stable file produces identical sizeSignature");
+        writeRaw(f3, new byte[8192]);
+        DcimScanner.ProbeResult p3 = DcimScanner.probeFiles(dcim, 100, 5542, exts);
+        check(p3.sizeSignature != p1.sizeSignature, "growing file changes sizeSignature");
+
+        // Read-only assertion: DcimScanner created/deleted zero files and did not alter untouched files
+        check(d100.list().length == countBefore, "DCIM file count unchanged (read-only)");
+        check(f1.length() == 1024 && f2.length() == 4096 && m3Before > 0, "untouched DCIM files unchanged");
+
+        check(DcimScanner.isJpegOnlyFormat("jpeg"), "jpeg detected as JPEG-only");
+        check(DcimScanner.isJpegOnlyFormat("fine"), "fine detected as JPEG-only");
+        check(!DcimScanner.isJpegOnlyFormat("rawjpeg"), "rawjpeg is NOT JPEG-only");
+        check(!DcimScanner.isJpegOnlyFormat("raw"), "raw is NOT JPEG-only");
+    }
+
+    private static void testDcimSnapshotEmptyJumpMultiFolder(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+
+        // 1. Empty / freshly formatted card -> camera counter writes jumped number 100/5542
+        DcimScanner.Snapshot emptySnap = DcimScanner.takeSnapshot(dcim);
+        check(emptySnap.size() == 0 && emptySnap.newest == null, "empty card snapshot is empty");
+        File d100 = sub(dcim, "100MSDCF");
+        writeRaw(new File(d100, "DSC05542.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber found1 = DcimScanner.findNewPhotoAfter(dcim, emptySnap);
+        check(found1 != null && found1.dirNo == 100 && found1.fileNo == 5542,
+                "empty card finds jumped camera counter 100/5542 (not 100/0001)");
+
+        // 2. Update snapshot in-memory without rescanning disk; next jumped number 100/5549 is found
+        DcimScanner.Snapshot after1 = emptySnap.withAdded(100, 5542);
+        check(DcimScanner.findNewPhotoAfter(dcim, after1) == null, "no new photo after adding 100/5542 to snapshot");
+        writeRaw(new File(d100, "DSC05549.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber found2 = DcimScanner.findNewPhotoAfter(dcim, after1);
+        check(found2 != null && found2.dirNo == 100 && found2.fileNo == 5549,
+                "finds non-consecutive jumped file 100/5549");
+
+        // 3. Multiple DCIM folders: camera rolls over into 101MSDCF/DSC00001.ARW
+        DcimScanner.Snapshot after2 = after1.withAdded(100, 5549);
+        File d101 = sub(dcim, "101MSDCF");
+        writeRaw(new File(d101, "DSC00001.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber found3 = DcimScanner.findNewPhotoAfter(dcim, after2);
+        check(found3 != null && found3.dirNo == 101 && found3.fileNo == 1,
+                "finds rollover photo in second folder 101MSDCF/DSC00001.ARW");
+    }
+
+    private static void testAppLoggerAtomicAndRecovery(File dir) throws Exception {
+        AppLogger log = new AppLogger(dir);
+        log.info("launch test");
+        log.info("shot 1 ok");
+        log.flushAtomic();
+        File f = new File(dir, "MFILM.LOG");
+        check(f.exists() && f.length() > 0, "MFILM.LOG written atomically");
+        check(!new File(dir, "MFILM.TMP").exists(), "no MFILM.TMP leftover");
+
+        // Crash recovery test: move MFILM.LOG -> MFILM.BAK, leave target missing, verify new AppLogger recovers it
+        File bak = new File(dir, "MFILM.BAK");
+        check(f.renameTo(bak), "simulated missing MFILM.LOG with valid MFILM.BAK");
+        AppLogger recovered = new AppLogger(dir);
+        recovered.info("after crash");
+        recovered.flushAtomic();
+        String text = new String(AtomicCardIo.readFile(f), "UTF-8");
+        check(text.contains("shot 1 ok") && text.contains("after crash"),
+                "AppLogger recovered MFILM.LOG from .BAK and appended new checkpoint");
+        check(!bak.exists(), "MFILM.BAK cleaned after recovery");
+    }
+
+    private static void testAllGeneratedFiles83(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "portra400", 12, "2026-12-11 10:00:00");
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/4.0", false, "2026-12-11 10:01:00");
+        AppLogger log = new AppLogger(dir);
+        log.info("ok");
+        log.flushAtomic();
+        String[] files = dir.list();
+        check(files != null && files.length >= 3, "files exist in MFILM");
+        for (int i = 0; i < files.length; i++) {
+            check(AtomicCardIo.isValid83Name(files[i]), "file in MFILM is strict 8.3: " + files[i]);
+        }
+    }
+
+    // ------------------------------------------------------------------ 0.3.1
+
+    private static void testExposureModel() {
+        final int M = ExposureModel.MODE_M, A = ExposureModel.MODE_A, S = ExposureModel.MODE_S, P = ExposureModel.MODE_P;
+        final int SS = ExposureModel.SLOT_SS, F = ExposureModel.SLOT_F, ISO = ExposureModel.SLOT_ISO, EV = ExposureModel.SLOT_EV;
+        check(ExposureModel.nextMode(M) == A && ExposureModel.nextMode(A) == S
+                && ExposureModel.nextMode(S) == P && ExposureModel.nextMode(P) == M, "MOVIE cycles M>A>S>P>M");
+        check(ExposureModel.nextMode(ExposureModel.MODE_UNKNOWN) == M, "unknown camera mode -> M first");
+        check(ExposureModel.modeFromSceneMode("manual-exposure") == M
+                && ExposureModel.modeFromSceneMode("aperture-priority") == A
+                && ExposureModel.modeFromSceneMode("shutter-speed") == S
+                && ExposureModel.modeFromSceneMode("program-auto") == P, "verified A5000 scene-mode strings map to PASM");
+        check(ExposureModel.modeFromSceneMode("portrait") == ExposureModel.MODE_UNKNOWN, "scene modes are not PASM");
+        check("-".equals(ExposureModel.letter(ExposureModel.MODE_UNKNOWN)) && "S".equals(ExposureModel.letter(S)), "badge letters");
+        check(ExposureModel.modeFromLetter("A") == A && ExposureModel.modeFromLetter("x") == ExposureModel.MODE_UNKNOWN, "STATE letter parse");
+        check("MODE: M · MANUAL".equals(ExposureModel.modeToast(M)), "mode toast text");
+
+        // Slot availability per spec: M=SS,F,ISO  A=F,ISO,EV  S=SS,ISO,EV  P=ISO,EV
+        check(ExposureModel.slotAvailable(M, SS, true) && ExposureModel.slotAvailable(M, F, true)
+                && ExposureModel.slotAvailable(M, ISO, true) && !ExposureModel.slotAvailable(M, EV, true), "M slots");
+        check(!ExposureModel.slotAvailable(A, SS, true) && ExposureModel.slotAvailable(A, EV, true), "A slots");
+        check(!ExposureModel.slotAvailable(S, F, true) && ExposureModel.slotAvailable(S, SS, true), "S slots");
+        check(!ExposureModel.slotAvailable(P, SS, true) && !ExposureModel.slotAvailable(P, F, true), "P slots");
+        check(!ExposureModel.slotAvailable(M, F, false), "manual lens (aperture=0) dims F");
+
+        check(ExposureModel.moveSlot(M, SS, 1, true) == F && ExposureModel.moveSlot(M, ISO, 1, true) == SS, "M right wraps");
+        check(ExposureModel.moveSlot(M, SS, -1, true) == ISO, "M left wraps");
+        check(ExposureModel.moveSlot(M, SS, 1, false) == ISO, "M skips F on manual lens");
+        check(ExposureModel.moveSlot(P, ISO, 1, true) == EV && ExposureModel.moveSlot(P, EV, 1, true) == ISO, "P ISO<>EV");
+        check(ExposureModel.defaultSlot(A, false) == EV && ExposureModel.defaultSlot(A, true) == F, "A default slot");
+        check(ExposureModel.sanitizeSlot(S, F, true) == SS, "sanitize invalid slot");
+        check(ExposureModel.downToggle(M, SS, true) == F && ExposureModel.downToggle(M, F, true) == SS, "DOWN SS<>F in M");
+        check(ExposureModel.downToggle(M, SS, false) == SS, "DOWN stays on SS on manual lens");
+        check(ExposureModel.downToggle(A, F, true) == EV && ExposureModel.downToggle(P, ISO, true) == EV, "DOWN -> EV in A/S/P");
+
+        int[] isoList = ExposureModel.parseIntList("0,100,125,160,200, x ,16000");
+        check(isoList != null && isoList.length == 6 && isoList[5] == 16000, "iso list parse skips junk");
+        check(ExposureModel.stepIso(isoList, 0, 1) == 100 && ExposureModel.stepIso(isoList, 100, -1) == 0, "ISO steps incl. AUTO");
+        check(ExposureModel.stepIso(isoList, 16000, 1) == 16000 && ExposureModel.stepIso(isoList, 0, -1) == 0, "ISO clamps");
+        check(ExposureModel.stepIso(isoList, 190, 1) == 200, "unknown ISO snaps to nearest");
+        check(ExposureModel.stepIso(null, 400, 1) == 500, "default ISO list");
+        check(ExposureModel.clampEv(12, -9, 9) == 9 && ExposureModel.clampEv(-12, -9, 9) == -9, "EV clamp -9..9");
+
+        check("ISO AUTO".equals(ExposureModel.formatIso(0)) && "ISO 400".equals(ExposureModel.formatIso(400))
+                && "ISO --".equals(ExposureModel.formatIso(-1)), "ISO format");
+        check("±0.0".equals(ExposureModel.formatEv(0)) && "+1.3".equals(ExposureModel.formatEv(4))
+                && "-0.7".equals(ExposureModel.formatEv(-2)) && "+3.0".equals(ExposureModel.formatEv(9)), "EV format");
+        check("1/250".equals(ExposureModel.formatShutter(1, 250)) && "1\"".equals(ExposureModel.formatShutter(1, 1))
+                && "1.3\"".equals(ExposureModel.formatShutter(13, 10)) && "30\"".equals(ExposureModel.formatShutter(30, 1))
+                && "--".equals(ExposureModel.formatShutter(0, 0)), "shutter format");
+        check("f/--".equals(ExposureModel.formatAperture(0)) && "f/2.8".equals(ExposureModel.formatAperture(280))
+                && "f/11".equals(ExposureModel.formatAperture(1100)), "aperture format");
+    }
+
+    private static void testCameraTimeOffset() {
+        CameraTime.resetForTests();
+        check(CameraTime.fromFields(2026, 12, 12, 9, 5, 7).equals("2026-12-12 09:05:07"), "rec* fields formatted");
+        check(CameraTime.fromFields(2026, 13, 1, 0, 0, 0) == null && CameraTime.fromFields(1970, 1, 1, 0, 0, 0) == null,
+                "out-of-range rec* rejected");
+        check(CameraTime.isEpochGarbage("1970-01-01 00:00:12") && !CameraTime.isEpochGarbage("2014-01-01 00:00:00")
+                && CameraTime.isEpochGarbage(null), "epoch garbage detection");
+
+        long androidEpochNow = CameraTime.parseMs("1970-01-01 00:10:00");
+        check(CameraTime.bestNow(androidEpochNow) == null, "no camera time + 1970 Android clock -> unknown (no fake date)");
+        check(!CameraTime.cameraClockUnset(), "no clock warning before camera reports a time");
+
+        CameraTime.learn("2026-12-12 09:00:00", androidEpochNow);
+        check(CameraTime.hasCameraTime() && !CameraTime.cameraClockUnset(), "camera 2026 time learned, no warning");
+        String later = CameraTime.bestNow(androidEpochNow + 90000L);
+        check("2026-12-12 09:01:30".equals(later), "bestNow = Android + camera offset (got " + later + ")");
+
+        CameraTime.learn("2014-01-01 00:00:05", androidEpochNow);
+        check(CameraTime.cameraClockUnset(), "camera RTC reset to 2014 -> clock warning");
+        CameraTime.resetForTests();
+
+        long androidReal = CameraTime.parseMs("2026-12-12 10:00:00");
+        check("2026-12-12 10:00:00".equals(CameraTime.bestNow(androidReal)), "plausible Android clock is used as-is");
+    }
+
+    private static void testCameraTimeExif(File dir) throws Exception {
+        byte[] tiffLe = buildTiff(true, "2026:12:12 08:00:00", "2026:12:12 07:59:58");
+        check("2026-12-12 07:59:58".equals(CameraTime.parseExifDateTime(tiffLe, tiffLe.length)),
+                "ARW/TIFF II: DateTimeOriginal preferred");
+        byte[] tiffBe = buildTiff(false, "2026:12:12 08:00:00", null);
+        check("2026-12-12 08:00:00".equals(CameraTime.parseExifDateTime(tiffBe, tiffBe.length)),
+                "TIFF MM: falls back to IFD0 DateTime");
+
+        byte[] jpeg = wrapJpegApp1(buildTiff(true, "2026:12:12 08:00:00", "2026:12:11 23:15:42"));
+        File jpgFile = new File(dir, "DSC05600.JPG");
+        writeRaw(jpgFile, jpeg);
+        long lenBefore = jpgFile.length();
+        long modBefore = jpgFile.lastModified();
+        check("2026-12-11 23:15:42".equals(CameraTime.readExifDateTime(jpgFile)), "JPEG APP1 Exif DateTimeOriginal");
+        check(jpgFile.length() == lenBefore && jpgFile.lastModified() == modBefore, "EXIF read is read-only");
+
+        byte[] junk = ("garbage....2014:01:01 00:01:05....").getBytes("US-ASCII");
+        check("2014-01-01 00:01:05".equals(CameraTime.parseExifDateTime(junk, junk.length)), "byte-scan fallback");
+        byte[] none = new byte[512];
+        check(CameraTime.parseExifDateTime(none, none.length) == null, "no date -> null");
+        check(CameraTime.readExifDateTime(new File(dir, "MISSING.JPG")) == null, "missing file -> null");
+    }
+
+    private static void testRollStore031State(File dir) throws Exception {
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        check(st.shootMode == ExposureModel.MODE_UNKNOWN && st.iso == -1 && st.ev == RollStore.EV_UNKNOWN,
+                "fresh STATE has no exposure memory");
+
+        // 0.3.0 bug: Android clock 1970 written as loaded=. First real camera frame time replaces it.
+        store.startNewRoll(st, "portra400", 36, "1970-01-01 00:00:41");
+        store.recordFrame(st, "DSC05701.ARW", 100, 5701, "f/2.8", false, "2026-12-12 09:10:00");
+        check("2026-12-12 09:10:00".equals(st.activeRoll.loaded), "loaded= backfilled from first camera frame");
+        store.recordFrame(st, "DSC05702.ARW", 100, 5702, null, false, "2026-12-12 09:12:00");
+        check("2026-12-12 09:10:00".equals(st.activeRoll.loaded), "loaded= not overwritten by later frames");
+        String text = new String(AtomicCardIo.readFile(new File(dir, "ROLL_001.TXT")), "UTF-8");
+        check(text.contains("2026-12-12 09:10:00") && !text.contains("1970-"), "ROLL_001.TXT has no 1970 date");
+        check(text.contains("mfilm-sony 0.3.1"), "roll header tagged 0.3.1");
+
+        st.shootMode = ExposureModel.MODE_S;
+        st.iso = 0;
+        st.ev = -4;
+        store.markShotPending(st, 100, 5702);
+        RollStore.State re = store.loadAndRecover();
+        check(re.shootMode == ExposureModel.MODE_S && re.iso == 0 && re.ev == -4, "mode/iso/ev persisted (ISO AUTO=0)");
+        check(re.interruptedSaving && re.pendingAfterDir == 100 && re.pendingAfterFile == 5702, "pending shot + baseline persisted");
+        String state = new String(AtomicCardIo.readFile(new File(dir, RollStore.STATE_FILE)), "UTF-8");
+        check(state.contains("version=0.3.1") && state.contains("shootMode=S"), "STATE.TXT keys");
+
+        store.clearShotPending(re);
+        RollStore.State re2 = store.loadAndRecover();
+        check(!re2.interruptedSaving && re2.pendingAfterDir == -1, "clearShotPending persisted");
+
+        store.markShotPending(re2, 100, 5702);
+        store.recordFrame(re2, "DSC05703.ARW", 100, 5703, null, false, "2026-12-12 09:13:00");
+        RollStore.State re3 = store.loadAndRecover();
+        check(!re3.interruptedSaving && re3.activeRoll.shotCount() == 3, "recorded frame clears pending shot");
+        check("2026-12-12 09:10:00".equals(re3.activeRoll.loaded), "backfilled loaded= survives reload");
+    }
+
+    private static void testFavoritesAndFilmIso(File dir) throws Exception {
+        check("FAVORITES".equals(FilmCatalog.GROUP_NAMES[0]) && FilmCatalog.GROUP_NAMES.length == 5,
+                "the first shelf is FAVORITES, then the four groups");
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        check(st.favorites.isEmpty(), "no favourites on a fresh card");
+        String[] keys = {"portra400", "hp5", "velvia50", "gold200", "trix400"};
+        for (int i = 0; i < keys.length; i++) {
+            check(Favorites.toggle(st.favorites, keys[i]) == Favorites.ADDED, "star " + keys[i]);
+        }
+        check(Favorites.toggle(st.favorites, "ektar100") == Favorites.FULL && st.favorites.size() == 5,
+                "a sixth star is refused");
+        check(Favorites.toggle(st.favorites, "nosuchfilm") == Favorites.FULL, "an unknown film is refused");
+        check(Favorites.toggle(st.favorites, "hp5") == Favorites.REMOVED && st.favorites.size() == 4, "unstar hp5");
+        check(Favorites.toggle(st.favorites, "ektar100") == Favorites.ADDED, "room again after unstarring");
+        store.saveState(st);
+        String state = new String(AtomicCardIo.readFile(new File(dir, RollStore.STATE_FILE)), "UTF-8");
+        check(state.contains("fav=portra400,velvia50,gold200,trix400,ektar100\n"), "fav= line in STATE.TXT, in order");
+        RollStore.State re = store.loadAndRecover();
+        check(re.favorites.equals(st.favorites), "favourites survive a reload");
+        List<FilmCatalog.Film> films = Favorites.films(re.favorites);
+        check(films.size() == 5 && "portra400".equals(films.get(0).key) && "ektar100".equals(films.get(4).key),
+                "films() keeps the starred order");
+        check(Favorites.parse("hp5, hp5,bogus,,portra400,gold200,trix400,ektar100,velvia50,tmax100").size() == 5,
+                "parse drops repeats and unknown keys and stops at five");
+        check(Favorites.parse(null).isEmpty() && Favorites.parse("").isEmpty(), "parse of nothing");
+        re.favorites.clear();
+        store.saveState(re);
+        check(store.loadAndRecover().favorites.isEmpty(), "no fav= line once every star is gone");
+
+        int[] a5000 = ExposureModel.DEFAULT_ISO_VALUES;
+        check(ExposureModel.nearestIso(a5000, 400) == 400, "film 400 -> ISO 400");
+        check(ExposureModel.nearestIso(a5000, 25) == 100 && ExposureModel.nearestIso(a5000, 64) == 100,
+                "slow films get the lowest real ISO, never AUTO");
+        check(ExposureModel.nearestIso(a5000, 80) == 100 && ExposureModel.nearestIso(a5000, 125) == 125
+                && ExposureModel.nearestIso(a5000, 160) == 160, "80/125/160");
+        check(ExposureModel.nearestIso(a5000, 3200) == 3200 && ExposureModel.nearestIso(a5000, 1600) == 1600, "fast films");
+        check(ExposureModel.nearestIso(new int[] {0, 200, 400, 800}, 100) == 200
+                && ExposureModel.nearestIso(new int[] {0, 200, 400, 800}, 560) == 400, "nearest in stops");
+        check(ExposureModel.nearestIso(new int[] {0}, 400) == -1, "nothing but AUTO: no ISO to set");
+        check(ExposureModel.nearestIso(null, 400) == 400, "no list from the camera: the A5000's");
+    }
+
+    private static void testInterruptedShotStability(File root) throws Exception {
+        File mfilm = sub(root, "MFILM");
+        File dcim = sub(root, "DCIM");
+        final File d100 = sub(dcim, "100MSDCF");
+        RollStore store = new RollStore(mfilm);
+        RollStore.State st = store.loadAndRecover();
+        store.startNewRoll(st, "hp5", 24, "2026-12-12 11:00:00");
+        writeRaw(new File(d100, "DSC05800.ARW"), new byte[256]);
+        DcimScanner.Snapshot pre = DcimScanner.takeSnapshot(dcim);
+        String[] exts = {"ARW", "JPG"};
+
+        // Camera wrote the JPG first; ARW still being written. A one-shot probe would wrongly say JPEG-only.
+        writeRaw(new File(d100, "DSC05801.JPG"), new byte[512]);
+        long[] keys = DcimScanner.recordedKeys(st.activeRoll);
+        DcimScanner.InterruptedShotResult quick = DcimScanner.checkInterruptedShot(
+                dcim, keys, true, pre, -1, -1, exts, 0L, 0L);
+        check(quick.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME && quick.jpegOnly,
+                "control: stableMs=0 sees only the JPG");
+
+        Thread writer = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Thread.sleep(80);
+                    for (int i = 1; i <= 4; i++) {
+                        writeRaw(new File(d100, "DSC05801.ARW"), new byte[1024 * i]);
+                        Thread.sleep(40);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        writer.start();
+        long t0 = System.currentTimeMillis();
+        DcimScanner.InterruptedShotResult stable = DcimScanner.checkInterruptedShot(
+                dcim, keys, true, pre, -1, -1, exts, 150L, 3000L);
+        long took = System.currentTimeMillis() - t0;
+        writer.join();
+        check(stable.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME
+                && "DSC05801.ARW".equals(stable.filename) && !stable.jpegOnly,
+                "N2: waits for ARW to finish -> records DSC05801.ARW (took " + took + " ms)");
+        check(took >= 230L && took < 3000L, "N2: waited for growth to stop, bounded by maxWait (took " + took + " ms)");
+
+        // N3: worker gets a key copy; already-recorded frames are excluded without touching RollLog.
+        store.recordFrame(st, "DSC05801.ARW", 100, 5801, null, false, "2026-12-12 11:01:00");
+        long[] keys2 = DcimScanner.recordedKeys(st.activeRoll);
+        check(keys2.length == 1 && keys2[0] == DcimScanner.DcfNumber.pack(100, 5801), "recordedKeys copy");
+        DcimScanner.InterruptedShotResult none = DcimScanner.checkInterruptedShot(
+                dcim, keys2, true, pre, -1, -1, exts, 0L, 0L);
+        check(none.action == DcimScanner.InterruptedShotResult.ACTION_WARN_MISSING, "recorded frame is not re-recorded");
+        DcimScanner.InterruptedShotResult unusable = DcimScanner.checkInterruptedShot(
+                dcim, keys2, false, pre, -1, -1, exts, 0L, 0L);
+        check(unusable.action == DcimScanner.InterruptedShotResult.ACTION_WARN_MISSING, "rewound/full roll never records");
+
+        // N6: battery pull on the FIRST frame of a roll. No in-memory baseline and no last frame;
+        // the pre-shot newest file persisted by markShotPending is the anchor after relaunch.
+        RollStore store2 = new RollStore(sub(root, "MFILM2"));
+        RollStore.State s2 = store2.loadAndRecover();
+        store2.startNewRoll(s2, "gold200", 12, "2026-12-12 11:10:00");
+        DcimScanner.Snapshot pre2 = DcimScanner.takeSnapshot(dcim);
+        store2.markShotPending(s2, pre2.newest.dirNo, pre2.newest.fileNo);
+        writeRaw(new File(d100, "DSC05802.ARW"), new byte[2048]);
+        writeRaw(new File(d100, "DSC05802.JPG"), new byte[1024]);
+        RollStore.State cold = store2.loadAndRecover();
+        check(cold.interruptedSaving && cold.activeRoll.shotCount() == 0, "cold relaunch: pending, empty roll");
+        DcimScanner.InterruptedShotResult rc = DcimScanner.checkInterruptedShot(
+                dcim, DcimScanner.recordedKeys(cold.activeRoll), true, null,
+                cold.pendingAfterDir, cold.pendingAfterFile, exts, 50L, 1000L);
+        check(rc.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME && "DSC05802.ARW".equals(rc.filename),
+                "N6: first-frame interrupted shot recovered after battery pull");
+    }
+
+    private static void testFindDirForFileNo(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        File d101 = sub(dcim, "101MSDCF");
+        writeRaw(new File(d100, "DSC00007.ARW"), new byte[64]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+        writeRaw(new File(d101, "DSC00007.ARW"), new byte[64]);
+        check(DcimScanner.findDirForFileNo(dcim, 7, base) == 101, "new 101/0007 found, old 100/0007 ignored");
+        check(DcimScanner.findDirForFileNo(dcim, 8, base) == -1, "absent fileNo -> -1");
+        writeRaw(new File(d101, "_DSC0009.JPG"), new byte[64]);
+        check(DcimScanner.findDirForFileNo(dcim, 9, null) == 101, "Adobe RGB _DSC name resolved");
+    }
+
+    /** Minimal TIFF: IFD0 {DateTime, ExifIFD ptr}, ExifIFD {DateTimeOriginal}. orig may be null. */
+    private static byte[] buildTiff(boolean le, String dateTime, String orig) {
+        byte[] b = new byte[96];
+        b[0] = b[1] = (byte) (le ? 'I' : 'M');
+        put16(b, 2, 42, le);
+        put32(b, 4, 8, le);
+        put16(b, 8, 2, le);
+        // IFD0 entry 0: 0x0132 ASCII count 20 -> offset 56
+        put16(b, 10, 0x0132, le); put16(b, 12, 2, le); put32(b, 14, 20, le); put32(b, 18, 56, le);
+        // IFD0 entry 1: 0x8769 LONG count 1 -> ExifIFD at 38
+        put16(b, 22, 0x8769, le); put16(b, 24, 4, le); put32(b, 26, 1, le); put32(b, 30, orig != null ? 38 : 0, le);
+        put32(b, 34, 0, le);
+        put16(b, 38, 1, le);
+        put16(b, 40, 0x9003, le); put16(b, 42, 2, le); put32(b, 44, 20, le); put32(b, 48, 76, le);
+        put32(b, 52, 0, le);
+        putAscii(b, 56, dateTime);
+        if (orig != null) putAscii(b, 76, orig);
+        return b;
+    }
+
+    private static byte[] wrapJpegApp1(byte[] tiff) {
+        int segLen = 2 + 6 + tiff.length;
+        byte[] out = new byte[4 + 2 + segLen + 2];
+        out[0] = (byte) 0xFF; out[1] = (byte) 0xD8;
+        out[2] = (byte) 0xFF; out[3] = (byte) 0xE1;
+        out[4] = (byte) (segLen >> 8); out[5] = (byte) segLen;
+        out[6] = 'E'; out[7] = 'x'; out[8] = 'i'; out[9] = 'f'; out[10] = 0; out[11] = 0;
+        System.arraycopy(tiff, 0, out, 12, tiff.length);
+        out[out.length - 2] = (byte) 0xFF; out[out.length - 1] = (byte) 0xD9;
+        return out;
+    }
+
+    private static void put16(byte[] b, int p, int v, boolean le) {
+        if (le) { b[p] = (byte) v; b[p + 1] = (byte) (v >> 8); }
+        else { b[p] = (byte) (v >> 8); b[p + 1] = (byte) v; }
+    }
+
+    private static void put32(byte[] b, int p, int v, boolean le) {
+        if (le) { b[p] = (byte) v; b[p + 1] = (byte) (v >> 8); b[p + 2] = (byte) (v >> 16); b[p + 3] = (byte) (v >> 24); }
+        else { b[p] = (byte) (v >> 24); b[p + 1] = (byte) (v >> 16); b[p + 2] = (byte) (v >> 8); b[p + 3] = (byte) v; }
+    }
+
+    private static void putAscii(byte[] b, int p, String s) {
+        for (int i = 0; i < s.length(); i++) b[p + i] = (byte) s.charAt(i);
+        b[p + s.length()] = 0;
+    }
+
+    /** Generates simulated Sony SD cards for Darkrooms rolls.py verification (RAW+JPG and JPEG-only). */
+    private static void generateDarkroomsFixtures(File sdRoot) throws Exception {
+        deleteRec(sdRoot);
+        File dcim100 = new File(new File(sdRoot, "DCIM"), "100MSDCF");
+        File mfilm = new File(sdRoot, "MFILM");
+        dcim100.mkdirs();
+        mfilm.mkdirs();
+
+        RollStore store = new RollStore(mfilm);
+        RollStore.State st = store.loadAndRecover();
+
+        // Roll 1: Portra 400, 3 frames (including Adobe RGB _DSC prefix and 2014 clock reset), rewound
+        store.startNewRoll(st, "portra400", 36, "2026-12-11 22:00:00");
+        writeRaw(new File(dcim100, "DSC05542.ARW"), new byte[128]);
+        writeRaw(new File(dcim100, "DSC05542.JPG"), new byte[64]);
+        store.recordFrame(st, "DSC05542.ARW", 100, 5542, "f/4.0", false, "2026-12-11 22:01:00");
+
+        writeRaw(new File(dcim100, "DSC05543.ARW"), new byte[128]);
+        writeRaw(new File(dcim100, "DSC05543.JPG"), new byte[64]);
+        store.recordFrame(st, "DSC05543.ARW", 100, 5543, "f/5.6", false, "2026-12-11 22:01:30");
+
+        writeRaw(new File(dcim100, "_DSC5544.ARW"), new byte[128]);
+        store.recordFrame(st, "_DSC5544.ARW", 100, 5544, null, false, "2014-01-01 00:01:05");
+        store.rewindRoll(st, "2026-12-11 22:05:00");
+
+        // Roll 2: Ilford HP5, 2 frames, still open (not rewound)
+        store.startNewRoll(st, "hp5", 24, "2026-12-11 22:10:00");
+        writeRaw(new File(dcim100, "DSC05545.ARW"), new byte[128]);
+        store.recordFrame(st, "DSC05545.ARW", 100, 5545, "f/2.8", false, "2026-12-11 22:11:00");
+        writeRaw(new File(dcim100, "DSC05546.ARW"), new byte[128]);
+        store.recordFrame(st, "DSC05546.ARW", 100, 5546, null, false, "2026-12-11 22:12:00");
+
+        // Separate JPEG-only fixture to confirm Darkrooms behavior documented in guide (R10/R12/R13)
+        File jpgRoot = new File(sdRoot.getParentFile(), sdRoot.getName() + "-jpgonly");
+        deleteRec(jpgRoot);
+        File jpgDcim = new File(new File(jpgRoot, "DCIM"), "100MSDCF");
+        File jpgMfilm = new File(jpgRoot, "MFILM");
+        jpgDcim.mkdirs();
+        jpgMfilm.mkdirs();
+        RollStore jpgStore = new RollStore(jpgMfilm);
+        RollStore.State jpgSt = jpgStore.loadAndRecover();
+        jpgStore.startNewRoll(jpgSt, "gold200", 12, "2026-12-11 22:20:00");
+        writeRaw(new File(jpgDcim, "DSC06001.JPG"), new byte[64]);
+        jpgStore.recordFrame(jpgSt, "DSC06001.JPG", 100, 6001, "f/4.0", true, "2026-12-11 22:21:00");
+        jpgStore.rewindRoll(jpgSt, "2026-12-11 22:22:00");
+    }
+
+    private static File sub(File root, String name) {
+        File d = new File(root, name);
+        d.mkdirs();
+        return d;
+    }
+
+    private static void writeRaw(File f, byte[] data) throws IOException {
+        FileOutputStream o = new FileOutputStream(f, false);
+        try {
+            o.write(data);
+        } finally {
+            o.close();
+        }
+    }
+
+    private static void deleteRec(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] cs = f.listFiles();
+            if (cs != null) {
+                for (int i = 0; i < cs.length; i++) deleteRec(cs[i]);
+            }
+        }
+        f.delete();
+    }
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError(msg);
+    }
+}

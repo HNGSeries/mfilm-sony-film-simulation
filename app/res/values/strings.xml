@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The camera's application list takes the name and the icon from resources; a label written straight
+     into the manifest is ignored there and the list shows the activity's class name instead. -->
+<resources>
+    <string name="app_name">Mfilm</string>
+</resources>

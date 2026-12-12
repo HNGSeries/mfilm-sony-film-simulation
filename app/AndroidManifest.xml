@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- M-Film for Sony PMCA cameras (tested target: A5000, Android 2.3.7 / API 10).
+     Separate package from app.mfilm.sony.probe so the probe can stay installed or be removed cleanly.
+     No auto-launch or BOOT_COMPLETED receivers (per scope Out list / PAN65 safety rule). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.mfilm.sony"
+    android:versionCode="102"
+    android:versionName="0.1.2-beta">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <application android:label="@string/app_name" android:icon="@drawable/icon">
+        <receiver android:name="app.mfilm.sony.app.ExitCompletedReceiver">
+            <intent-filter>
+                <action android:name="com.android.server.DAConnectionManagerService.ExitCompleted" />
+                <category android:name="ANDROID.INTENT.CATEGORY.DEFAULT" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name="app.mfilm.sony.app.MFilmActivity"
+            android:label="@string/app_name"
+            android:icon="@drawable/icon"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

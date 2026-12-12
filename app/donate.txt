@@ -1,0 +1,8 @@
+# The donation link shown as a QR code on the camera: Settings > Support M-Film.
+# One line, "Label URL" (the same file the Magic Lantern build keeps as ml-dev/donate.txt).
+# Lines that start with "follow" are the social accounts listed beside it: "follow Name @handle".
+# After changing it run: python3 tools/gen_donate.py   (needs segno: pip install segno)
+Buy the developer a coffee https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02
+follow Instagram @mfilm.official
+follow Threads @mfilm.official
+follow X @mfilm_official

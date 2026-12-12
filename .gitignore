@@ -4,3 +4,6 @@ build/
 *.u16
 *.keystore
 *.jks
+tools/ui-preview/target/
+__pycache__/
+*.pyc

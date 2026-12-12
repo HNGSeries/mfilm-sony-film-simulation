@@ -1,0 +1,612 @@
+package app.mfilm.sony.app;
+
+import android.graphics.Bitmap;
+import android.os.StatFs;
+import android.os.SystemClock;
+import android.view.WindowManager;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+import app.mfilm.sony.dark.FilmDeveloper;
+import app.mfilm.sony.dark.FilmLook;
+import app.mfilm.sony.dark.PrintStore;
+import app.mfilm.sony.roll.DcimScanner;
+import app.mfilm.sony.roll.FilmCatalog;
+import app.mfilm.sony.roll.RollLog;
+
+/**
+ * The darkroom: develops a finished roll's ARW files into prints, in the camera.
+ *
+ * Three screens: the list of finished rolls (SCREEN_DARK), the developing screen (SCREEN_DEVELOP) and the
+ * print viewer (SCREEN_PRINTS). Safety, as everywhere in M-Film: DCIM is only read; prints are written only
+ * to MFILM/ROLLnnn/Rnnn_Fnn.JPG, each as a .TMP file that is renamed when it is whole.
+ *
+ * Developing runs on its own thread, a frame at a time ({@link FilmDeveloper} streams the picture in bands,
+ * so it fits the camera's 24 MB heap). The camera itself is released while a roll develops (the sensor and
+ * live view need not run for twenty minutes) and opened again afterwards. A roll can be stopped after the
+ * frame in hand; developing it again later skips the prints that already exist. MOVIE on a developed roll
+ * develops all of it again with the settings of the moment (a date stamp switched on afterwards, say).
+ * While a roll develops ENTER rests the screen ({@link PanelPower}): dimmed, then off; any other key lights it.
+ */
+final class DarkroomController {
+    /** A Medium print is about 1.5 MB; developing does not start, or stops, when the card has less than this. */
+    private static final long MIN_FREE_MB = 60L;
+    private static final long UI_STEP_MS = 250L;
+
+    private final MFilmActivity a;
+    private final MFilmOverlayView.UiModel m;
+
+    private long listSeq;
+    private volatile boolean devRunning;
+    private volatile boolean devStopAsked;
+    private volatile boolean devAbort;
+    private MFilmOverlayView.DarkRoll devRoll;
+    private final PrintViewer viewer;
+    /** The roll MOVIE was pressed on once: a second press develops it again. */
+    private int againAsked = -1;
+
+    DarkroomController(MFilmActivity activity, MFilmOverlayView.UiModel model) {
+        a = activity;
+        m = model;
+        viewer = new PrintViewer(activity, model);
+    }
+
+    boolean developing() {
+        return devRunning;
+    }
+
+    // ------------------------------------------------------------ the rolls
+
+    /** Opens the list and reads the rolls on the card (off the UI thread). */
+    void open() {
+        a.refreshSystemTelemetry();
+        final int keep = selected() != null ? selected().roll.rollNumber : -1;
+        a.setScreen(MFilmOverlayView.SCREEN_DARK);
+        m.darkRolls = null;
+        m.dDarkSub = "Develop a finished roll into prints, here in the camera";
+        a.redraw();
+        final long seq = ++listSeq;
+        final File mfilm = a.mfilmDir;
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                final ArrayList<MFilmOverlayView.DarkRoll> list = new ArrayList<MFilmOverlayView.DarkRoll>();
+                try {
+                    List<RollLog> all = a.rollStore.loadAllRolls();
+                    for (int i = all.size() - 1; i >= 0; i--) {      // newest first
+                        RollLog r = all.get(i);
+                        if (r.isRewound() && !r.frames.isEmpty()) list.add(describe(r, mfilm));
+                    }
+                } catch (RuntimeException e) {
+                    a.logger.info("WARN darkroom list: " + e);
+                }
+                a.ui.post(new Runnable() {
+                    public void run() {
+                        if (seq != listSeq || m.screen != MFilmOverlayView.SCREEN_DARK) return;
+                        m.darkRolls = list;
+                        m.darkCursor = 0;
+                        for (int i = 0; i < list.size(); i++) {
+                            if (list.get(i).roll.rollNumber == keep) m.darkCursor = i;
+                        }
+                        scrollToCursor();
+                        int todo = 0;
+                        for (int i = 0; i < list.size(); i++) {
+                            if (list.get(i).statusKind <= 1) todo++;
+                        }
+                        if (list.isEmpty()) m.dDarkSub = "Develop a finished roll into prints, here in the camera";
+                        else if (todo == 0) m.dDarkSub = "Every finished roll is developed";
+                        else m.dDarkSub = todo + (todo == 1 ? " roll" : " rolls") + " to develop";
+                        a.redraw();
+                    }
+                });
+            }
+        }, "mfilm-dark-list");
+        t.start();
+    }
+
+    private static MFilmOverlayView.DarkRoll describe(RollLog r, File mfilm) {
+        MFilmOverlayView.DarkRoll d = new MFilmOverlayView.DarkRoll();
+        d.roll = r;
+        d.film = FilmCatalog.byKey(r.filmKey);
+        d.label = "ROLL " + r.rollId();
+        d.name = d.film != null ? d.film.name : r.filmKey;
+        int raw = 0;
+        int prints = 0;
+        for (int i = 0; i < r.frames.size(); i++) {
+            RollLog.Frame f = r.frames.get(i);
+            if (f.jpegOnly) continue;
+            raw++;
+            if (PrintStore.hasPrint(mfilm, r.rollNumber, f.no)) prints++;
+        }
+        d.raw = raw;
+        d.prints = prints;
+        String day = r.rewound != null && r.rewound.length() >= 10 ? r.rewound.substring(0, 10) : "";
+        int n = r.frames.size();
+        d.meta = n + (n == 1 ? " frame" : " frames") + (day.length() > 0 ? " · " + day : "");
+        if (raw == 0) {
+            d.status = "NO RAW";
+            d.statusKind = 3;
+        } else if (prints == 0) {
+            d.status = "TO DEVELOP";
+            d.statusKind = 0;
+        } else if (prints < raw) {
+            d.status = prints + "/" + raw + " PRINTS";
+            d.statusKind = 1;
+        } else {
+            d.status = "DEVELOPED";
+            d.statusKind = 2;
+        }
+        return d;
+    }
+
+    private MFilmOverlayView.DarkRoll selected() {
+        List<MFilmOverlayView.DarkRoll> l = m.darkRolls;
+        if (l == null || l.isEmpty()) return null;
+        return l.get(Math.max(0, Math.min(m.darkCursor, l.size() - 1)));
+    }
+
+    private void scrollToCursor() {
+        if (m.darkCursor < m.darkTop) m.darkTop = m.darkCursor;
+        if (m.darkCursor >= m.darkTop + ScenePainter.DARK_ROWS) m.darkTop = m.darkCursor - ScenePainter.DARK_ROWS + 1;
+        if (m.darkTop < 0) m.darkTop = 0;
+    }
+
+    private void say(String s) {
+        m.dDarkSub = s;
+        a.redraw();
+    }
+
+    // ------------------------------------------------------------ keys
+
+    void onKey(int keyCode, int sc, int rep) {
+        switch (m.screen) {
+            case MFilmOverlayView.SCREEN_DARK:
+                listKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_DEVELOP:
+                if (rep != 0) return;
+                if (devRunning) {
+                    // ENTER rests the screen a step further (dim, off, lit); any other key lights it again.
+                    // TRASH (stop) is handled in back().
+                    int level = a.panel.level();
+                    if (A5000Keys.isEnter(keyCode, sc)) rest(level == PanelPower.OFF ? PanelPower.ON : level + 1);
+                    else if (level != PanelPower.ON) rest(PanelPower.ON);
+                    return;
+                }
+                if (A5000Keys.isEnter(keyCode, sc) || A5000Keys.isPlayback(keyCode, sc)) {
+                    if (devRoll != null) showPrints(devRoll);
+                } else if (A5000Keys.isMenu(keyCode, sc)) {
+                    open();
+                }
+                break;
+            case MFilmOverlayView.SCREEN_PRINTS:
+                if (rep == 0 && (A5000Keys.isPlayback(keyCode, sc) || A5000Keys.isMenu(keyCode, sc))) open();
+                else viewer.key(keyCode, sc, rep);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** TRASH / back on one of the darkroom's screens. */
+    void back() {
+        switch (m.screen) {
+            case MFilmOverlayView.SCREEN_DARK:
+                listSeq++;
+                a.goHome();
+                break;
+            case MFilmOverlayView.SCREEN_DEVELOP:
+                if (devRunning && a.panel.level() != PanelPower.ON) {
+                    rest(PanelPower.ON);                      // a resting screen is only woken, nothing is stopped
+                } else if (devRunning) {
+                    devStopAsked = true;
+                    m.devStopping = true;
+                    a.redraw();
+                } else {
+                    open();
+                }
+                break;
+            case MFilmOverlayView.SCREEN_PRINTS:
+                if (!viewer.back()) open();
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Sets how far the screen rests while a roll develops (PanelPower.ON, DIM or OFF). */
+    private void rest(int level) {
+        m.devRest = a.panel.set(level);
+        a.redraw();
+    }
+
+    private void listKey(int keyCode, int sc, int rep) {
+        int n = m.darkRolls != null ? m.darkRolls.size() : 0;
+        if (!A5000Keys.isMovie(sc)) againAsked = -1;
+        if (A5000Keys.isUp(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
+            if (n > 0 && m.darkCursor > 0) {
+                m.darkCursor--;
+                scrollToCursor();
+                a.redraw();
+            }
+            return;
+        }
+        if (A5000Keys.isDown(keyCode, sc) || A5000Keys.isDialNext(sc)) {
+            if (n > 0 && m.darkCursor < n - 1) {
+                m.darkCursor++;
+                scrollToCursor();
+                a.redraw();
+            }
+            return;
+        }
+        if (rep != 0) return;
+        MFilmOverlayView.DarkRoll d = selected();
+        if (A5000Keys.isEnter(keyCode, sc)) {
+            if (d == null) return;
+            if (d.statusKind == 2) showPrints(d);
+            else startDevelop(d, false);
+        } else if (A5000Keys.isMovie(sc)) {
+            if (d == null) return;
+            if (d.prints == 0) {
+                startDevelop(d, false);
+            } else if (againAsked != d.roll.rollNumber) {
+                // the prints on the card are replaced one by one: ask once more first
+                againAsked = d.roll.rollNumber;
+                say("Develop Roll " + d.roll.rollId() + " again, replacing its " + d.prints
+                        + (d.prints == 1 ? " print" : " prints") + "? Press MOVIE once more");
+            } else {
+                againAsked = -1;
+                startDevelop(d, true);
+            }
+        } else if (A5000Keys.isPlayback(keyCode, sc)) {
+            if (d == null) return;
+            if (d.prints > 0) showPrints(d);
+            else say("No prints of Roll " + d.roll.rollId() + " yet: ENTER develops it");
+        } else if (A5000Keys.isMenu(keyCode, sc)) {
+            listSeq++;
+            a.goHome();
+        }
+    }
+
+    // ------------------------------------------------------------ developing
+
+    private void startDevelop(final MFilmOverlayView.DarkRoll d, boolean again) {
+        if (devRunning) return;
+        a.refreshSystemTelemetry();
+        if (d.raw == 0) {
+            say("Roll " + d.roll.rollId() + " was shot as JPEG only: there is no RAW to develop");
+            return;
+        }
+        if (m.cardFreeMb >= 0 && m.cardFreeMb < MIN_FREE_MB) {
+            say("The card is almost full: free " + MIN_FREE_MB + " MB to develop a roll");
+            return;
+        }
+        if (m.batteryPct >= 0 && m.batteryPct < 10) {
+            say("The battery is too low to develop a roll");
+            return;
+        }
+        devRoll = d;
+        devRunning = true;
+        devStopAsked = false;
+        devAbort = false;
+        a.setScreen(MFilmOverlayView.SCREEN_DEVELOP);
+        String film = d.film != null ? d.film.displayName() : d.roll.filmKey;
+        m.dDevTitle = ("DEVELOPING ROLL " + d.roll.rollId() + " · " + film).toUpperCase(Locale.US);
+        m.dDevFrame = "Roll " + d.roll.rollId();
+        m.dDevStage = "Mixing the chemistry";
+        m.devPermille = 0;
+        m.devDone = false;
+        m.devError = false;
+        m.devStopping = false;
+        m.devAlpha = 255;
+        m.devRest = a.panel.level();
+
+        // nothing else needs the camera meanwhile: let the sensor and live view rest, keep the screen awake
+        a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        a.setAutoPowerOff(false);
+        if (a.camera != null) a.camera.release("darkroom");
+
+        final Options opt = new Options();
+        opt.scale = Settings.get(a.storeState, Settings.PRINT_SIZE) == 0 ? 4 : 2;
+        opt.grain = Settings.on(a.storeState, Settings.GRAIN);
+        opt.stamp = Settings.on(a.storeState, Settings.STAMP);
+        opt.again = again;
+        opt.to4 = Settings.get(a.storeState, Settings.SCREEN) == Settings.SCREEN_12BIT;
+        opt.viewW = a.overlay.getWidth();
+        opt.viewH = a.overlay.getHeight();
+        a.logger.info("darkroom: develop roll " + d.roll.rollId() + " film=" + d.roll.filmKey + " raw=" + d.raw
+                + " prints=" + d.prints + (again ? " (all again)" : "") + " scale=1/" + opt.scale
+                + " grain=" + opt.grain + " stamp=" + opt.stamp
+                + " card=" + m.cardFreeMb + "MB batt=" + m.batteryPct + "%");
+        a.redraw();
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                developRoll(d, opt);
+            }
+        }, "mfilm-develop");
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        t.start();
+    }
+
+    private static final class Options {
+        int scale;
+        boolean grain;
+        boolean stamp;
+        /** Develop every frame, replacing the prints already on the card. */
+        boolean again;
+        boolean to4;
+        int viewW;
+        int viewH;
+    }
+
+    /** Worker thread. Everything it shows goes through a.ui. */
+    private void developRoll(final MFilmOverlayView.DarkRoll d, final Options opt) {
+        final RollLog roll = d.roll;
+        final File mfilm = a.mfilmDir;
+        final ArrayList<RollLog.Frame> frames = new ArrayList<RollLog.Frame>();
+        for (int i = 0; i < roll.frames.size(); i++) {
+            if (!roll.frames.get(i).jpegOnly) frames.add(roll.frames.get(i));
+        }
+        final int n = frames.size();
+        int made = 0;
+        int had = 0;
+        int failed = 0;
+        String error = null;
+        final int[][] last = new int[1][];
+        final int[] lastSize = new int[2];
+
+        byte[] lut = null;
+        FilmLook look = FilmLook.of(roll.filmKey);
+        InputStream in = null;
+        try {
+            in = a.getAssets().open("looks/" + roll.filmKey + ".lut");
+            lut = FilmDeveloper.readLut(in);
+        } catch (IOException e) {
+            error = "No colour table for this film in the app";
+            a.logger.info("FAIL darkroom: looks/" + roll.filmKey + ".lut: " + e);
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                    // nothing to do
+                }
+            }
+        }
+        if (look == null && error == null) error = "This film has no darkroom recipe";
+
+        File dir = PrintStore.rollDir(mfilm, roll.rollNumber);
+        if (error == null && !dir.isDirectory() && !dir.mkdirs()) error = "Cannot make " + dir.getName() + " on the card";
+        if (error == null) PrintStore.sweepTemp(mfilm, roll.rollNumber);
+
+        long workMs = 0L;
+        for (int i = 0; error == null && i < n; i++) {
+            if (devAbort || devStopAsked) break;
+            final RollLog.Frame f = frames.get(i);
+            final File out = PrintStore.printFile(mfilm, roll.rollNumber, f.no);
+            if (!opt.again && out.isFile() && out.length() > 0) {
+                had++;
+                continue;
+            }
+            if (freeMb() < MIN_FREE_MB) {
+                error = "The card is full";
+                break;
+            }
+            File arw = findArw(f);
+            if (arw == null) {
+                failed++;
+                a.logger.info("WARN darkroom: frame " + f.no + " " + f.filename + " not found in DCIM");
+                continue;
+            }
+            final int index = i;
+            int left = n - i;
+            final String eta = made > 0 ? " · about " + minutes(workMs / made * left) + " left" : "";
+            final String frameText = "Frame " + (i + 1) + " of " + n;
+            post(frameText, "Reading the negative" + eta, index * 1000 / n);
+
+            FilmDeveloper.Options o = new FilmDeveloper.Options();
+            o.scale = opt.scale;
+            o.grain = opt.grain;
+            o.stamp = opt.stamp ? f.when : null;
+            o.seed = roll.rollNumber * 1000L + f.no;
+            long t0 = SystemClock.uptimeMillis();
+            try {
+                FilmDeveloper.Result res = FilmDeveloper.develop(arw, out, look, lut, o, new FilmDeveloper.Watcher() {
+                    private long shown;
+
+                    public void progress(int stage, int permille) {
+                        long now = SystemClock.uptimeMillis();
+                        if (now - shown < UI_STEP_MS) return;
+                        shown = now;
+                        post(frameText, (stage == FilmDeveloper.STAGE_READING ? "Reading the negative"
+                                : (stage == FilmDeveloper.STAGE_DEVELOPING ? "In the developer" : "Fixed and washed"))
+                                + eta, (index * 1000 + Math.max(0, Math.min(1000, permille))) / n);
+                    }
+
+                    public boolean cancelled() {
+                        return devAbort;
+                    }
+
+                    public void preview(int[] argb, int w, int h) {
+                        last[0] = argb.clone();
+                        lastSize[0] = w;
+                        lastSize[1] = h;
+                        showPreview(argb, w, h, true, opt);
+                    }
+                });
+                made++;
+                workMs += SystemClock.uptimeMillis() - t0;
+                a.logger.info("darkroom: frame " + f.no + " -> " + out.getName() + " " + res.width + "x" + res.height
+                        + (o.stamp != null ? " stamp=" + (o.stamp.length() >= 10 ? o.stamp.substring(0, 10) : o.stamp) : "")
+                        + " ev=" + res.ev + " read=" + res.readMs + "ms total=" + res.totalMs + "ms threads="
+                        + res.threads + " card=" + res.ioMs + "ms decode=" + res.decodeMs + "ms pixel=" + res.pixelMs
+                        + "ms jpeg=" + res.jpegMs + "ms");
+            } catch (FilmDeveloper.Cancelled e) {
+                break;
+            } catch (IOException e) {
+                failed++;
+                a.logger.info("FAIL darkroom: frame " + f.no + " " + arw.getName() + ": " + e);
+            } catch (RuntimeException e) {
+                failed++;
+                a.logger.info("FAIL darkroom: frame " + f.no + " " + arw.getName() + " (runtime): " + e);
+            } catch (OutOfMemoryError e) {
+                failed++;
+                a.logger.info("FAIL darkroom: frame " + f.no + " " + arw.getName() + ": out of memory");
+                System.gc();
+            }
+        }
+        PrintStore.sweepTemp(mfilm, roll.rollNumber);
+        if (last[0] != null && !devAbort) showPreview(last[0], lastSize[0], lastSize[1], false, opt);
+
+        final int fMade = made;
+        final int fHad = had;
+        final int fFailed = failed;
+        final String fError = error;
+        final boolean stopped = devAbort || devStopAsked;
+        a.ui.post(new Runnable() {
+            public void run() {
+                finish(d, n, fMade, fHad, fFailed, fError, stopped);
+            }
+        });
+    }
+
+    private void finish(MFilmOverlayView.DarkRoll d, int n, int made, int had, int failed, String error,
+                        boolean stopped) {
+        devRunning = false;
+        // the roll is done (or stopped): light the screen again so that can be seen
+        a.panel.on();
+        m.devRest = 0;
+        a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!a.paused) {
+            a.setAutoPowerOff(true);
+            if (a.camera != null && !a.camera.isOpen()) a.camera.open();
+        }
+        d.prints = Math.min(d.raw, had + made);
+        int total = had + made;
+        m.devDone = true;
+        m.devStopping = false;
+        m.devError = error != null || (failed > 0 && total == 0);
+        if (error != null) {
+            m.dDevFrame = "Stopped";
+            m.dDevStage = error + (total > 0 ? " · " + total + " of " + n + " prints are on the card" : "");
+        } else if (stopped) {
+            m.dDevFrame = "Stopped";
+            m.dDevStage = total + " of " + n + " prints so far · develop the roll again for the rest";
+        } else {
+            m.dDevFrame = total + (total == 1 ? " print" : " prints");
+            m.dDevStage = "In MFILM/" + PrintStore.rollDir(a.mfilmDir, d.roll.rollNumber).getName() + " on the card"
+                    + (failed > 0 ? " · " + failed + " failed (see MFILM.LOG)" : "");
+            m.devPermille = 1000;
+        }
+        a.logger.info("darkroom: roll " + d.roll.rollId() + " made=" + made + " had=" + had + " failed=" + failed
+                + (stopped ? " stopped" : "") + (error != null ? " error=" + error : ""));
+        a.logger.flushAtomic();
+        a.refreshSystemTelemetry();
+        a.redraw();
+    }
+
+    private void post(final String frame, final String stage, final int permille) {
+        a.ui.post(new Runnable() {
+            public void run() {
+                if (!devRunning) return;
+                m.dDevFrame = frame;
+                m.dDevStage = stage;
+                m.devPermille = permille;
+                a.redraw();
+            }
+        });
+    }
+
+    /** Worker thread: the small picture for the tray, red under the safelight until the roll is done. */
+    private void showPreview(int[] argb, int w, int h, boolean red, Options opt) {
+        if (opt.viewW <= 0 || opt.viewH <= 0) return;
+        float s = Math.min(340f / w, 227f / h);
+        int dw = Math.round(w * s * opt.viewW / 854f);
+        int dh = Math.round(h * s * opt.viewH / 480f);
+        final Bitmap b = Dither.picture(argb, w, h, dw, dh, red, opt.to4);
+        if (b == null) return;
+        a.ui.post(new Runnable() {
+            public void run() {
+                if (m.screen != MFilmOverlayView.SCREEN_DEVELOP) {
+                    b.recycle();
+                    return;
+                }
+                Bitmap old = m.devPreview;
+                m.devPreview = b;
+                if (old != null) old.recycle();
+                a.redraw();
+            }
+        });
+    }
+
+    private File findArw(RollLog.Frame f) {
+        if (f.filename == null) return null;
+        File dir = DcimScanner.findDir(a.dcimDir, f.dirNo);
+        if (dir == null) return null;
+        String name = f.filename;
+        int dot = name.lastIndexOf('.');
+        String arwName = (dot > 0 ? name.substring(0, dot) : name) + ".ARW";
+        File arw = new File(dir, arwName);
+        return arw.isFile() ? arw : null;
+    }
+
+    private long freeMb() {
+        try {
+            StatFs sf = new StatFs(a.mfilmDir.getParentFile().getPath());
+            return ((long) sf.getAvailableBlocks() * (long) sf.getBlockSize()) / (1024L * 1024L);
+        } catch (Throwable t) {
+            return Long.MAX_VALUE;      // cannot tell: the write itself will say if the card is full
+        }
+    }
+
+    private static String minutes(long ms) {
+        long min = (ms + 30000L) / 60000L;
+        return min <= 0 ? "a minute" : (min + " min");
+    }
+
+    // ------------------------------------------------------------ the prints
+
+    private void showPrints(MFilmOverlayView.DarkRoll d) {
+        File[] fs = PrintStore.rollDir(a.mfilmDir, d.roll.rollNumber).listFiles();
+        ArrayList<File> jpgs = new ArrayList<File>();
+        if (fs != null) {
+            for (int i = 0; i < fs.length; i++) {
+                String name = fs[i].getName().toUpperCase(Locale.US);
+                if (name.startsWith("R") && name.endsWith(".JPG") && fs[i].length() > 0) jpgs.add(fs[i]);
+            }
+        }
+        if (jpgs.isEmpty()) {
+            if (m.screen == MFilmOverlayView.SCREEN_DARK) say("No prints of Roll " + d.roll.rollId() + " yet: ENTER develops it");
+            return;
+        }
+        File[] prints = jpgs.toArray(new File[jpgs.size()]);
+        Arrays.sort(prints);
+        String film = d.film != null ? d.film.displayName() : d.roll.filmKey;
+        a.setScreen(MFilmOverlayView.SCREEN_PRINTS);
+        viewer.open(prints, "Roll " + d.roll.rollId() + " \u00b7 " + film + " \u00b7 ");
+    }
+
+    // ------------------------------------------------------------ lifecycle
+
+    /** The app is leaving the screen: stop after the band in hand; the frame's .TMP is swept away. */
+    void onPause() {
+        devAbort = true;
+        listSeq++;
+    }
+
+    /** Called when a darkroom screen is left: its pictures are given back. */
+    void leaving(int screen) {
+        if (screen == MFilmOverlayView.SCREEN_PRINTS) {
+            viewer.close();
+        } else if (screen == MFilmOverlayView.SCREEN_DEVELOP) {
+            Bitmap old = m.devPreview;
+            m.devPreview = null;
+            if (old != null) old.recycle();
+        }
+    }
+}
