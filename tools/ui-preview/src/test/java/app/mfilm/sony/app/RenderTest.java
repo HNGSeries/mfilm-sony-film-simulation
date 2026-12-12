@@ -44,7 +44,7 @@ public class RenderTest {
         m.filmCursor = 0;
         m.batteryPct = 82;
         m.cardFreeMb = 7700;
-        m.versionText = "0.3.4";
+        m.versionText = "0.3.5";
         m.heapShort = "6/24MB";
         m.exposureLive = true;
         m.expMode = 0;
@@ -96,6 +96,17 @@ public class RenderTest {
         }
     }
 
+    /** What a 16-bit display path shows: each channel cut to 5/6/5 bits, no dithering. */
+    static Bitmap to565(Bitmap b) {
+        Bitmap o = b.copy(Bitmap.Config.ARGB_8888, true);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            int p = o.getPixel(x, y);
+            int r = (p >> 16) & 0xF8, g = (p >> 8) & 0xFC, bl = p & 0xF8;
+            o.setPixel(x, y, 0xFF000000 | ((r | r >> 5) << 16) | ((g | g >> 6) << 8) | (bl | bl >> 5));
+        }
+        return o;
+    }
+
     static void idle(long ms) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
     }
@@ -130,10 +141,11 @@ public class RenderTest {
             r[pass] = shot(v);
         }
         save(r[1], name);
+        save(to565(r[1]), name + "-565");
         save(r[0], name + "-direct");
         int[] mx = new int[1];
-        double d = diff(r[0], r[1], 8, mx);
-        System.out.printf("CMP %-12s cached-vs-direct: %.4f%% px differ >8, max %d%n", name, d * 100, mx[0]);
+        double d = diff(r[0], r[1], 16, mx); // the cached layer is RGB_565 with dithering
+        System.out.printf("CMP %-12s cached-vs-direct: %.4f%% px differ >16, max %d%n", name, d * 100, mx[0]);
         // the cached layer must look like drawing everything; shelf canisters are sprites, so allow AA shifts there
         org.junit.Assert.assertTrue(name + " cached layer differs", d < (screen == MFilmOverlayView.SCREEN_SHELF ? 0.03 : 0.0001));
     }

@@ -43,7 +43,7 @@ import app.mfilm.sony.roll.RollStore;
  * DOWN = quick toggle, UP (DISP) = HUD Classic/Minimal, MENU = Home, PLAY = Roll, TRASH = back/exit.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.3.4";
+    static final String VERSION = "0.3.5";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;

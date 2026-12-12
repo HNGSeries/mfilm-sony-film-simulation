@@ -53,6 +53,8 @@ import app.mfilm.sony.roll.RollStore;
  * - Shelf canisters are painted once per film and size into small sprite Bitmaps and copied (scaled while they
  *   slide) instead of re-tracing paths, gradients and label text for 7 canisters every frame.
  * - Small all-caps labels are letter-spaced like the ML screens.
+ * - The static layer is RGB_565 and gradients are painted with dithering: the A5000 shows 16-bit colour, and the
+ *   faint shelf glow banded into red/green rings in the first 0.3.4 build.
  * If a Bitmap cannot be allocated the screen is drawn the 0.3.3 way (everything, every frame).
  */
 final class MFilmOverlayView extends View {
@@ -558,6 +560,10 @@ final class MFilmOverlayView extends View {
         fCond = cond != null ? cond : fBold;
         bmpPaint.setDither(true);
         spPaint.setDither(true);
+        // gradients are dithered (the camera shows 16-bit colour: 32 levels of red/blue, 64 of green)
+        glow.setDither(true);
+        previewSky.setDither(true);
+        shade.setDither(true);
         for (int i = 1; i <= DIM_STEPS; i++) {
             int a = Math.min(255, i * 256 / DIM_STEPS);
             dimFilter[i] = new PorterDuffColorFilter((a << 24) | (C_BG & 0x00FFFFFF), PorterDuff.Mode.SRC_ATOP);
@@ -673,7 +679,9 @@ final class MFilmOverlayView extends View {
         if (bgBmp != null && bgBmp.getWidth() == w && bgBmp.getHeight() == h) return true;
         releaseBg();
         try {
-            bgBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            // 16-bit like the A5000's display path: gradients are dithered to 565 levels while they are painted
+            // into it, so the glow and sky do not band into coloured rings, and copying it is a plain copy.
+            bgBmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
             bgCanvas = new Canvas(bgBmp);
             return true;
         } catch (OutOfMemoryError e) {
