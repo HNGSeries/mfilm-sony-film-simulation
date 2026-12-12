@@ -1,0 +1,457 @@
+package app.mfilm.sony.roll;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Strictly READ-ONLY inspection of DCIM folders on the SD card (e.g. DCIM/100MSDCF).
+ * Never creates, renames, writes, or deletes any file in DCIM.
+ *
+ * Uses the exact DCF numbering rules verified on the Sony A5000 (probes 0.2.1-0.2.5):
+ * - sRGB filenames: DSC0nnnn.ARW / DSC0nnnn.JPG
+ * - Adobe RGB filenames: _DSCnnnn.ARW / _DSCnnnn.JPG
+ * - File stability is checked directly on card file sizes (independent of live view restart).
+ */
+public final class DcimScanner {
+    private static final String[] PREFIXES = {"DSC0", "_DSC"};
+
+    public static final class DcfNumber {
+        public final int dirNo;
+        public final int fileNo;
+
+        public DcfNumber(int dirNo, int fileNo) {
+            this.dirNo = dirNo;
+            this.fileNo = fileNo;
+        }
+
+        public long packed() {
+            return pack(dirNo, fileNo);
+        }
+
+        public static long pack(int dirNo, int fileNo) {
+            return (long) dirNo * 10000L + fileNo;
+        }
+    }
+
+    /**
+     * Compact, immutable snapshot of all existing (dirNo, fileNo) photo keys in DCIM.
+     * Backed by a sorted primitive long[] (~8 bytes per photo, zero boxed Long allocations)
+     * so baseline lookups run off the UI thread and stay well within the A5000 24 MB heap.
+     */
+    public static final class Snapshot {
+        public static final Snapshot EMPTY = new Snapshot(new long[0], null);
+
+        private final long[] keys;
+        public final DcfNumber newest;
+
+        Snapshot(long[] sortedUniqueKeys, DcfNumber newest) {
+            this.keys = sortedUniqueKeys;
+            this.newest = newest;
+        }
+
+        public int size() {
+            return keys.length;
+        }
+
+        public boolean contains(int dirNo, int fileNo) {
+            if (dirNo < 100 || fileNo < 0 || keys.length == 0) return false;
+            return Arrays.binarySearch(keys, DcfNumber.pack(dirNo, fileNo)) >= 0;
+        }
+
+        /** Returns a new Snapshot including (dirNo, fileNo) without touching the SD card. */
+        public Snapshot withAdded(int dirNo, int fileNo) {
+            if (dirNo < 100 || fileNo < 0) return this;
+            long k = DcfNumber.pack(dirNo, fileNo);
+            int pos = Arrays.binarySearch(keys, k);
+            if (pos >= 0) return this;
+            int ins = -pos - 1;
+            long[] next = new long[keys.length + 1];
+            System.arraycopy(keys, 0, next, 0, ins);
+            next[ins] = k;
+            System.arraycopy(keys, ins, next, ins + 1, keys.length - ins);
+            DcfNumber nextNewest = (newest == null || k > newest.packed()) ? new DcfNumber(dirNo, fileNo) : newest;
+            return new Snapshot(next, nextNewest);
+        }
+    }
+
+    public static final class ProbeResult {
+        public final boolean allExpectedPresent;
+        public final long sizeSignature;
+        public final String primaryFilename; // prefers ARW when available, else JPG
+        public final boolean hasArw;
+        public final boolean hasJpg;
+
+        ProbeResult(boolean allExpectedPresent, long sizeSignature, String primaryFilename, boolean hasArw, boolean hasJpg) {
+            this.allExpectedPresent = allExpectedPresent;
+            this.sizeSignature = sizeSignature;
+            this.primaryFilename = primaryFilename;
+            this.hasArw = hasArw;
+            this.hasJpg = hasJpg;
+        }
+    }
+
+    public static final class InterruptedShotResult {
+        public static final int ACTION_RECORD_FRAME = 1;
+        public static final int ACTION_WARN_MISSING = 2;
+        public static final int ACTION_WARN_AMBIGUOUS = 3;
+
+        public final int action;
+        public final int dirNo;
+        public final int fileNo;
+        public final String filename;
+        public final boolean jpegOnly;
+        public final String message;
+
+        InterruptedShotResult(int action, int dirNo, int fileNo, String filename, boolean jpegOnly, String message) {
+            this.action = action;
+            this.dirNo = dirNo;
+            this.fileNo = fileNo;
+            this.filename = filename;
+            this.jpegOnly = jpegOnly;
+            this.message = message;
+        }
+    }
+
+    private DcimScanner() {}
+
+    /** Finds the DCIM subfolder for dirNo (e.g. 100 -> DCIM/100MSDCF), or null if absent. */
+    public static File findDir(File dcimRoot, int dirNo) {
+        if (dcimRoot == null || !dcimRoot.isDirectory() || dirNo < 100 || dirNo > 999) return null;
+        String prefix = String.format(Locale.US, "%03d", dirNo);
+        File[] children = dcimRoot.listFiles();
+        if (children == null) return null;
+        File fallback = null;
+        for (int i = 0; i < children.length; i++) {
+            File c = children[i];
+            if (!c.isDirectory()) continue;
+            String n = c.getName().toUpperCase(Locale.US);
+            if (n.length() == 8 && n.startsWith(prefix)) {
+                if (n.endsWith("MSDCF")) return c;
+                if (fallback == null) fallback = c;
+            }
+        }
+        return fallback;
+    }
+
+    /** Takes a strictly read-only Snapshot of every DCF photo currently under DCIM. */
+    public static Snapshot takeSnapshot(File dcimRoot) {
+        if (dcimRoot == null || !dcimRoot.isDirectory()) return Snapshot.EMPTY;
+        File[] dirs = dcimRoot.listFiles();
+        if (dirs == null) return Snapshot.EMPTY;
+        long[] buf = new long[64];
+        int count = 0;
+        for (int i = 0; i < dirs.length; i++) {
+            File d = dirs[i];
+            if (!d.isDirectory()) continue;
+            int dirNo = parseDirNo(d.getName());
+            if (dirNo < 100) continue;
+            String[] names = d.list();
+            if (names == null) continue;
+            for (int j = 0; j < names.length; j++) {
+                int fileNo = parsePhotoFileNo(names[j]);
+                if (fileNo < 0) continue;
+                if (count == buf.length) {
+                    long[] grown = new long[buf.length * 2];
+                    System.arraycopy(buf, 0, grown, 0, count);
+                    buf = grown;
+                }
+                buf[count++] = DcfNumber.pack(dirNo, fileNo);
+            }
+        }
+        if (count == 0) return Snapshot.EMPTY;
+        Arrays.sort(buf, 0, count);
+        int uniq = 1;
+        for (int i = 1; i < count; i++) {
+            if (buf[i] != buf[uniq - 1]) {
+                buf[uniq++] = buf[i];
+            }
+        }
+        long[] keys = new long[uniq];
+        System.arraycopy(buf, 0, keys, 0, uniq);
+        long last = keys[uniq - 1];
+        DcfNumber newest = new DcfNumber((int) (last / 10000L), (int) (last % 10000L));
+        return new Snapshot(keys, newest);
+    }
+
+    /**
+     * Returns all DCF photo numbers present under DCIM that were NOT in baseline, sorted ascending.
+     * Handles empty/formatted cards, jumped camera counters, and new DCF folders (e.g. 101MSDCF).
+     */
+    public static List<DcfNumber> findNewPhotosAfter(File dcimRoot, Snapshot baseline) {
+        Snapshot now = takeSnapshot(dcimRoot);
+        List<DcfNumber> added = new ArrayList<DcfNumber>();
+        for (int i = 0; i < now.keys.length; i++) {
+            long k = now.keys[i];
+            int dirNo = (int) (k / 10000L);
+            int fileNo = (int) (k % 10000L);
+            if (baseline == null || !baseline.contains(dirNo, fileNo)) {
+                added.add(new DcfNumber(dirNo, fileNo));
+            }
+        }
+        return added;
+    }
+
+    /** Returns the highest newly-added DCF photo not present in baseline, or null if none appeared yet. */
+    public static DcfNumber findNewPhotoAfter(File dcimRoot, Snapshot baseline) {
+        List<DcfNumber> added = findNewPhotosAfter(dcimRoot, baseline);
+        return added.isEmpty() ? null : added.get(added.size() - 1);
+    }
+
+    /** Returns all DCF photos with packed (dirNo, fileNo) strictly greater than (minDirNo, minFileNo). */
+    public static List<DcfNumber> findPhotosNewerThan(File dcimRoot, int minDirNo, int minFileNo) {
+        Snapshot now = takeSnapshot(dcimRoot);
+        long minPacked = DcfNumber.pack(minDirNo, minFileNo);
+        List<DcfNumber> newer = new ArrayList<DcfNumber>();
+        for (int i = 0; i < now.keys.length; i++) {
+            long k = now.keys[i];
+            if (k > minPacked) {
+                newer.add(new DcfNumber((int) (k / 10000L), (int) (k % 10000L)));
+            }
+        }
+        return newer;
+    }
+
+    /**
+     * Checks DCIM (read-only) after a shot was interrupted during SAVING (e.g. onPause or power drop).
+     * Records automatically ONLY when there is a single unambiguous new photo not yet in activeRoll;
+     * otherwise returns a clear warning action so no wrong frame is ever guessed into the roll.
+     */
+    public static InterruptedShotResult checkInterruptedShot(File dcimRoot, RollLog activeRoll,
+                                                             Snapshot preShotBaseline, String[] expectedExts) {
+        boolean usable = activeRoll != null && !activeRoll.isRewound() && !activeRoll.isFull();
+        int afterDir = -1;
+        int afterFile = -1;
+        if (usable) {
+            RollLog.Frame last = activeRoll.lastFrame();
+            if (last != null) {
+                afterDir = last.dirNo;
+                afterFile = last.fileNo;
+            }
+        }
+        return checkInterruptedShot(dcimRoot, recordedKeys(activeRoll), usable, preShotBaseline,
+                afterDir, afterFile, expectedExts, 0L, 0L);
+    }
+
+    /**
+     * Sorted packed (dirNo, fileNo) keys of every frame in roll. Call on the thread that owns the
+     * roll (UI thread) and hand the copy to a worker thread, so the worker never touches RollLog.
+     */
+    public static long[] recordedKeys(RollLog roll) {
+        if (roll == null) return new long[0];
+        List<RollLog.Frame> frames = roll.frames;
+        long[] buf = new long[frames.size()];
+        int n = 0;
+        for (int i = 0; i < frames.size(); i++) {
+            RollLog.Frame f = frames.get(i);
+            if (f.dirNo >= 100 && f.fileNo >= 0) buf[n++] = DcfNumber.pack(f.dirNo, f.fileNo);
+        }
+        long[] out = new long[n];
+        System.arraycopy(buf, 0, out, 0, n);
+        Arrays.sort(out);
+        return out;
+    }
+
+    /**
+     * Thread-safe variant: works only on copied data (recordedKeys, rollUsable, afterDir/afterFile).
+     * Candidates come from preShotBaseline when known, else from photos newer than (afterDir, afterFile)
+     * (the persisted pre-shot newest file, or the roll's last frame). A single candidate is recorded only
+     * after its files stop growing for stableMs (bounded by maxWaitMs); stableMs = 0 probes once.
+     */
+    public static InterruptedShotResult checkInterruptedShot(File dcimRoot, long[] recordedKeys, boolean rollUsable,
+                                                             Snapshot preShotBaseline, int afterDir, int afterFile,
+                                                             String[] expectedExts, long stableMs, long maxWaitMs) {
+        if (!rollUsable) {
+            return new InterruptedShotResult(InterruptedShotResult.ACTION_WARN_MISSING,
+                    -1, -1, null, false, "SHOT INTERRUPTED - CHECK LAST FRAME");
+        }
+        List<DcfNumber> rawCandidates;
+        if (preShotBaseline != null) {
+            rawCandidates = findNewPhotosAfter(dcimRoot, preShotBaseline);
+        } else if (afterDir >= 100 && afterFile >= 0) {
+            rawCandidates = findPhotosNewerThan(dcimRoot, afterDir, afterFile);
+        } else {
+            rawCandidates = Collections.emptyList();
+        }
+        long[] keys = recordedKeys != null ? recordedKeys : new long[0];
+        List<DcfNumber> candidates = new ArrayList<DcfNumber>();
+        for (int i = 0; i < rawCandidates.size(); i++) {
+            DcfNumber d = rawCandidates.get(i);
+            if (Arrays.binarySearch(keys, d.packed()) < 0) {
+                candidates.add(d);
+            }
+        }
+        if (candidates.size() == 1) {
+            DcfNumber only = candidates.get(0);
+            String[] exts = (expectedExts != null && expectedExts.length > 0)
+                    ? expectedExts : new String[] {"ARW", "JPG"};
+            ProbeResult probe = waitForStableFiles(dcimRoot, only.dirNo, only.fileNo, exts, stableMs, maxWaitMs);
+            if (probe.primaryFilename != null) {
+                return new InterruptedShotResult(InterruptedShotResult.ACTION_RECORD_FRAME,
+                        only.dirNo, only.fileNo, probe.primaryFilename, !probe.hasArw,
+                        "RECOVERED INTERRUPTED SHOT: " + probe.primaryFilename);
+            }
+        } else if (candidates.size() > 1) {
+            return new InterruptedShotResult(InterruptedShotResult.ACTION_WARN_AMBIGUOUS,
+                    -1, -1, null, false,
+                    "SHOT INTERRUPTED: " + candidates.size() + " NEW FILES IN DCIM - CHECK ROLL");
+        }
+        return new InterruptedShotResult(InterruptedShotResult.ACTION_WARN_MISSING,
+                -1, -1, null, false,
+                "SHOT INTERRUPTED DURING SAVING - FRAME MAY BE MISSING");
+    }
+
+    /**
+     * Polls probeFiles until all expected files exist and their size signature stays unchanged for
+     * stableMs, or maxWaitMs elapses (then returns the last probe). stableMs <= 0 probes exactly once.
+     */
+    public static ProbeResult waitForStableFiles(File dcimRoot, int dirNo, int fileNo, String[] exts,
+                                                 long stableMs, long maxWaitMs) {
+        ProbeResult probe = probeFiles(dcimRoot, dirNo, fileNo, exts);
+        if (stableMs <= 0) return probe;
+        long start = System.currentTimeMillis();
+        long stableSince = start;
+        long lastSig = probe.sizeSignature;
+        long step = Math.max(10L, Math.min(200L, stableMs / 2));
+        while (true) {
+            long now = System.currentTimeMillis();
+            if (probe.allExpectedPresent && now - stableSince >= stableMs) return probe;
+            if (now - start >= maxWaitMs) return probe;
+            try {
+                Thread.sleep(step);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return probe;
+            }
+            probe = probeFiles(dcimRoot, dirNo, fileNo, exts);
+            if (probe.sizeSignature != lastSig) {
+                lastSig = probe.sizeSignature;
+                stableSince = System.currentTimeMillis();
+            }
+        }
+    }
+
+    /**
+     * Resolves the DCF folder for a fileNo when ReviewInfo gave no usable dirNo: searches folders from
+     * highest to lowest for a photo with that fileNo that is not in baseline. Returns -1 if not found.
+     */
+    public static int findDirForFileNo(File dcimRoot, int fileNo, Snapshot baseline) {
+        if (dcimRoot == null || !dcimRoot.isDirectory() || fileNo < 0) return -1;
+        File[] dirs = dcimRoot.listFiles();
+        if (dirs == null) return -1;
+        int best = -1;
+        for (int i = 0; i < dirs.length; i++) {
+            File d = dirs[i];
+            if (!d.isDirectory()) continue;
+            int dirNo = parseDirNo(d.getName());
+            if (dirNo < 100 || dirNo <= best) continue;
+            if (baseline != null && baseline.contains(dirNo, fileNo)) continue;
+            String[] names = d.list();
+            if (names == null) continue;
+            for (int j = 0; j < names.length; j++) {
+                if (parsePhotoFileNo(names[j]) == fileNo) {
+                    best = dirNo;
+                    break;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Returns the highest (dirNo, fileNo) currently on the card under DCIM, or null if empty. */
+    public static DcfNumber findNewest(File dcimRoot) {
+        return takeSnapshot(dcimRoot).newest;
+    }
+
+    /** Guesses the next DCF number after newest (utility helper; MFilmActivity uses Snapshot diff instead). */
+    public static DcfNumber guessNext(File dcimRoot) {
+        DcfNumber newest = findNewest(dcimRoot);
+        if (newest == null) return new DcfNumber(100, 1);
+        if (newest.fileNo < 9999) return new DcfNumber(newest.dirNo, newest.fileNo + 1);
+        if (newest.dirNo < 999) return new DcfNumber(newest.dirNo + 1, 1);
+        return newest;
+    }
+
+    /**
+     * Checks whether the expected extensions (e.g. ["ARW", "JPG"], ["ARW"], or ["JPG"]) for (dirNo, fileNo)
+     * exist with non-zero length and returns a size signature for stability polling.
+     */
+    public static ProbeResult probeFiles(File dcimRoot, int dirNo, int fileNo, String[] expectedExts) {
+        File dir = findDir(dcimRoot, dirNo);
+        if (dir == null || fileNo < 0) {
+            return new ProbeResult(false, 0L, null, false, false);
+        }
+        String num = String.format(Locale.US, "%04d", fileNo % 10000);
+        int foundCount = 0;
+        long sig = 17L;
+        String arwName = null;
+        String jpgName = null;
+        for (int e = 0; e < expectedExts.length; e++) {
+            String ext = expectedExts[e].toUpperCase(Locale.US);
+            boolean extFound = false;
+            for (int p = 0; p < PREFIXES.length; p++) {
+                String fname = PREFIXES[p] + num + "." + ext;
+                File f = new File(dir, fname);
+                if (!f.exists() || !f.isFile()) continue;
+                long len = f.length();
+                sig = sig * 31L + len;
+                if (len > 0) {
+                    extFound = true;
+                    if ("ARW".equals(ext) && arwName == null) arwName = fname;
+                    if ("JPG".equals(ext) && jpgName == null) jpgName = fname;
+                }
+            }
+            if (extFound) foundCount++;
+        }
+        String primary = arwName != null ? arwName : jpgName;
+        return new ProbeResult(foundCount == expectedExts.length && expectedExts.length > 0,
+                sig, primary, arwName != null, jpgName != null);
+    }
+
+    /** Expected extensions from Sony storage-fmt parameter ("rawjpeg", "raw", "jpeg", etc.). */
+    public static String[] expectedExtensions(String storageFmt) {
+        if (storageFmt == null) return new String[] {"ARW", "JPG"};
+        String low = storageFmt.toLowerCase(Locale.US);
+        boolean raw = low.contains("raw");
+        boolean jpg = low.contains("jpeg") || low.contains("jpg") || low.contains("fine") || low.contains("std");
+        if (raw && jpg) return new String[] {"ARW", "JPG"};
+        if (raw) return new String[] {"ARW"};
+        if (jpg) return new String[] {"JPG"};
+        return new String[] {"ARW", "JPG"};
+    }
+
+    public static boolean isJpegOnlyFormat(String storageFmt) {
+        if (storageFmt == null) return false;
+        String low = storageFmt.toLowerCase(Locale.US);
+        return !low.contains("raw") && (low.contains("jpeg") || low.contains("jpg") || low.contains("fine") || low.contains("std"));
+    }
+
+    static int parseDirNo(String name) {
+        if (name == null || name.length() != 8) return -1;
+        for (int i = 0; i < 3; i++) {
+            char c = name.charAt(i);
+            if (c < '0' || c > '9') return -1;
+        }
+        try {
+            int n = Integer.parseInt(name.substring(0, 3));
+            return (n >= 100 && n <= 999) ? n : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    static int parsePhotoFileNo(String name) {
+        if (name == null || name.length() != 12) return -1;
+        String up = name.toUpperCase(Locale.US);
+        if (!up.endsWith(".ARW") && !up.endsWith(".JPG")) return -1;
+        if (!up.startsWith("DSC0") && !up.startsWith("_DSC")) return -1;
+        try {
+            return Integer.parseInt(up.substring(4, 8));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+}

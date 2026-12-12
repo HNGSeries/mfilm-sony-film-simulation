@@ -1,0 +1,803 @@
+package app.mfilm.sony.app;
+
+import android.hardware.Camera;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+
+import com.sony.scalar.hardware.CameraEx;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Locale;
+
+import app.mfilm.sony.roll.AppLogger;
+import app.mfilm.sony.roll.CameraTime;
+import app.mfilm.sony.roll.ExposureModel;
+
+/**
+ * Encapsulates Sony CameraEx lifecycle and callbacks verified on A5000 firmware 1.10 (probes 0.2.1-0.2.5).
+ *
+ * Key hardware rules enforced here:
+ * 1. All Camera/CameraEx calls happen on the UI thread (same as PMCADemo / probe 0.2.x).
+ * 2. Open once and keep open while the app runs; releasing and reopening on the same SurfaceView
+ *    fails startPreview on A5000 (0.2.2 case A), so reopen replaces the SurfaceView with a fresh one (0.2.2 case B).
+ * 3. Uses reflection Proxy for Sony-private review/preview listeners (no broken compile-time interfaces),
+ *    and clears all listeners prior to CameraEx.release().
+ * 4. Colour/storage settings stay read-only (logged on close if they ever changed). From 0.3.1 the app
+ *    changes ONLY exposure: scene-mode (P/A/S/M), iso-sensitivity, exposure-compensation, and shutter/aperture
+ *    via CameraEx increment/decrement. The camera's own scene-mode/ISO/EV are snapshotted at open and
+ *    written back in release(), so the camera is left exactly as the user had it.
+ * 5. Falls back cleanly to demo/no-camera mode on non-Sony devices (e.g. Android emulator).
+ *
+ * Every Sony-private exposure API is reached by reflection (the compile stub only has open/release/
+ * shutter/error). Method/field names come from the A5000 CAMERAEX.TXT probe; dial direction and the
+ * aperture unit (assumed F x 100) are NOT yet verified on the camera.
+ */
+final class SonyCameraController implements SurfaceHolder.Callback {
+    interface Listener {
+        void onCameraReady(boolean demoMode, String storageFmt);
+        void onCameraError(String message);
+        void onShutterEvent(int status);
+        /** recTime = camera clock "yyyy-MM-dd HH:mm:ss" from TakenPhotoInfo.rec*, or null if invalid/absent. */
+        void onReviewInfo(int dirNo, int fileNo, String fstop, String recTime);
+        void onPreviewRestarted();
+        /** Mode/SS/F/ISO/EV changed (always delivered on the UI thread). */
+        void onExposureChanged();
+    }
+
+    /** Flip to -1 if the camera test shows the dial turns SS/F the wrong way. */
+    static final int SS_DIAL_SIGN = 1;
+    static final int F_DIAL_SIGN = 1;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    // Exposure snapshot taken at open (restored on release).
+    private String snapScene;
+    private String snapIso;
+    private String snapEv;
+
+    // Current exposure as last read/reported.
+    private int expMode = ExposureModel.MODE_UNKNOWN;
+    private int expIso = -1;
+    private int expEv = 0;
+    private int evMin = -9;
+    private int evMax = 9;
+    private int ssNum = 0;
+    private int ssDen = 0;
+    private int apertureX100 = 0;
+    private int[] isoValues = ExposureModel.DEFAULT_ISO_VALUES;
+
+    private SurfaceView surfaceView;
+    private final AppLogger log;
+    private final Listener listener;
+
+    private SurfaceHolder holder;
+    private boolean surfaceReady;
+    private boolean hadPriorOpenInProcess;
+
+    private CameraEx camEx;
+    private Camera cam;
+    private Object reviewControl;
+    private boolean previewing;
+    private boolean demoMode;
+    private boolean pictureCalledSinceS2;
+    private String storageFmt = "rawjpeg";
+    private String initialColorState;
+
+    SonyCameraController(SurfaceView surfaceView, AppLogger log, Listener listener) {
+        this.surfaceView = surfaceView;
+        this.log = log;
+        this.listener = listener;
+        this.holder = surfaceView.getHolder();
+        this.holder.addCallback(this);
+        this.holder.setType(SurfaceHolder.SURFACE_TYPE_PUSH_BUFFERS);
+    }
+
+    boolean isOpen() {
+        return camEx != null || demoMode;
+    }
+
+    boolean isDemoMode() {
+        return demoMode;
+    }
+
+    boolean isPreviewing() {
+        return previewing;
+    }
+
+    String getStorageFormat() {
+        if (cam != null) {
+            try {
+                Camera.Parameters p = cam.getParameters();
+                String v = p.get("storage-fmt");
+                if (v != null && v.length() > 0) storageFmt = v;
+            } catch (Throwable ignored) {
+                // keep last known value
+            }
+        }
+        return storageFmt;
+    }
+
+    /** Opens CameraEx once on the UI thread. On non-Sony devices enters demoMode without crashing. */
+    void open() {
+        if (camEx != null || demoMode) return;
+        // 0.2.2 case B: if reopening in the same process, replace SurfaceView to guarantee a fresh Surface.
+        if (hadPriorOpenInProcess) {
+            recreateSurface();
+        }
+        long t0 = System.currentTimeMillis();
+        try {
+            camEx = CameraEx.open(0, null);
+            cam = camEx.getNormalCamera();
+            hadPriorOpenInProcess = true;
+            log.info("camera open: " + (System.currentTimeMillis() - t0) + " ms");
+        } catch (NoClassDefFoundError e) {
+            enterDemoMode("Sony CameraEx unavailable (non-Sony/emulator)");
+            return;
+        } catch (UnsatisfiedLinkError e) {
+            enterDemoMode("Sony native lib unavailable");
+            return;
+        } catch (Throwable t) {
+            String msg = "CameraEx.open failed: " + t.getClass().getSimpleName() + ": " + t.getMessage();
+            log.info(msg);
+            if (listener != null) listener.onCameraError(msg);
+            return;
+        }
+
+        wireCallbacks();
+        initialColorState = readColorState();
+        storageFmt = getStorageFormat();
+        log.info("camera settings at open: " + initialColorState);
+        snapshotExposure();
+        startPreviewIfReady();
+        if (listener != null) listener.onCameraReady(false, storageFmt);
+    }
+
+    private void enterDemoMode(String reason) {
+        demoMode = true;
+        storageFmt = "rawjpeg";
+        log.info("demo mode: " + reason);
+        if (listener != null) listener.onCameraReady(true, storageFmt);
+    }
+
+    private void wireCallbacks() {
+        try {
+            camEx.setShutterListener(new CameraEx.ShutterListener() {
+                public void onShutter(int status, CameraEx c) {
+                    if (listener != null) listener.onShutterEvent(status);
+                }
+            });
+        } catch (Throwable t) {
+            log.info("setShutterListener failed: " + t);
+        }
+        try {
+            camEx.setErrorCallback(new CameraEx.ErrorCallback() {
+                public void onError(int error, CameraEx c) {
+                    log.info("camera error callback: " + error);
+                    if (listener != null) listener.onCameraError("Camera error " + error);
+                }
+            });
+        } catch (Throwable t) {
+            log.info("setErrorCallback failed: " + t);
+        }
+        setReflectionListener(camEx, "setPreviewStartListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                previewing = true;
+                if (listener != null) listener.onPreviewRestarted();
+            }
+        });
+        setReviewControl();
+        setReflectionListener(camEx, "setShutterSpeedChangeListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                Object info = firstNonCameraArg(args);
+                if (info == null) return;
+                Object n = fieldOf(info, "currentShutterSpeed_n");
+                Object d = fieldOf(info, "currentShutterSpeed_d");
+                if (n instanceof Number && d instanceof Number) {
+                    final int nn = ((Number) n).intValue();
+                    final int dd = ((Number) d).intValue();
+                    ui.post(new Runnable() {
+                        public void run() {
+                            ssNum = nn;
+                            ssDen = dd;
+                            notifyExposure();
+                        }
+                    });
+                }
+            }
+        });
+        setReflectionListener(camEx, "setApertureChangeListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                Object info = firstNonCameraArg(args);
+                if (info == null) return;
+                Object a = fieldOf(info, "currentAperture");
+                if (a instanceof Number) {
+                    final int av = ((Number) a).intValue();
+                    ui.post(new Runnable() {
+                        public void run() {
+                            apertureX100 = av;
+                            notifyExposure();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private static Object firstNonCameraArg(Object[] args) {
+        if (args == null) return null;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i] != null && !(args[i] instanceof CameraEx)) return args[i];
+        }
+        return null;
+    }
+
+    private void notifyExposure() {
+        if (listener != null && camEx != null) listener.onExposureChanged();
+    }
+
+    // ------------------------------------------------------------------ exposure (0.3.1)
+
+    int getMode() { return expMode; }
+    int getIso() { return expIso; }
+    int getEv() { return expEv; }
+    int getEvMin() { return evMin; }
+    int getEvMax() { return evMax; }
+    int getShutterNum() { return ssNum; }
+    int getShutterDen() { return ssDen; }
+    int getApertureX100() { return apertureX100; }
+    boolean isApertureKnown() { return apertureX100 > 0; }
+    boolean canControlExposure() { return camEx != null && cam != null; }
+
+    private void snapshotExposure() {
+        if (cam == null) return;
+        try {
+            Camera.Parameters p = cam.getParameters();
+            snapScene = p.get("scene-mode");
+            snapIso = p.get("iso-sensitivity");
+            snapEv = p.get("exposure-compensation");
+            int[] list = ExposureModel.parseIntList(p.get("iso-sensitivity-values"));
+            if (list != null) isoValues = list;
+            evMin = parseIntOr(p.get("min-exposure-compensation"), -9);
+            evMax = parseIntOr(p.get("max-exposure-compensation"), 9);
+            log.info("exposure at open: scene-mode=" + snapScene + " iso=" + snapIso + " ev=" + snapEv
+                    + " ss=" + p.get("shutter-speed-nume") + "/" + p.get("shutter-speed-deno")
+                    + " aperture=" + p.get("aperture"));
+        } catch (Throwable t) {
+            log.info("exposure snapshot failed: " + t);
+        }
+        readExposure();
+    }
+
+    /** Re-reads mode/ISO/EV/SS/F from the camera parameters (UI thread). */
+    void readExposure() {
+        if (cam == null) return;
+        try {
+            Camera.Parameters p = cam.getParameters();
+            expMode = ExposureModel.modeFromSceneMode(p.get("scene-mode"));
+            expIso = parseIntOr(p.get("iso-sensitivity"), -1);
+            expEv = parseIntOr(p.get("exposure-compensation"), 0);
+            int n = parseIntOr(p.get("shutter-speed-nume"), -1);
+            int d = parseIntOr(p.get("shutter-speed-deno"), -1);
+            if (n > 0 && d > 0) {
+                ssNum = n;
+                ssDen = d;
+            }
+            int ap = parseIntOr(p.get("aperture"), -1);
+            if (ap >= 0) apertureX100 = ap;
+        } catch (Throwable t) {
+            log.info("readExposure failed: " + t);
+        }
+    }
+
+    int[] getIsoValues() {
+        return isoValues;
+    }
+
+    /**
+     * Applies the in-app remembered mode/ISO/EV (from STATE.TXT) right after open. Unknown values
+     * (-1 / EV_UNKNOWN) are skipped so the camera's own value is adopted instead.
+     */
+    void applyRemembered(int mode, int iso, int ev, int evUnknown) {
+        if (!canControlExposure()) return;
+        boolean any = false;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return;
+        if (mode >= ExposureModel.MODE_M && mode <= ExposureModel.MODE_P) {
+            p.set("scene-mode", ExposureModel.SCENE_MODES[mode]);
+            any = true;
+        }
+        if (ev != evUnknown) {
+            p.set("exposure-compensation", Integer.toString(ExposureModel.clampEv(ev, evMin, evMax)));
+            any = true;
+        }
+        if (iso >= 0) {
+            putIso(p, iso);
+            any = true;
+        }
+        if (any) {
+            commit(p, "apply remembered mode=" + ExposureModel.letter(mode) + " iso=" + iso + " ev=" + ev);
+        }
+        readExposure();
+        notifyExposure();
+    }
+
+    boolean setMode(int mode) {
+        if (!canControlExposure() || mode < ExposureModel.MODE_M || mode > ExposureModel.MODE_P) return false;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return false;
+        p.set("scene-mode", ExposureModel.SCENE_MODES[mode]);
+        boolean ok = commit(p, "scene-mode=" + ExposureModel.SCENE_MODES[mode]);
+        readExposure();
+        if (ok && expMode != mode) {
+            log.info("WARN scene-mode readback " + ExposureModel.letter(expMode) + " != " + ExposureModel.letter(mode));
+        }
+        notifyExposure();
+        return ok;
+    }
+
+    boolean stepIso(int dir) {
+        if (!canControlExposure()) return false;
+        int next = ExposureModel.stepIso(isoValues, expIso, dir);
+        if (next == expIso) return false;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return false;
+        putIso(p, next);
+        boolean ok = commit(p, null);
+        readExposure();
+        notifyExposure();
+        return ok;
+    }
+
+    boolean stepEv(int dir) {
+        if (!canControlExposure()) return false;
+        int next = ExposureModel.clampEv(expEv + (dir >= 0 ? 1 : -1), evMin, evMax);
+        if (next == expEv) return false;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return false;
+        p.set("exposure-compensation", Integer.toString(next));
+        boolean ok = commit(p, null);
+        readExposure();
+        notifyExposure();
+        return ok;
+    }
+
+    /** Dial on SS: CameraEx.increment/decrementShutterSpeed (verified method names); listener reports the result. */
+    boolean stepShutter(int dir) {
+        if (!canControlExposure()) return false;
+        boolean ok = invokeNoArg(camEx, dir * SS_DIAL_SIGN > 0 ? "incrementShutterSpeed" : "decrementShutterSpeed");
+        if (ok) refreshLater();
+        return ok;
+    }
+
+    boolean stepAperture(int dir) {
+        if (!canControlExposure() || !isApertureKnown()) return false;
+        boolean ok = invokeNoArg(camEx, dir * F_DIAL_SIGN > 0 ? "incrementAperture" : "decrementAperture");
+        if (ok) refreshLater();
+        return ok;
+    }
+
+    /** Fallback when the change listeners are silent: re-read parameters shortly after a step. */
+    private void refreshLater() {
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                if (cam == null) return;
+                readExposure();
+                notifyExposure();
+            }
+        }, 120);
+    }
+
+    private void restoreExposure(String reason) {
+        if (cam == null || (snapScene == null && snapIso == null && snapEv == null)) return;
+        try {
+            Camera.Parameters p = emptyParams();
+            if (p == null) return;
+            if (snapScene != null) p.set("scene-mode", snapScene);
+            if (snapEv != null) p.set("exposure-compensation", snapEv);
+            if (snapIso != null) {
+                int iso = parseIntOr(snapIso, -1);
+                if (iso >= 0) putIso(p, iso);
+            }
+            commit(p, null);
+            Camera.Parameters after = cam.getParameters();
+            log.info("exposure restored (" + reason + "): scene-mode=" + after.get("scene-mode")
+                    + " iso=" + after.get("iso-sensitivity") + " ev=" + after.get("exposure-compensation")
+                    + " (wanted " + snapScene + "/" + snapIso + "/" + snapEv + ")");
+        } catch (Throwable t) {
+            log.info("WARN exposure restore failed: " + t);
+        }
+    }
+
+    /** CameraEx.createEmptyParameters() so setParameters touches only the keys we set; falls back to getParameters(). */
+    private Camera.Parameters emptyParams() {
+        try {
+            Method m = camEx.getClass().getMethod("createEmptyParameters");
+            Object o = m.invoke(camEx);
+            if (o instanceof Camera.Parameters) return (Camera.Parameters) o;
+        } catch (Throwable ignored) {
+            // fall through
+        }
+        try {
+            return cam.getParameters();
+        } catch (Throwable t) {
+            log.info("getParameters failed: " + t);
+            return null;
+        }
+    }
+
+    /** ISO via ParametersModifier.setISOSensitivity(int) when available, else the raw "iso-sensitivity" key. */
+    private void putIso(Camera.Parameters p, int iso) {
+        try {
+            Method cm = findSingleArgMethod(camEx.getClass(), "createParametersModifier");
+            if (cm != null) {
+                Object mod = cm.invoke(camEx, p);
+                if (mod != null) {
+                    Method s = mod.getClass().getMethod("setISOSensitivity", int.class);
+                    s.invoke(mod, iso);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall through to raw key
+        }
+        p.set("iso-sensitivity", Integer.toString(iso));
+    }
+
+    private boolean commit(Camera.Parameters p, String what) {
+        try {
+            cam.setParameters(p);
+            if (what != null) log.info("set " + what);
+            return true;
+        } catch (Throwable t) {
+            log.info("WARN setParameters failed" + (what != null ? " (" + what + ")" : "") + ": " + t);
+            return false;
+        }
+    }
+
+    private boolean invokeNoArg(Object target, String name) {
+        try {
+            Method m = target.getClass().getMethod(name);
+            m.invoke(target);
+            return true;
+        } catch (Throwable t) {
+            log.info("WARN " + name + " failed: " + t);
+            return false;
+        }
+    }
+
+    private static int parseIntOr(String s, int def) {
+        if (s == null) return def;
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private void clearCallbacks() {
+        if (camEx == null) return;
+        try {
+            camEx.setShutterListener(null);
+        } catch (Throwable ignored) {
+        }
+        try {
+            camEx.setErrorCallback(null);
+        } catch (Throwable ignored) {
+        }
+        clearReflectionListener(camEx, "setPreviewStartListener");
+        clearReflectionListener(camEx, "setShutterSpeedChangeListener");
+        clearReflectionListener(camEx, "setApertureChangeListener");
+        if (reviewControl != null) {
+            clearReflectionListener(reviewControl, "setPictureReviewInfoListener");
+            reviewControl = null;
+        }
+        clearReflectionListener(camEx, "setAutoPictureReviewControl");
+    }
+
+    private interface CallbackDispatch {
+        void onCall(Object[] args);
+    }
+
+    private void setReflectionListener(Object target, String setterName, final CallbackDispatch dispatch) {
+        try {
+            Method setter = findSingleArgMethod(target.getClass(), setterName);
+            if (setter == null) return;
+            Class<?> iface = setter.getParameterTypes()[0];
+            if (!iface.isInterface()) return;
+            final String tag = iface.getSimpleName();
+            Object proxy = Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[] {iface},
+                    new InvocationHandler() {
+                        public Object invoke(Object self, Method m, Object[] args) {
+                            String n = m.getName();
+                            if (m.getDeclaringClass() == Object.class) {
+                                if ("hashCode".equals(n)) return System.identityHashCode(self);
+                                if ("equals".equals(n)) return args != null && args.length == 1 && args[0] == self;
+                                if ("toString".equals(n)) return "MFilm" + tag;
+                                return null;
+                            }
+                            dispatch.onCall(args);
+                            return null;
+                        }
+                    });
+            setter.invoke(target, proxy);
+        } catch (Throwable t) {
+            log.info(setterName + " failed: " + t);
+        }
+    }
+
+    private void clearReflectionListener(Object target, String setterName) {
+        try {
+            Method setter = findSingleArgMethod(target.getClass(), setterName);
+            if (setter == null) return;
+            setter.invoke(target, new Object[] {null});
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void setReviewControl() {
+        try {
+            Method setter = findSingleArgMethod(camEx.getClass(), "setAutoPictureReviewControl");
+            if (setter == null) return;
+            Object ctl = setter.getParameterTypes()[0].getConstructor().newInstance();
+            setReflectionListener(ctl, "setPictureReviewInfoListener", new CallbackDispatch() {
+                public void onCall(Object[] args) {
+                    int dirNo = -1;
+                    int fileNo = -1;
+                    String fstop = null;
+                    String recTime = null;
+                    if (args != null) {
+                        for (int i = 0; i < args.length; i++) {
+                            Object a = args[i];
+                            if (a == null || a instanceof CameraEx) continue;
+                            Object photo = fieldOf(a, "photo");
+                            if (photo == null) continue;
+                            Object f = fieldOf(photo, "fileNo");
+                            Object d = fieldOf(photo, "dirNo");
+                            if (f instanceof Number) fileNo = ((Number) f).intValue();
+                            if (d instanceof Number) dirNo = ((Number) d).intValue();
+                            fstop = parseFstop(photo);
+                            recTime = parseRecTime(photo);
+                            break;
+                        }
+                    }
+                    if (listener != null) listener.onReviewInfo(dirNo, fileNo, fstop, recTime);
+                }
+            });
+            setter.invoke(camEx, ctl);
+            reviewControl = ctl;
+        } catch (Throwable t) {
+            log.info("setAutoPictureReviewControl failed: " + t);
+        }
+    }
+
+    private static String parseFstop(Object photo) {
+        Object num = fieldOf(photo, "FNumberNumer");
+        Object den = fieldOf(photo, "FNumberDenom");
+        if (num instanceof Number && den instanceof Number) {
+            int n = ((Number) num).intValue();
+            int d = ((Number) den).intValue();
+            if (n > 0 && d > 0) {
+                double val = (double) n / (double) d;
+                if (val >= 0.7 && val <= 64.0) {
+                    return String.format(Locale.US, "f/%.1f", val);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Camera clock from TakenPhotoInfo rec* fields (any year; 2014 RTC resets are flagged by CameraTime). */
+    private static String parseRecTime(Object photo) {
+        Object valid = fieldOf(photo, "bRecDateTimeValid");
+        if (valid instanceof Boolean && !((Boolean) valid).booleanValue()) return null;
+        int y = intField(photo, "recYear");
+        int mo = intField(photo, "recMonth");
+        int d = intField(photo, "recDate");
+        int h = intField(photo, "recHour");
+        int mi = intField(photo, "recMinute");
+        int s = intField(photo, "recSecond");
+        return CameraTime.fromFields(y, mo, d, h, mi, s);
+    }
+
+    private static int intField(Object o, String name) {
+        Object v = fieldOf(o, name);
+        return v instanceof Number ? ((Number) v).intValue() : -1;
+    }
+
+    private static Method findSingleArgMethod(Class<?> cls, String name) {
+        Method[] methods = cls.getMethods();
+        for (int i = 0; i < methods.length; i++) {
+            if (methods[i].getName().equals(name) && methods[i].getParameterTypes().length == 1) {
+                return methods[i];
+            }
+        }
+        return null;
+    }
+
+    private static Object fieldOf(Object o, String name) {
+        for (Class<?> k = o.getClass(); k != null && k != Object.class; k = k.getSuperclass()) {
+            try {
+                Field f = k.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.get(o);
+            } catch (NoSuchFieldException ignored) {
+                // search superclass
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    void startAutoFocus() {
+        if (demoMode || cam == null) return;
+        // Probe 0.2.0: autoFocus throws if live view is not running.
+        if (!previewing) return;
+        try {
+            cam.autoFocus(null);
+        } catch (Throwable t) {
+            log.info("autoFocus threw: " + t);
+        }
+    }
+
+    void cancelAutoFocus() {
+        if (demoMode || cam == null || !previewing) return;
+        try {
+            cam.cancelAutoFocus();
+        } catch (Throwable t) {
+            log.info("cancelAutoFocus threw: " + t);
+        }
+    }
+
+    boolean takePicture() {
+        if (demoMode) return true;
+        if (cam == null) return false;
+        try {
+            cam.takePicture(null, null, null);
+            pictureCalledSinceS2 = true;
+            return true;
+        } catch (Throwable t) {
+            log.info("takePicture threw: " + t);
+            if (listener != null) listener.onCameraError("Shutter failed: " + t.getMessage());
+            return false;
+        }
+    }
+
+    void cancelTakePictureOnRelease() {
+        if (demoMode || camEx == null || !pictureCalledSinceS2) return;
+        pictureCalledSinceS2 = false;
+        try {
+            camEx.cancelTakePicture();
+        } catch (Throwable t) {
+            log.info("cancelTakePicture threw: " + t);
+        }
+    }
+
+    /** Safely clears listeners, stops preview, verifies camera settings unchanged, and releases CameraEx. */
+    void release(String reason) {
+        if (demoMode) {
+            demoMode = false;
+            return;
+        }
+        if (camEx == null) return;
+        long t0 = System.currentTimeMillis();
+        try {
+            clearCallbacks();
+            if (pictureCalledSinceS2) {
+                pictureCalledSinceS2 = false;
+                try {
+                    camEx.cancelTakePicture();
+                } catch (Throwable ignored) {
+                }
+            }
+            restoreExposure(reason);
+            String endState = readColorState();
+            if (initialColorState != null && !initialColorState.equals(endState)) {
+                log.info("WARN settings changed (" + reason + "): start=" + initialColorState + " end=" + endState);
+            }
+            if (cam != null) {
+                try {
+                    if (previewing) cam.stopPreview();
+                    cam.setPreviewDisplay(null);
+                } catch (Throwable t) {
+                    log.info("stopPreview/detach threw: " + t);
+                }
+            }
+            camEx.release();
+            log.info("camera released (" + reason + ") in " + (System.currentTimeMillis() - t0) + " ms");
+        } catch (Throwable t) {
+            log.info("camera release threw: " + t);
+        } finally {
+            ui.removeCallbacksAndMessages(null);
+            camEx = null;
+            cam = null;
+            reviewControl = null;
+            previewing = false;
+            snapScene = null;
+            snapIso = null;
+            snapEv = null;
+            expMode = ExposureModel.MODE_UNKNOWN;
+        }
+    }
+
+    private void startPreviewIfReady() {
+        if (cam == null || previewing || !surfaceReady) return;
+        try {
+            long t0 = System.currentTimeMillis();
+            cam.setPreviewDisplay(holder);
+            cam.startPreview();
+            previewing = true;
+            log.info("startPreview: " + (System.currentTimeMillis() - t0) + " ms");
+        } catch (Throwable t) {
+            log.info("startPreview failed: " + t);
+            if (listener != null) listener.onCameraError("Live view failed: " + t.getMessage());
+        }
+    }
+
+    private void recreateSurface() {
+        surfaceReady = false;
+        if (holder != null) {
+            holder.removeCallback(this);
+        }
+        ViewParent vp = surfaceView.getParent();
+        if (vp instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) vp;
+            int idx = parent.indexOfChild(surfaceView);
+            ViewGroup.LayoutParams lp = surfaceView.getLayoutParams();
+            parent.removeView(surfaceView);
+            SurfaceView fresh = new SurfaceView(parent.getContext());
+            surfaceView = fresh;
+            holder = fresh.getHolder();
+            holder.addCallback(this);
+            holder.setType(SurfaceHolder.SURFACE_TYPE_PUSH_BUFFERS);
+            parent.addView(fresh, idx >= 0 ? idx : 0, lp);
+            log.info("recreated SurfaceView for camera reopen");
+        } else {
+            surfaceView.setVisibility(View.GONE);
+            surfaceView.setVisibility(View.VISIBLE);
+        }
+    }
+
+    String readColorState() {
+        if (cam == null) return "camera closed";
+        try {
+            Camera.Parameters p = cam.getParameters();
+            return "color-space=" + p.get("color-space")
+                    + " storage-fmt=" + p.get("storage-fmt")
+                    + " color-mode=" + p.get("color-mode")
+                    + " picture-effect=" + p.get("picture-effect");
+        } catch (Throwable t) {
+            return "unreadable: " + t;
+        }
+    }
+
+    public void surfaceCreated(SurfaceHolder h) {
+        if (h != holder) return;
+        surfaceReady = true;
+        if (cam != null && !previewing) startPreviewIfReady();
+    }
+
+    public void surfaceChanged(SurfaceHolder h, int format, int width, int height) {
+        // fixed 640x480 landscape surface
+    }
+
+    public void surfaceDestroyed(SurfaceHolder h) {
+        if (h != holder) return;
+        surfaceReady = false;
+        if (cam != null && previewing) {
+            try {
+                cam.stopPreview();
+            } catch (Throwable ignored) {
+            }
+            previewing = false;
+        }
+    }
+}

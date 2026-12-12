@@ -1,0 +1,75 @@
+# Builds M-Film 0.3 APK for Sony PMCA cameras (Android 2.3 / API 10).
+# No Gradle: javac -> d8 -> aapt2 link -> add classes.dex -> zipalign -> apksigner.
+# app\stubs holds compile-only stand-ins for Sony firmware classes (never put into classes.dex).
+param(
+    [string]$Jdk = "D:\Claude\_tools\jdk17\jdk-17.0.21.1+2",
+    [string]$Sdk = "D:\Claude\_tools\android-sdk",
+    [string]$BuildTools = "35.0.0",
+    [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
+    [string]$Version = "0.3.0",
+    [int]$VersionCode = 10
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$bt = Join-Path $Sdk "build-tools\$BuildTools"
+$androidJar = Join-Path $Sdk "platforms\android-10\android.jar"
+$out = Join-Path $root "build\app"
+$env:JAVA_HOME = $Jdk
+$env:PATH = "$Jdk\bin;$env:PATH"
+$apkName = "mfilm-sony-$Version.apk"
+
+function Invoke-Checked([string]$what, [scriptblock]$cmd) {
+    & $cmd
+    if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)" }
+}
+
+if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+New-Item -ItemType Directory -Force "$out\stubs", "$out\classes", "$out\dex" | Out-Null
+
+# 1. Compile compile-only Sony stubs.
+$stubSrcs = @(Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\stubs") | ForEach-Object { $_.FullName })
+Invoke-Checked "javac stubs" { & "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath $androidJar -d "$out\stubs" @stubSrcs }
+
+# 2. Compile M-Film 0.3 sources against Android API 10 + stubs.
+$srcs = @(Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\src") | ForEach-Object { $_.FullName })
+Invoke-Checked "javac app" { & "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath $androidJar -classpath "$out\stubs" -d "$out\classes" @srcs }
+
+# 3. Dex app classes ONLY for min-api 10 (stubs on classpath only).
+$classFiles = @(Get-ChildItem -Recurse -Filter *.class "$out\classes" | ForEach-Object { $_.FullName })
+$stubJar = Join-Path $out "stubs.jar"
+Invoke-Checked "jar stubs" { & "$Jdk\bin\jar.exe" cf $stubJar -C "$out\stubs" . }
+Invoke-Checked "d8" { & "$bt\d8.bat" --release --min-api 10 --lib $androidJar --classpath $stubJar --output "$out\dex" @classFiles }
+
+# 4. Safety check: zero com/sony/ classes compiled into app classes.
+foreach ($c in $classFiles) {
+    if ($c -match "\\com\\sony\\") { throw "Sony stub class leaked into app classes: $c" }
+}
+$dexBytes = [System.IO.File]::ReadAllBytes("$out\dex\classes.dex")
+$dexText = [System.Text.Encoding]::ASCII.GetString($dexBytes)
+$refs = [regex]::Matches($dexText, "Lcom/sony/[A-Za-z0-9_/$]+;") | ForEach-Object { $_.Value } | Sort-Object -Unique
+Write-Output "Sony types referenced by DEX (provided by camera firmware): $($refs -join ', ')"
+
+# 5. Package manifest (API 10).
+Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version }
+
+# 6. Insert classes.dex.
+$py = @'
+import sys, zipfile
+apk, dex = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as z:
+    z.write(dex, "classes.dex")
+'@
+$pyFile = Join-Path $out "add_dex.py"
+Set-Content -Path $pyFile -Value $py -Encoding ascii
+Invoke-Checked "add dex" { python -I $pyFile "$out\unsigned.apk" "$out\dex\classes.dex" }
+
+# 7. Align & sign.
+Invoke-Checked "zipalign" { & "$bt\zipalign.exe" -f 4 "$out\unsigned.apk" "$out\aligned.apk" }
+if (-not (Test-Path $Keystore)) { throw "Keystore not found: $Keystore" }
+$final = Join-Path (Join-Path $root "build") $apkName
+Invoke-Checked "apksigner sign" { & "$bt\apksigner.bat" sign --ks $Keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias mfilmprobe --min-sdk-version 10 --out $final "$out\aligned.apk" }
+Invoke-Checked "apksigner verify" { & "$bt\apksigner.bat" verify --min-sdk-version 10 --print-certs $final }
+
+$hash = (Get-FileHash -Algorithm SHA256 $final).Hash
+$bytes = (Get-Item $final).Length
+Write-Output "APK: $final ($bytes bytes) SHA256=$hash"
