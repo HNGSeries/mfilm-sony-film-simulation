@@ -356,6 +356,19 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         return ok;
     }
 
+    /** Sets the ISO outright (a value from getIsoValues()), as a newly loaded film does. */
+    boolean setIso(int iso) {
+        if (!canControlExposure() || iso <= 0) return false;
+        if (iso == expIso) return true;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return false;
+        putIso(p, iso);
+        boolean ok = commit(p, "film iso=" + iso);
+        readExposure();
+        notifyExposure();
+        return ok;
+    }
+
     boolean stepEv(int dir) {
         if (!canControlExposure()) return false;
         int next = ExposureModel.clampEv(expEv + (dir >= 0 ? 1 : -1), evMin, evMax);

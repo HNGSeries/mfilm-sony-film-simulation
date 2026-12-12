@@ -72,6 +72,7 @@ final class MFilmOverlayView extends View {
     static final int SCREEN_DARK = 6;
     static final int SCREEN_DEVELOP = 7;
     static final int SCREEN_PRINTS = 8;
+    static final int SCREEN_SUPPORT = 9;
 
     static final int HOME_HERO = 0;
     static final int HOME_CHANGE = 1;
@@ -213,10 +214,18 @@ final class MFilmOverlayView extends View {
         int homeCursor = 0;
 
         // Shelf
-        int groupIndex = 0; // 0 = ALL, 1..4 = FilmCatalog groups 0..3
+        int groupIndex = 0; // 0 = FAVORITES (the starred films), 1..4 = FilmCatalog groups 0..3
         List<FilmCatalog.Film> visibleFilms;
         int filmCursor = 0;
         int expCursor = 2; // 36
+        /** A line shown over the shelf for a moment ("Starred", "Favorites are full"); null = none. */
+        String shelfNote;
+        boolean shelfNoteWarn;
+        /** A roll is being loaded: the shelf gives way to the film threading onto the take-up spool. */
+        boolean loading;
+        FilmCatalog.Film loadFilm;
+        String dLoadName = "";
+        String dLoadSub = "";
 
         // Roll sheet
         boolean sheetOpen;
@@ -240,6 +249,8 @@ final class MFilmOverlayView extends View {
         Bitmap devPreview;
         int devAlpha = 255;
         int devPermille;
+        /** PanelPower level while a roll develops: 0 lit, 1 dimmed (the screen is drawn nearly black), 2 off. */
+        int devRest;
         boolean devDone;
         boolean devError;
         boolean devStopping;
@@ -264,6 +275,8 @@ final class MFilmOverlayView extends View {
         int ev;
         boolean badgeFlash;
         boolean expPill;
+        /** Settings > Film ISO is Locked and a roll is loaded: the ISO slot cannot be chosen. */
+        boolean isoLocked;
 
         RollStore.State storeState;
         boolean demoMode;
@@ -299,6 +312,9 @@ final class MFilmOverlayView extends View {
         String dProcVal = "";
         String dExpVal = "";
         final FilmCatalog.Film[] dCanFilm = new FilmCatalog.Film[CAR_SLOTS];
+        final boolean[] dCanStar = new boolean[CAR_SLOTS];
+        boolean dShelfStar;
+        boolean dShelfEmptyFav;
         String dRollMeta = "";
         String dRollQuality = "";
         boolean dRollQualityRed;
@@ -411,18 +427,28 @@ final class MFilmOverlayView extends View {
                 dShelfDesc = f.desc;
                 dIsoVal = Integer.toString(f.iso);
                 dProcVal = f.process;
+                List<String> fav = storeState != null ? storeState.favorites : null;
+                dShelfStar = fav != null && fav.contains(f.key);
+                dShelfEmptyFav = false;
                 for (int k = -3; k <= 3; k++) {
                     int idx = cur + k;
                     if (nFilms >= 5) idx = (idx % nFilms + nFilms) % nFilms;
-                    dCanFilm[k + 3] = (idx >= 0 && idx < nFilms) ? visibleFilms.get(idx) : null;
+                    FilmCatalog.Film cf = (idx >= 0 && idx < nFilms) ? visibleFilms.get(idx) : null;
+                    dCanFilm[k + 3] = cf;
+                    dCanStar[k + 3] = cf != null && fav != null && fav.contains(cf.key);
                 }
             } else {
+                dShelfEmptyFav = groupIndex == 0;
                 dShelfBrand = "";
-                dShelfName = "No films";
-                dShelfDesc = "";
+                dShelfName = dShelfEmptyFav ? "No favorites yet" : "No films";
+                dShelfDesc = dShelfEmptyFav ? "DOWN for the other shelves, then MOVIE stars a film (up to 5)" : "";
                 dIsoVal = "";
                 dProcVal = "";
-                for (int k = 0; k < CAR_SLOTS; k++) dCanFilm[k] = null;
+                dShelfStar = false;
+                for (int k = 0; k < CAR_SLOTS; k++) {
+                    dCanFilm[k] = null;
+                    dCanStar[k] = false;
+                }
             }
             dExpVal = Integer.toString(RollStore.EXPOSURE_CHOICES[clamp(expCursor, 0, RollStore.EXPOSURE_CHOICES.length - 1)]);
 
@@ -440,6 +466,7 @@ final class MFilmOverlayView extends View {
                 else if (i == Settings.STORAGE) dSet[i] = dStorageValue;
                 else if (i == Settings.MEMORY) dSet[i] = dMemValue;
                 else if (i == Settings.ABOUT) dSet[i] = dAbout;
+                else if (i == Settings.SUPPORT) dSet[i] = "Coffee & socials";
                 else dSet[i] = Settings.valueName(storeState, i);
             }
 
@@ -449,6 +476,7 @@ final class MFilmOverlayView extends View {
             dSlot[ExposureModel.SLOT_F] = ExposureModel.formatAperture(apertureX100);
             dSlot[ExposureModel.SLOT_ISO] = ExposureModel.formatIso(iso);
             dSlot[ExposureModel.SLOT_EV] = ExposureModel.formatEv(ev);
+            isoLocked = r != null && Settings.on(storeState, Settings.ISO_LOCK);
 
             dAlertRed = true;
             if (saving) {
@@ -461,8 +489,8 @@ final class MFilmOverlayView extends View {
                 dAlertLong = "CARD LOW (<100 MB)";
                 dAlertShort = "CARD LOW!";
             } else if (r != null && r.isFull()) {
-                dAlertLong = "ROLL COMPLETE - PRESS CTR";
-                dAlertShort = "ROLL COMPLETE (CTR)";
+                dAlertLong = "ROLL COMPLETE - PRESS ENTER";
+                dAlertShort = "ROLL COMPLETE (ENTER)";
                 dAlertRed = false;
             } else {
                 dAlertLong = null;
@@ -604,6 +632,8 @@ final class MFilmOverlayView extends View {
     boolean pPill;
     boolean pRewinding;
     long tRewind;
+    boolean pLoading;
+    long tLoad;
     String pBanner;
     String pCount = "0";
     long tScreen;
@@ -636,17 +666,24 @@ final class MFilmOverlayView extends View {
     boolean countPending;
 
     final HintSet hintsHome = new HintSet(new String[] {
-        "" + UP + DOWN, "Select", "CTR", "Open", "PLAY", "Roll Log", "MENU/TRASH", "Camera"});
+        "" + UP + DOWN, "Select", "ENTER", "Open", "PLAY", "Rewind", "MENU/TRASH", "Camera"});
+    final HintSet hintsHomeNoRoll = new HintSet(new String[] {
+        "" + UP + DOWN, "Select", "ENTER", "Open", "MENU/TRASH", "Exit"});
     final HintSet hintsShelf = new HintSet(new String[] {
-        "" + LEFT + RIGHT + "/DIAL", "Film", "" + UP + DOWN, "Shelf", "PLAY", "Exp 12/24/36", "CTR", "Load", "TRASH", "Back"});
+        "" + LEFT + RIGHT + "/DIAL", "Film", "" + UP + DOWN, "Shelf", "PLAY", "Exp", "MOVIE", "Favorite",
+        "ENTER", "Load", "TRASH", "Back"});
     final HintSet hintsShelfNoRoll = new HintSet(new String[] {
-        "" + LEFT + RIGHT + "/DIAL", "Film", "" + UP + DOWN, "Shelf", "PLAY", "Exp 12/24/36", "CTR", "Load", "TRASH", "Home"});
+        "" + LEFT + RIGHT + "/DIAL", "Film", "" + UP + DOWN, "Shelf", "PLAY", "Exp", "MOVIE", "Favorite",
+        "ENTER", "Load", "TRASH", "Home"});
     final HintSet hintsRoll = new HintSet(new String[] {
-        "CTR", "Rewind roll", "TRASH/MENU", "Back"});
+        "ENTER", "Rewind roll", "TRASH/MENU", "Back"});
     final HintSet hintsSettings = new HintSet(new String[] {
-        "" + UP + DOWN, "Select", "" + LEFT + RIGHT + "/CTR", "Change", "TRASH/MENU", "Back"});
-    final char[] keyCtr = "CTR".toCharArray();
+        "" + UP + DOWN, "Select", "" + LEFT + RIGHT + "/ENTER", "Change", "TRASH/MENU", "Back"});
+    final HintSet hintsSettingsOpen = new HintSet(new String[] {
+        "" + UP + DOWN, "Select", "ENTER", "Open", "TRASH/MENU", "Back"});
+    final char[] keyCtr = "ENTER".toCharArray();
     final char[] keyTrash = "TRASH".toCharArray();
+    final Path starPath = new Path();
 
     MFilmOverlayView(Context ctx, UiModel model) {
         super(ctx);
@@ -773,6 +810,7 @@ final class MFilmOverlayView extends View {
                 break;
             case SCREEN_SHELF:
                 h = 31 * h + m.groupIndex;
+                h = 31 * h + (m.loading ? 1 : 0);
                 break;
             case SCREEN_ROLL:
                 h = 31 * h + hs(m.dRollLabel);
@@ -912,6 +950,9 @@ final class MFilmOverlayView extends View {
             case SCREEN_PRINTS:
                 scenes.drawPrints(c);
                 break;
+            case SCREEN_SUPPORT:
+                scenes.drawSupport(c);
+                break;
             default:
                 break;
         }
@@ -956,6 +997,8 @@ final class MFilmOverlayView extends View {
 
         if (m.rewinding && !pRewinding) tRewind = now;
         pRewinding = m.rewinding;
+        if (m.loading && !pLoading) tLoad = now;
+        pLoading = m.loading;
         if (m.screen != pScreen) {
             tScreen = m.screen == SCREEN_SHOOTING ? 0L : now;
             if (m.screen == SCREEN_BOOT) {
@@ -1249,7 +1292,7 @@ final class MFilmOverlayView extends View {
             }
             roundRect(c, 342f, y, 830f, y + heroH, 14f, C_PANEL);
             strokeRound(c, 342f, y, 830f, y + heroH, 14f, C_LINE, 1f);
-            drawHints(c, hintsHome);
+            drawHints(c, r != null ? hintsHome : hintsHomeNoRoll);
         }
         if (!fgPart()) return;
 
@@ -1346,6 +1389,15 @@ final class MFilmOverlayView extends View {
     // ------------------------------------------------------------ SHELF
 
     void drawShelf(Canvas c) {
+        if (m.loading) {
+            // the roll is going in: the shelf gives way to the film being threaded
+            if (bgPart()) {
+                c.drawColor(cBg);
+                drawTopBar(c, "FILM");
+            }
+            if (fgPart()) scenes.drawLoad(c);
+            return;
+        }
         if (bgPart()) {
             c.drawColor(cBg);
             drawTopBar(c, "FILM");
@@ -1419,6 +1471,14 @@ final class MFilmOverlayView extends View {
             rect.set(cx - u * 0.66f, SHELF_FLOOR - 4f, cx + u * 0.66f, SHELF_FLOOR + 6f);
             c.drawOval(rect, fill);
             if (!drawCanisterSprite(c, cx, SHELF_FLOOR, u, f, dim)) drawCanister(c, cx, SHELF_FLOOR, u, f, false, dim);
+            // a starred film wears its star over the cartridge
+            if (m.dCanStar[k] && dim < 200) {
+                float sr = Math.max(5f, u * 0.13f);
+                float sx = cx + u * 0.5f, sy = SHELF_FLOOR - u * 1.78f;
+                fill.setColor(withAlpha(cBg, 255 - dim));
+                c.drawCircle(sx, sy, sr * 1.55f, fill);
+                star(c, sx, sy, sr, withAlpha(C_AMBER, 255 - dim));
+            }
         }
 
         // Position dots
@@ -1450,12 +1510,21 @@ final class MFilmOverlayView extends View {
         gAlpha = (int) (255f * et);
         text(17f, C_AMBER, true);
         tracked(c, m.dShelfBrand, 427f, 318f, 3f, 1);
-        textCond(48f, C_TEXT);
-        fit(c, m.dShelfName, 427f, 364f, 800f, 1);
+        textCond(m.dShelfEmptyFav ? 40f : 48f, m.dShelfEmptyFav ? C_TEXT2 : C_TEXT);
+        fit(c, m.dShelfName, 427f, m.dShelfEmptyFav ? 206f : 364f, 800f, 1);
         text(20f, C_TEXT2, false);
-        fit(c, m.dShelfDesc, 427f, 392f, 800f, 1);
+        fit(c, m.dShelfDesc, 427f, m.dShelfEmptyFav ? 244f : 392f, 800f, 1);
         gAlpha = 255;
         c.restore();
+        if (m.dShelfEmptyFav) {
+            star(c, 427f, 142f, 20f, C_AMBER_DIM);
+        }
+
+        if (m.dShelfStar && n > 0) {
+            text(17f, C_AMBER, true);
+            float bw = tp.measureText(m.dShelfBrand) + 3f * Math.max(0, m.dShelfBrand.length() - 1);
+            star(c, 427f - bw / 2f - 16f, 312f, 8f, C_AMBER);
+        }
 
         // Spec chips
         if (n > 0) {
@@ -1477,7 +1546,30 @@ final class MFilmOverlayView extends View {
             float ww = tp.measureText(warn) + 32f;
             roundRect(c, 427f - ww / 2f, 96f, 427f + ww / 2f, 124f, 14f, C_RED);
             centered(c, warn, 427f, 116f);
+        } else if (m.shelfNote != null) {
+            // what MOVIE just did: starred, unstarred, or no room for a sixth
+            text(18f, m.shelfNoteWarn ? C_TEXT : C_AMBER, true);
+            float ww = tp.measureText(m.shelfNote) + 32f;
+            roundRect(c, 427f - ww / 2f, 96f, 427f + ww / 2f, 124f, 14f, m.shelfNoteWarn ? C_RED : C_PANEL_HI);
+            if (!m.shelfNoteWarn) strokeRound(c, 427f - ww / 2f, 96f, 427f + ww / 2f, 124f, 14f, C_AMBER_DIM, 1.5f);
+            centered(c, m.shelfNote, 427f, 116f);
         }
+    }
+
+    /** A five-pointed star of outer radius r centred on (cx, cy). */
+    void star(Canvas c, float cx, float cy, float r, int color) {
+        starPath.reset();
+        for (int i = 0; i < 10; i++) {
+            double a = Math.toRadians(36 * i - 90);
+            float rr = (i & 1) == 0 ? r : r * 0.42f;
+            float x = cx + (float) (rr * Math.cos(a));
+            float y = cy + (float) (rr * Math.sin(a));
+            if (i == 0) starPath.moveTo(x, y);
+            else starPath.lineTo(x, y);
+        }
+        starPath.close();
+        fill.setColor(a(color));
+        c.drawPath(starPath, fill);
     }
 
     /** Width of a letter-spaced tab label (text paint already set). */
@@ -2004,7 +2096,7 @@ final class MFilmOverlayView extends View {
             text(15f, C_TEXT3, true);
             tracked(c, (cur + 1) + " / " + Settings.ROWS, 508f, 88f, 2f, 2);
             drawSettingsPanel(c, cur);
-            drawHints(c, hintsSettings);
+            drawHints(c, cur == Settings.ABOUT || cur == Settings.SUPPORT ? hintsSettingsOpen : hintsSettings);
         }
         if (!fgPart()) return;
 
@@ -2066,7 +2158,15 @@ final class MFilmOverlayView extends View {
             line(c, 552f, 262f, 814f, 262f, C_LINE, 1f);
             if (row == Settings.ABOUT) {
                 text(16f, C_TEXT3, false);
-                fit(c, m.dAboutMore, 552f, 296f, 262f, 0);
+                fit(c, m.dAboutMore, 552f, 292f, 262f, 0);
+                text(16f, C_TEXT2, false);
+                fit(c, "Instagram, Threads: @mfilm.official", 552f, 320f, 262f, 0);
+            } else if (row == Settings.SUPPORT) {
+                star(c, 562f, 291f, 8f, C_AMBER);
+                text(17f, C_TEXT2, false);
+                fit(c, "M-Film is free.", 580f, 297f, 234f, 0);
+                text(16f, C_TEXT3, false);
+                fit(c, "A coffee keeps it going.", 552f, 324f, 262f, 0);
             } else if (row == Settings.SCREEN) {
                 // a ramp to judge the choice by: it should look smooth, with no rings or stripes
                 c.drawRect(552f, 280f, 814f, 324f, ramp);
@@ -2283,7 +2383,8 @@ final class MFilmOverlayView extends View {
         float sw = (right - left) / 4f;
         int target = -1;
         if (m.focusSlot >= 0 && m.focusSlot < 4 && m.exposureLive
-                && ExposureModel.slotAvailable(m.expMode, m.focusSlot, m.apertureKnown)) {
+                && ExposureModel.slotAvailable(m.expMode, m.focusSlot, m.apertureKnown)
+                && !(m.isoLocked && m.focusSlot == ExposureModel.SLOT_ISO)) {
             target = m.focusSlot;
         }
         if (target >= 0) {
@@ -2304,7 +2405,8 @@ final class MFilmOverlayView extends View {
             slotShown = -1f;
         }
         for (int s = 0; s < 4; s++) {
-            boolean avail = m.exposureLive && ExposureModel.slotAvailable(m.expMode, s, m.apertureKnown);
+            boolean locked = m.isoLocked && s == ExposureModel.SLOT_ISO;
+            boolean avail = m.exposureLive && ExposureModel.slotAvailable(m.expMode, s, m.apertureKnown) && !locked;
             boolean active = avail && s == m.focusSlot;
             float l = left + sw * s;
             float cx = l + sw / 2f;
@@ -2312,11 +2414,27 @@ final class MFilmOverlayView extends View {
                 text(activeSize, C_AMBER, true);
             } else if (avail) {
                 text(activeSize, C_TEXT, true);
+            } else if (locked) {
+                // the film's own speed: shown, with a padlock, but not to be chosen
+                text(dimSize, C_TEXT2, true);
+                float tw = Math.min(tp.measureText(m.dSlot[s]), sw - 30f);
+                padlock(c, cx - tw / 2f - 9f, baseline - 6f, C_AMBER_DIM);
+                fit(c, m.dSlot[s], cx + 7f, baseline, sw - 30f, 1);
+                continue;
             } else {
                 text(dimSize, C_DIMMED, false);
             }
             fit(c, m.dSlot[s], cx, baseline, sw - 14f, 1);
         }
+    }
+
+    /** A small padlock centred on (cx, cy). */
+    void padlock(Canvas c, float cx, float cy, int color) {
+        stroke.setColor(a(color));
+        stroke.setStrokeWidth(1.8f);
+        rect.set(cx - 3.5f, cy - 8f, cx + 3.5f, cy + 1f);
+        c.drawArc(rect, 180f, 180f, false, stroke);
+        roundRect(c, cx - 5.5f, cy - 3f, cx + 5.5f, cy + 6f, 1.5f, color);
     }
 
     void banner(Canvas c, String s, int kind) {

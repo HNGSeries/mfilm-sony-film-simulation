@@ -6,8 +6,8 @@ param(
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.1.1-beta",
-    [int]$VersionCode = 101
+    [string]$Version = "0.1.2-beta",
+    [int]$VersionCode = 102
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -56,7 +56,7 @@ Write-Output "Sony types referenced by DEX (provided by camera firmware): $($ref
 #    Fonts, cartridge pictures and film looks are stored uncompressed: Typeface.createFromAsset maps the fonts,
 #    and Android 2.3 cannot open a compressed asset larger than 1 MB.
 Invoke-Checked "aapt2 compile" { & "$bt\aapt2.exe" compile --dir (Join-Path $root "app\res") -o "$out\res.zip" }
-Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf -0 lut -0 png --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version "$out\res.zip" }
+Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf -0 lut -0 png -0 wav --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version "$out\res.zip" }
 
 # 6. Insert classes.dex.
 $py = @'

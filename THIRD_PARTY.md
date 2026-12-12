@@ -70,3 +70,13 @@ The ILCE-5000 matrix {5991,-1456,-455,-4764,12135,2980,-707,1425,6701} is the "S
 `adobe_coeff` table (also in LibRaw `colordata.cpp`, LGPL-2.1/CDDL-1.0).
 
 LibRaw (through `rawpy`) is used only on the PC as the test reference; it is not part of the app.
+
+## Made for this app (0.1.2), nothing borrowed
+
+- The sounds (`app/assets/sounds/*.wav`) are synthesised by `art/sounds/make_sounds.py`; no recording is used.
+- The date stamp's seven-bar figures are drawn by `FilmDeveloper` itself; no LCD typeface is bundled.
+- The donate QR code is drawn by the app from `DonateCode.java`, which `tools/gen_donate.py` writes with the
+  `segno` Python package (BSD 3-Clause; used on the PC only, not bundled).
+- The screen-off call (`com.sony.scalar.hardware.avio.DisplayManager`) was learnt from
+  https://github.com/jonasjuffinger/TimeLapse and https://github.com/ma1co/OpenMemories-Framework; the app calls
+  it by reflection and carries none of their code.

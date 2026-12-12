@@ -25,6 +25,7 @@ import app.mfilm.sony.roll.AppLogger;
 import app.mfilm.sony.roll.CameraTime;
 import app.mfilm.sony.roll.DcimScanner;
 import app.mfilm.sony.roll.ExposureModel;
+import app.mfilm.sony.roll.Favorites;
 import app.mfilm.sony.roll.FilmCatalog;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
@@ -41,13 +42,14 @@ import app.mfilm.sony.roll.RollStore;
  *
  * Button map (0.3.1, approved): MOVIE = cycle P/A/S/M, LEFT/RIGHT = focus SS/F/ISO/EV, dial = adjust,
  * DOWN = quick toggle, UP (DISP) = next viewfinder style, MENU = Home, PLAY = Roll, TRASH = back/exit.
+ * On the film shelf MOVIE stars a film (0.1.2: the FAVORITES shelf, five films at most).
  *
  * 0.1.0 (the first full version; the 0.3.x builds before it were the probe series) adds the start-up mark,
  * the rewind, the settings list ({@link Settings}) and the darkroom ({@link DarkroomController}), which
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.1 beta";
+    static final String VERSION = "0.1.2 beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -75,6 +77,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     SonyCameraController camera;
     MFilmOverlayView overlay;
     private DarkroomController dark;
+    SoundBox sounds;
+    PanelPower panel;
 
     volatile boolean paused;
     private volatile boolean saving;
@@ -153,6 +157,22 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
     };
 
+    private final Runnable loadDoneTask = new Runnable() {
+        public void run() {
+            if (!uiModel.loading) return;
+            uiModel.loading = false;
+            loadSelectedRoll();
+            if (!hasRoll()) redraw();
+        }
+    };
+
+    private final Runnable clearShelfNoteTask = new Runnable() {
+        public void run() {
+            uiModel.shelfNote = null;
+            redraw();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -189,12 +209,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.storeState = storeState;
         uiModel.versionText = VERSION;
         uiModel.dBootLine = "SONY · FULL " + VERSION.toUpperCase(Locale.US);
+        sounds = new SoundBox(this, logger);
+        panel = new PanelPower(this, logger);
         dark = new DarkroomController(this, uiModel);
         for (int i = 0; i < storeState.recoveryNotes.size(); i++) {
             logger.info("recovery: " + storeState.recoveryNotes.get(i));
         }
 
-        // Shelf opens on ALL with the last used film preselected (replaces the 0.3.0 RECENT tab).
+        // The shelf opens on FAVORITES when a film is starred, else on the last used film's own shelf.
         resetShelfSelection();
 
         // Remembered exposure is shown until the camera reports its real values.
@@ -313,12 +335,20 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         // a rewind that was playing is dropped (the roll stays as it was); the darkroom stops after its band
         ui.removeCallbacks(rewindDoneTask);
         uiModel.rewinding = false;
+        // a roll that was only on its way in is not loaded
+        ui.removeCallbacks(loadDoneTask);
+        uiModel.loading = false;
+        ui.removeCallbacks(clearShelfNoteTask);
+        uiModel.shelfNote = null;
         ui.removeCallbacks(endBootTask);
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
             uiModel.screen = bootTarget;
             startBanner = null;
         }
         if (dark != null) dark.onPause();
+        if (sounds != null) sounds.release();
+        if (panel != null) panel.on();
+        uiModel.devRest = 0;
         redraw();
 
         if (wasSaving && storeState != null && storeState.activeRoll != null) {
@@ -365,7 +395,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         ui.removeCallbacks(saveExposureTask);
         ui.removeCallbacks(endBootTask);
         ui.removeCallbacks(rewindDoneTask);
+        ui.removeCallbacks(loadDoneTask);
+        ui.removeCallbacks(clearShelfNoteTask);
         if (dark != null) dark.onPause();
+        if (sounds != null) sounds.release();
+        if (panel != null) panel.on();
         if (camera != null) {
             camera.release("onDestroy");
         }
@@ -508,7 +542,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
         }
         if (!demoMode && camera != null && camera.canControlExposure()) {
-            camera.applyRemembered(storeState.shootMode, storeState.iso, storeState.ev, RollStore.EV_UNKNOWN);
+            int iso = storeState.iso;
+            int filmIso = lockedFilmIso();
+            if (filmIso > 0) iso = filmIso;      // Settings > Film ISO: Locked
+            camera.applyRemembered(storeState.shootMode, iso, storeState.ev, RollStore.EV_UNKNOWN);
         }
         syncExposure(false);
         redraw();
@@ -604,8 +641,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             if (rep == 0) endBoot();    // any key skips the start-up mark, and does nothing else
             return true;
         }
-        if (uiModel.rewinding) {
-            return true;                // the roll is winding back: nothing to do until it is in
+        if (uiModel.rewinding || uiModel.loading) {
+            return true;                // the roll is winding back, or going in: nothing to do until it has
         }
         if (A5000Keys.isShutterHalf(sc)) {
             if (rep == 0) handleShutterHalfDown();
@@ -635,6 +672,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             case MFilmOverlayView.SCREEN_DEVELOP:
             case MFilmOverlayView.SCREEN_PRINTS:
                 dark.onKey(keyCode, sc, rep);
+                break;
+            case MFilmOverlayView.SCREEN_SUPPORT:
+                if (rep == 0 && (A5000Keys.isEnter(keyCode, sc) || A5000Keys.isMenu(keyCode, sc))) closeSupport();
                 break;
             default:
                 break;
@@ -669,12 +709,15 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             endBoot();
             return;
         }
-        if (uiModel.rewinding) return;
+        if (uiModel.rewinding || uiModel.loading) return;
         if (saving) {
             showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
             return;
         }
         switch (uiModel.screen) {
+            case MFilmOverlayView.SCREEN_SUPPORT:
+                closeSupport();
+                break;
             case MFilmOverlayView.SCREEN_DARK:
             case MFilmOverlayView.SCREEN_DEVELOP:
             case MFilmOverlayView.SCREEN_PRINTS:
@@ -709,6 +752,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     void setScreen(int screen) {
         int from = uiModel.screen;
         if (from != screen && dark != null) dark.leaving(from);
+        if (from == MFilmOverlayView.SCREEN_SUPPORT && from != screen) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         uiModel.screen = screen;
     }
 
@@ -777,12 +823,39 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         else goHome();
     }
 
+    /** The films of shelf groupIndex: the starred ones (0), or a catalog group (1..4). */
+    private List<FilmCatalog.Film> shelfFilms(int groupIndex) {
+        return groupIndex == 0 ? Favorites.films(storeState.favorites) : FilmCatalog.forGroup(groupIndex - 1);
+    }
+
+    private static int indexOfFilm(List<FilmCatalog.Film> films, String key) {
+        for (int i = 0; i < films.size(); i++) {
+            if (films.get(i).key.equals(key)) return i;
+        }
+        return -1;
+    }
+
     private void resetShelfSelection() {
-        uiModel.groupIndex = 0;
-        uiModel.visibleFilms = FilmCatalog.forGroup(FilmCatalog.GROUP_ALL);
-        int idx = FilmCatalog.indexByKey(storeState.lastFilmKey);
-        uiModel.filmCursor = idx >= 0 ? idx : 0;
+        FilmCatalog.Film last = FilmCatalog.byKey(storeState.lastFilmKey);
+        // FAVORITES when a film is starred; else the shelf the last used film stands on
+        uiModel.groupIndex = !storeState.favorites.isEmpty() ? 0 : (last != null ? last.group + 1 : 1);
+        uiModel.visibleFilms = shelfFilms(uiModel.groupIndex);
+        uiModel.filmCursor = Math.max(0, indexOfFilm(uiModel.visibleFilms, storeState.lastFilmKey));
         uiModel.expCursor = expIndexFor(storeState.lastExposures);
+    }
+
+    // ---- SUPPORT (the donation code): opened from Settings > About or Support M-Film
+
+    private void openSupport() {
+        setScreen(MFilmOverlayView.SCREEN_SUPPORT);
+        // a phone must be able to read it: keep the screen lit while it is up
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        redraw();
+    }
+
+    private void closeSupport() {
+        setScreen(MFilmOverlayView.SCREEN_SETTINGS);
+        redraw();
     }
 
     // ---- HOME
@@ -856,14 +929,79 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             int c = RollStore.EXPOSURE_CHOICES.length;
             uiModel.expCursor = (uiModel.expCursor + c - 1) % c; // 36 -> 24 -> 12 -> 36
             redraw();
+        } else if (A5000Keys.isMovie(sc)) {
+            toggleFavorite();
         } else if (A5000Keys.isEnter(keyCode, sc)) {
             if (n == 0) return;
             if (hasRoll()) {
                 goRoll(true, true); // rewind first, then load the selected film
             } else {
-                loadSelectedRoll();
+                beginLoad();
             }
         }
+    }
+
+    /** MOVIE on the shelf: stars the selected film, or takes its star away. Five films at most. */
+    private void toggleFavorite() {
+        List<FilmCatalog.Film> films = uiModel.visibleFilms;
+        if (films == null || films.isEmpty()) {
+            shelfNote("Pick a film on another shelf first", true);
+            return;
+        }
+        int cur = Math.max(0, Math.min(uiModel.filmCursor, films.size() - 1));
+        FilmCatalog.Film film = films.get(cur);
+        int res = Favorites.toggle(storeState.favorites, film.key);
+        if (res == Favorites.FULL) {
+            shelfNote("Favorites are full (" + Favorites.MAX + "): unstar one first", true);
+            return;
+        }
+        logger.info("favorite " + (res == Favorites.ADDED ? "+" : "-") + film.key + " -> "
+                + Favorites.format(storeState.favorites));
+        saveStateSoon();
+        if (uiModel.groupIndex == 0) {
+            // on the FAVORITES shelf itself the film leaves at once
+            uiModel.visibleFilms = shelfFilms(0);
+            uiModel.filmCursor = Math.max(0, Math.min(cur, uiModel.visibleFilms.size() - 1));
+        }
+        shelfNote(res == Favorites.ADDED
+                ? film.name + " starred (" + storeState.favorites.size() + " of " + Favorites.MAX + ")"
+                : film.name + " unstarred", false);
+    }
+
+    private void shelfNote(String text, boolean warn) {
+        uiModel.shelfNote = text;
+        uiModel.shelfNoteWarn = warn;
+        ui.removeCallbacks(clearShelfNoteTask);
+        ui.postDelayed(clearShelfNoteTask, 2200L);
+        redraw();
+    }
+
+    /**
+     * ENTER on the shelf with no roll in the camera: the film is seen (and heard) going in, then the roll
+     * is opened. Keys are ignored meanwhile, as they are during a rewind.
+     */
+    private void beginLoad() {
+        if (uiModel.loading) return;
+        refreshSystemTelemetry();
+        if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
+            showBanner("CARD LOW (<100 MB): CANNOT START ROLL", MFilmOverlayView.BANNER_WARN, 3000);
+            shelfNote("Card low (<100 MB): cannot start a roll", true);
+            return;
+        }
+        if (uiModel.visibleFilms == null || uiModel.visibleFilms.isEmpty()) return;
+        int cur = Math.max(0, Math.min(uiModel.filmCursor, uiModel.visibleFilms.size() - 1));
+        FilmCatalog.Film film = uiModel.visibleFilms.get(cur);
+        uiModel.loadFilm = film;
+        uiModel.dLoadName = film.displayName();
+        uiModel.dLoadSub = "ISO " + film.iso + " \u00b7 " + film.process + " \u00b7 "
+                + RollStore.EXPOSURE_CHOICES[uiModel.expCursor] + " exposures";
+        uiModel.shelfNote = null;
+        uiModel.loading = true;
+        if (Settings.on(storeState, Settings.SOUND)) sounds.play(SoundBox.LOAD);
+        redraw();
+        ui.removeCallbacks(loadDoneTask);
+        // Settings > Motion off: nothing moves, so the roll opens at once
+        ui.postDelayed(loadDoneTask, Settings.on(storeState, Settings.MOTION) ? ScenePainter.LOAD_MS + 200L : 250L);
     }
 
     private void switchFilmGroup(int delta) {
@@ -874,8 +1012,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             keepKey = uiModel.visibleFilms.get(cur).key;
         }
         uiModel.groupIndex = (uiModel.groupIndex + gCount + delta) % gCount;
-        int catalogGroup = uiModel.groupIndex == 0 ? FilmCatalog.GROUP_ALL : (uiModel.groupIndex - 1);
-        List<FilmCatalog.Film> films = FilmCatalog.forGroup(catalogGroup);
+        List<FilmCatalog.Film> films = shelfFilms(uiModel.groupIndex);
         uiModel.visibleFilms = films;
         uiModel.filmCursor = 0;
         if (keepKey != null) {
@@ -908,6 +1045,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 logger.info("WARN " + storeState.lastStateWarning);
             }
             logger.flushAtomic();
+            applyFilmIso(film);
             goShooting();
             if (storeState.lastStateWarning != null) {
                 showBanner("LOADED ROLL " + roll.rollId() + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
@@ -924,6 +1062,33 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             logger.flushAtomic();
             showBanner("ROLL LOAD ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
         }
+    }
+
+    /** The camera ISO that stands for film's box speed (-1 when the camera offers none). */
+    private int cameraIsoFor(FilmCatalog.Film film) {
+        if (film == null) return -1;
+        return ExposureModel.nearestIso(camera != null ? camera.getIsoValues() : null, film.iso);
+    }
+
+    /** The loaded film's ISO when Settings > Film ISO is Locked, else -1. */
+    private int lockedFilmIso() {
+        if (!hasRoll() || !Settings.on(storeState, Settings.ISO_LOCK)) return -1;
+        return cameraIsoFor(FilmCatalog.byKey(storeState.activeRoll.filmKey));
+    }
+
+    /**
+     * A roll starts at its film's own speed (Portra 400: ISO 400). It can be changed afterwards, unless
+     * Settings > Film ISO is Locked. Remembered in STATE.TXT like any other ISO, so it is there next time.
+     */
+    private void applyFilmIso(FilmCatalog.Film film) {
+        int iso = cameraIsoFor(film);
+        if (iso <= 0) return;
+        storeState.iso = iso;
+        uiModel.iso = iso;
+        boolean set = camera != null && uiModel.exposureLive && camera.setIso(iso);
+        logger.info("film ISO " + film.iso + " -> camera ISO " + iso + (set ? "" : " (kept for when the camera is ready)"));
+        syncExposure(false);
+        saveStateSoon();
     }
 
     // ---- ROLL
@@ -950,7 +1115,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     /**
-     * CTR on the rewind sheet. In the Realistic film mode the roll is first seen winding back into its
+     * ENTER on the rewind sheet. In the Realistic film mode the roll is first seen winding back into its
      * cartridge (keys are ignored meanwhile); the roll log is closed when it is in. Basic closes it at once.
      */
     private void beginRewind() {
@@ -959,10 +1124,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         if (!hasRoll() || uiModel.rewinding) return;
+        boolean sound = Settings.on(storeState, Settings.SOUND);
         if (!Settings.on(storeState, Settings.FILM_MODE)) {
+            if (sound) sounds.play(SoundBox.REWIND_SHORT);
             rewindActiveRoll();
             return;
         }
+        if (sound) sounds.play(SoundBox.REWIND);
         uiModel.sheetOpen = false;      // sheetThenLoad is kept for rewindActiveRoll()
         uiModel.rewinding = true;
         redraw();
@@ -989,8 +1157,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             uiModel.sheetOpen = false;
             uiModel.sheetThenLoad = false;
             if (thenLoad) {
-                loadSelectedRoll();
-                if (!hasRoll()) goShelf();
+                // back to the shelf, where the chosen film is seen going in
+                goShelf();
+                beginLoad();
                 return;
             }
             resetShelfSelection();
@@ -1034,6 +1203,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
         if (dir == 0) return;
         int row = uiModel.settingsCursor;
+        if (row == Settings.ABOUT || row == Settings.SUPPORT) {
+            if (rep == 0 && A5000Keys.isEnter(keyCode, sc)) openSupport();
+            return;
+        }
         if (row == Settings.MODE) {
             int m = uiModel.expMode;
             int next = dir > 0 ? ExposureModel.nextMode(m)
@@ -1041,6 +1214,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             changeMode(next, false);
         } else if (!Settings.isInfo(row)) {
             Settings.step(storeState, row, dir);
+            if (row == Settings.ISO_LOCK && Settings.on(storeState, row) && hasRoll()) {
+                // locked from now on: the film's own speed goes into the camera at once
+                applyFilmIso(FilmCatalog.byKey(storeState.activeRoll.filmKey));
+            }
+            if (row == Settings.SOUND && !Settings.on(storeState, row)) sounds.stop();
             saveStateSoon();
             redraw();
         }
@@ -1087,7 +1265,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isRight(keyCode, sc)) {
             if (!exposureUsable()) return;
             int dir = A5000Keys.isRight(keyCode, sc) ? 1 : -1;
-            uiModel.focusSlot = ExposureModel.moveSlot(uiModel.expMode, uiModel.focusSlot, dir, uiModel.apertureKnown);
+            int slot = ExposureModel.moveSlot(uiModel.expMode, uiModel.focusSlot, dir, uiModel.apertureKnown);
+            if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
+                // the ISO belongs to the film: step over it
+                slot = ExposureModel.moveSlot(uiModel.expMode, slot, dir, uiModel.apertureKnown);
+                if (slot == ExposureModel.SLOT_ISO) slot = uiModel.focusSlot;
+            }
+            uiModel.focusSlot = slot;
             popExposurePill();
             redraw();
             return;
@@ -1157,6 +1341,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 camera.stepAperture(dir);
                 break;
             case ExposureModel.SLOT_ISO:
+                if (lockedFilmIso() > 0) {
+                    showBanner("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)", MFilmOverlayView.BANNER_INFO, 1800);
+                    return;
+                }
                 camera.stepIso(dir);
                 break;
             case ExposureModel.SLOT_EV:
@@ -1185,7 +1373,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.screen == MFilmOverlayView.SCREEN_SHOOTING) return true;
         // not out of the start-up mark, a rewind, or a roll in the developer (the camera is released then)
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT || uiModel.screen == MFilmOverlayView.SCREEN_DEVELOP
-                || uiModel.rewinding) {
+                || uiModel.rewinding || uiModel.loading) {
             return false;
         }
         if (storeState.activeRoll.isFull() || uiModel.sheetOpen) return false;
@@ -1209,7 +1397,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
         RollLog roll = storeState.activeRoll;
         if (roll.isFull()) {
-            showBanner("ROLL COMPLETE - PRESS CTR", MFilmOverlayView.BANNER_AMBER, 2500);
+            showBanner("ROLL COMPLETE - PRESS ENTER", MFilmOverlayView.BANNER_AMBER, 2500);
             return;
         }
         refreshSystemTelemetry();
@@ -1537,7 +1725,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                         showBanner("SAVED " + filename + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 3500);
                     } else if (storeState.activeRoll.isFull()) {
                         showBanner("ROLL COMPLETE (" + storeState.activeRoll.shotCount()
-                                + "/" + storeState.activeRoll.exposures + ") - PRESS CTR",
+                                + "/" + storeState.activeRoll.exposures + ") - PRESS ENTER",
                                 MFilmOverlayView.BANNER_AMBER, 5000);
                     } else if (CameraTime.cameraClockUnset() && !clockWarned) {
                         clockWarned = true;

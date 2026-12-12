@@ -18,6 +18,7 @@ import app.mfilm.sony.roll.RollLog;
 final class ScenePainter {
     static final int BOOT_MS = 1700;
     static final int REWIND_MS = 2400;
+    static final int LOAD_MS = 1700;
     static final int DARK_ROWS = 4;
 
     // levels a 12-bit screen shows exactly, so the safelight's dithered glow fades into the wall without an edge
@@ -33,9 +34,10 @@ final class ScenePainter {
     private final Paint safelight = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pic = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final char[] one = new char[1];
-    private final char[] keyCtr = "CTR".toCharArray();
+    private final char[] keyCtr = "ENTER".toCharArray();
     private final char[] keyTrash = "TRASH".toCharArray();
     private final char[] keyPlay = "PLAY".toCharArray();
+    private final char[] keyMovie = "MOVIE".toCharArray();
     private final char[] keyArrows = {'◄', '►'};
     private final char[] keyUpDown = {'▲', '▼'};
 
@@ -188,6 +190,7 @@ final class ScenePainter {
             x = hint(c, keyUpDown, "Roll", x);
             x = hint(c, keyCtr, "Develop", x);
             x = hint(c, keyPlay, "Prints", x);
+            x = hint(c, keyMovie, "Develop again", x);
             hint(c, keyTrash, "Back", x);
         }
         if (!v.fgPart()) return;
@@ -247,6 +250,18 @@ final class ScenePainter {
             v.line(c, 0f, 434f, 854f, 434f, C_SAFE_LINE, 1f);
         }
         if (!v.fgPart()) return;
+        if (m.devRest != 0 && !m.devDone) {
+            // the screen is resting to spare the battery: black, with only how far the roll has come
+            c.drawColor(0xFF000000);
+            v.text(18f, 0xFF551408, true);
+            v.centered(c, m.dDevFrame, 427f, 236f);
+            v.roundRect(c, 327f, 252f, 527f, 256f, 2f, 0xFF220804);
+            float fr = c01(m.devPermille / 1000f);
+            if (fr > 0f) v.roundRect(c, 327f, 252f, 327f + 200f * fr, 256f, 2f, 0xFF551408);
+            v.text(15f, 0xFF3A0C06, false);
+            v.centered(c, "ENTER: screen off  \u00b7  any other key: screen on", 427f, 292f);
+            return;
+        }
         v.text(15f, C_SAFE_RED, true);
         v.tracked(c, m.dDevTitle, 427f, 46f, 4f, 1);
         Bitmap b = m.devPreview;
@@ -265,6 +280,17 @@ final class ScenePainter {
             v.text(18f, 0xFF7A2A20, false);
             v.centered(c, m.devDone ? "" : "The picture comes up here", 427f, 196f);
         }
+        // a word for the desktop darkroom, which does in seconds what the camera does in minutes
+        v.text(13f, C_SAFE_RED, true);
+        v.tracked(c, "WANT IT FASTER?", 628f, 92f, 2f, 0);
+        v.text(16f, MFilmOverlayView.C_TEXT2, false);
+        c.drawText("Darkrooms on your computer", 628f, 118f, v.tp);
+        c.drawText("develops a whole roll in", 628f, 140f, v.tp);
+        c.drawText("seconds, from this card.", 628f, 162f, v.tp);
+        v.text(15f, MFilmOverlayView.C_TEXT, true);
+        c.drawText("github.com/HNGSeries/", 628f, 192f, v.tp);
+        c.drawText("Darkrooms-app", 628f, 212f, v.tp);
+
         v.textCond(44f, MFilmOverlayView.C_TEXT);
         v.centered(c, m.dDevFrame, 427f, 366f);
         v.text(18f, m.devError ? C_SAFE_RED : MFilmOverlayView.C_TEXT2, m.devError);
@@ -277,8 +303,155 @@ final class ScenePainter {
             x = hint(c, keyCtr, "See the prints", x);
             hint(c, keyTrash, "Back", x);
         } else {
-            hint(c, keyTrash, m.devStopping ? "Stopping after this frame" : "Stop after this frame", x);
+            x = hint(c, keyTrash, m.devStopping ? "Stopping after this frame" : "Stop after this frame", x);
+            hint(c, keyCtr, "Dim the screen (saves battery)", x);
         }
+    }
+
+    // ------------------------------------------------------------ LOADING A ROLL
+
+    /**
+     * The roll going in, in place of the shelf: the cartridge drops into its chamber, the leader is drawn
+     * across the film gate onto the take-up spool, and the counter comes round from S to 1.
+     */
+    void drawLoad(Canvas c) {
+        float p = v.progAlways(v.tLoad, LOAD_MS);
+        v.dirtyFull = true;
+        float ms = p * LOAD_MS;
+        v.rectFill(c, 0f, 47f, 854f, 480f, v.cBg);
+        v.text(16f, MFilmOverlayView.C_AMBER, true);
+        v.tracked(c, "LOADING", 427f, 92f, 4f, 1);
+        v.textCond(42f, MFilmOverlayView.C_TEXT);
+        v.fit(c, m.dLoadName, 427f, 136f, 760f, 1);
+        v.text(18f, MFilmOverlayView.C_TEXT2, false);
+        v.centered(c, m.dLoadSub, 427f, 164f);
+
+        // the camera's back, open: chamber on the left, film gate in the middle, take-up spool on the right
+        final float floor = 392f, u = 86f, canX = 214f;
+        final float top = floor - u * 1.52f, bot = floor - u * 0.26f;
+        v.roundRect(c, 132f, 190f, 722f, 410f, 16f, MFilmOverlayView.C_PANEL);
+        v.strokeRound(c, 132f, 190f, 722f, 410f, 16f, MFilmOverlayView.C_LINE, 1.5f);
+        v.roundRect(c, 322f, top + 12f, 532f, bot - 12f, 3f, 0xFF050505);            // the film gate
+        v.strokeRound(c, 322f, top + 12f, 532f, bot - 12f, 3f, MFilmOverlayView.C_LINE_STRONG, 1f);
+        final float spoolX = 640f, spoolY = (top + bot) / 2f;
+        v.fill.setColor(MFilmOverlayView.C_SPOOL);
+        c.drawCircle(spoolX, spoolY, 46f, v.fill);
+        v.fill.setColor(MFilmOverlayView.C_PANEL);
+        c.drawCircle(spoolX, spoolY, 14f, v.fill);
+
+        // 1. the cartridge drops in
+        float drop = MFilmOverlayView.easeOut(c01(ms / 380f));
+        // 2. the leader runs across; 3. the spool turns and takes it up
+        float pull = c01((ms - 380f) / 620f);
+        float pe = pull * pull * (3f - 2f * pull);
+        float wind = c01((ms - 1000f) / 600f);
+        float x0 = canX + u * 0.60f;
+        float x1 = x0 + (spoolX - 34f - x0) * pe;
+        if (pe > 0f) {
+            c.save();
+            c.clipRect(x0 - 2f, top - 2f, x1, bot + 2f);
+            v.rectFill(c, x0 - 2f, top, 730f, bot, 0xFF33200F);
+            float run = (pe + wind) * 330f;
+            float phase = run % 22f;
+            for (float hx = x0 + phase - 22f; hx < x1 + 22f; hx += 22f) {
+                v.rectFill(c, hx, top + 5f, hx + 11f, top + 13f, v.cBg);
+                v.rectFill(c, hx, bot - 13f, hx + 11f, bot - 5f, v.cBg);
+            }
+            c.restore();
+        }
+        // the spool's slot comes round as it takes the film up
+        double ang = Math.toRadians(-40 + wind * 400f);
+        v.line(c, spoolX - (float) (14 * Math.cos(ang)), spoolY - (float) (14 * Math.sin(ang)),
+                spoolX + (float) (44 * Math.cos(ang)), spoolY + (float) (44 * Math.sin(ang)),
+                wind > 0f ? 0xFF553318 : MFilmOverlayView.C_LINE_STRONG, 4f);
+        float cy = floor - (1f - drop) * 150f;
+        v.gAlpha = (int) (255f * Math.min(1f, drop * 1.6f));
+        if (!v.drawCanisterSprite(c, canX, cy, u, m.loadFilm, 0)) v.drawCanister(c, canX, cy, u, m.loadFilm, false, 0);
+        v.gAlpha = 255;
+
+        // the frame counter: S, then 1
+        boolean ready = ms >= 1450f;
+        v.roundRect(c, 750f, 262f, 822f, 338f, 10f, MFilmOverlayView.C_PANEL);
+        v.strokeRound(c, 750f, 262f, 822f, 338f, 10f, ready ? MFilmOverlayView.C_AMBER : MFilmOverlayView.C_LINE, 1.5f);
+        v.textCond(48f, ready ? MFilmOverlayView.C_TEXT : MFilmOverlayView.C_RED);
+        v.centered(c, ready ? "1" : "S", 786f, 318f);
+        v.text(13f, MFilmOverlayView.C_TEXT3, true);
+        v.tracked(c, "FRAME", 786f, 358f, 2.5f, 1);
+        v.text(18f, MFilmOverlayView.C_TEXT3, false);
+        v.centered(c, ms < 380f ? "Cartridge in" : (ms < 1000f ? "Drawing the leader across"
+                : (ready ? "Ready for frame 1" : "Winding on to the first frame")), 427f, 446f);
+    }
+
+    // ------------------------------------------------------------ ABOUT: the donation code and where to follow
+
+    /** Modules are 8 logical px: 6 x 8 on the 640 x 480 framebuffer, which the stretched LCD shows square. */
+    private static final float QR_MODULE = 8f;
+
+    void drawSupport(Canvas c) {
+        if (!v.bgPart()) return;
+        c.drawColor(v.cBg);
+        v.drawTopBar(c, "ABOUT");
+        String[] rows = DonateCode.ROWS;
+        int n = rows.length;
+        float size = n * QR_MODULE;
+        float quiet = 4f * QR_MODULE;
+        float l = 40f, t = Math.round((434f + 46f - size - 2f * quiet) / 2f);
+        // plain rectangles on whole framebuffer pixels: a phone has to read every module
+        Paint flat = v.fill;
+        boolean aa = flat.isAntiAlias();
+        flat.setAntiAlias(false);
+        flat.setColor(0xFFFFFFFF);
+        c.drawRect(l, t, l + size + 2f * quiet, t + size + 2f * quiet, flat);
+        flat.setColor(0xFF000000);
+        for (int y = 0; y < n; y++) {
+            String row = rows[y];
+            int x = 0;
+            while (x < n) {
+                if (row.charAt(x) != '1') {
+                    x++;
+                    continue;
+                }
+                int e = x;
+                while (e < n && row.charAt(e) == '1') e++;
+                c.drawRect(l + quiet + x * QR_MODULE, t + quiet + y * QR_MODULE,
+                        l + quiet + e * QR_MODULE, t + quiet + (y + 1) * QR_MODULE, flat);
+                x = e;
+            }
+        }
+        flat.setAntiAlias(aa);
+
+        float tx = l + size + 2f * quiet + 36f;
+        float maxW = 830f - tx;
+        v.text(15f, MFilmOverlayView.C_AMBER, true);
+        v.tracked(c, "SUPPORT M-FILM", tx, 94f, 2.5f, 0);
+        v.textCond(36f, MFilmOverlayView.C_TEXT);
+        v.fit(c, DonateCode.LABEL, tx, 134f, maxW, 0);
+        v.text(18f, MFilmOverlayView.C_TEXT2, false);
+        v.fit(c, "M-Film is free and open source. If it gave", tx, 168f, maxW, 0);
+        v.fit(c, "you pictures you like, scan the code with", tx, 192f, maxW, 0);
+        v.fit(c, "your phone. Every coffee keeps it going.", tx, 216f, maxW, 0);
+        v.text(15f, MFilmOverlayView.C_TEXT3, false);
+        String url = DonateCode.URL.startsWith("https://") ? DonateCode.URL.substring(8) : DonateCode.URL;
+        v.fit(c, url, tx, 244f, maxW, 0);
+
+        // where the project lives
+        v.line(c, tx, 264f, 830f, 264f, MFilmOverlayView.C_LINE, 1f);
+        v.text(15f, MFilmOverlayView.C_AMBER, true);
+        v.tracked(c, "FOLLOW M-FILM", tx, 292f, 2.5f, 0);
+        float y = 322f;
+        for (int i = 0; i < DonateCode.FOLLOW.length && i < 3; i++) {
+            v.text(19f, MFilmOverlayView.C_TEXT2, false);
+            c.drawText(DonateCode.FOLLOW[i][0], tx, y, v.tp);
+            v.text(19f, MFilmOverlayView.C_TEXT, true);
+            v.fit(c, DonateCode.FOLLOW[i][1], tx + 118f, y, maxW - 118f, 0);
+            y += 27f;
+        }
+        v.text(18f, MFilmOverlayView.C_AMBER, true);
+        c.drawText("Thank you!", tx, 416f, v.tp);
+        v.text(15f, MFilmOverlayView.C_TEXT3, false);
+        v.fit(c, "M-Film " + m.versionText, 830f, 416f, 200f, 2);
+        v.line(c, 0f, 434f, 854f, 434f, MFilmOverlayView.C_LINE, 1f);
+        hint(c, keyTrash, "Back", 24f);
     }
 
     // ------------------------------------------------------------ DARKROOM: the prints

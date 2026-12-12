@@ -1,6 +1,6 @@
 # M-Film for Sony (PlayMemories Camera Apps bodies)
 
-First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.1 beta** (see `docs/a5000-mfilm-0.1.1-beta-th.md`; 0.1.0 beta ran on a real a5000, 0.1.1 not yet).
+First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.2 beta** (see `docs/a5000-mfilm-0.1.2-beta-th.md`; 0.1.0 beta ran on a real a5000, 0.1.1 and 0.1.2 not yet).
 
 ## What is here
 
@@ -16,6 +16,8 @@ First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.1 beta**
 | `app/assets` | Barlow fonts, the 68 film colour tables (`looks/`, CC BY-SA 4.0 in part, see `THIRD_PARTY.md`) and the cartridge pictures (`cans/`) |
 | `art/canisters` | The cartridge drawings: `liveries.py` describes each stock's label after a photograph of the real one, `render.py` draws it, `gen.py` writes `masters/<key>.png` (square pixels, with the leader, for any port to use) and the Sony app's sizes |
 | `art/icon` | The launcher icon and its script |
+| `art/sounds` | `make_sounds.py` synthesises the film-loading and rewind sounds (no recordings) into `app/assets/sounds/*.wav` |
+| `app/donate.txt`, `tools/gen_donate.py` | The donate link and the social accounts of the About page; the script turns them into `DonateCode.java` (QR code drawn by the app; needs `pip install segno`) |
 | `tools/gen_looks.py` | Brings the colour tables and per-stock numbers over from the Canon repository |
 | `tools/build_app.ps1` | Build and sign the M-Film app APK (`build\mfilm-sony-<version>.apk`) |
 | `tools/ui-preview/` | PC preview of the app UI with Robolectric: renders every screen to `build/ui-preview/*.png`, checks the cached-layer drawing against drawing everything, times animation frames (`mvn test`) |

@@ -9,7 +9,8 @@ import java.util.List;
  */
 public final class FilmCatalog {
     public static final int GROUP_ALL = -1;
-    public static final String[] GROUP_NAMES = {"ALL", "COLOUR", "SLIDE", "B&W", "CINE"};
+    /** The film screen's shelves: the photographer's starred films ({@link Favorites}), then groups 0..3. */
+    public static final String[] GROUP_NAMES = {"FAVORITES", "COLOUR", "SLIDE", "B&W", "CINE"};
 
     public static final class Film {
         public final String key;

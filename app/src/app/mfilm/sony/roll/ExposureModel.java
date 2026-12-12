@@ -154,6 +154,25 @@ public final class ExposureModel {
         return list[next];
     }
 
+    /**
+     * The camera ISO for a film of box speed filmIso: the supported value nearest to it in stops, never
+     * AUTO (0). A film slower than the camera's lowest ISO gets the lowest (Kodachrome 25 on an A5000: 100).
+     */
+    public static int nearestIso(int[] values, int filmIso) {
+        int[] list = (values != null && values.length > 0) ? values : DEFAULT_ISO_VALUES;
+        int best = -1;
+        double bestDiff = Double.MAX_VALUE;
+        for (int i = 0; i < list.length; i++) {
+            if (list[i] <= 0) continue;
+            double d = Math.abs(Math.log((double) list[i] / Math.max(1, filmIso)));
+            if (d < bestDiff - 1e-9) {
+                bestDiff = d;
+                best = list[i];
+            }
+        }
+        return best;
+    }
+
     /** Parses "0,100,125,..." into an int array, or null if nothing usable. */
     public static int[] parseIntList(String csv) {
         if (csv == null || csv.trim().length() == 0) return null;

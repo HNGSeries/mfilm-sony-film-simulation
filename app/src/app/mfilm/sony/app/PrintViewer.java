@@ -200,7 +200,7 @@ final class PrintViewer {
         File f = files[index];
         m.dPrintLeft = (index + 1) + " / " + files.length;
         m.dPrintMid = rollText + f.getName();
-        m.dPrintRight = zoomIdx == 0 ? "CTR Zoom" : "Zoom " + ZOOMS[zoomIdx] + "x";
+        m.dPrintRight = zoomIdx == 0 ? "ENTER Zoom" : "Zoom " + ZOOMS[zoomIdx] + "x";
         String key = want().key();
         if (!key.equals(shown)) {
             int k = zoomIdx == 0 ? cached(index) : -1;

@@ -46,6 +46,8 @@ public final class RollStore {
         public int ev = EV_UNKNOWN;       // 1/3 EV steps
         /** User settings (Settings screen), kept in STATE.TXT as "p.<name>=<value>" lines. */
         public final Map<String, String> prefs = new TreeMap<String, String>();
+        /** Starred films ({@link Favorites}), "fav=" in STATE.TXT. */
+        public final List<String> favorites = new ArrayList<String>();
         public String lastStateWarning = null;
 
         public int pref(String name, int def) {
@@ -93,6 +95,7 @@ public final class RollStore {
                 st.prefs.put(e.getKey().substring(2), e.getValue());
             }
         }
+        st.favorites.addAll(Favorites.parse(kv.get("fav")));
         st.interruptedSaving = "1".equals(kv.get("pendingShot"));
         st.pendingAfterDir = parseInt(kv.get("pendingDir"), -1);
         st.pendingAfterFile = parseInt(kv.get("pendingFile"), -1);
@@ -310,6 +313,7 @@ public final class RollStore {
             sb.append("p.").append(e.getKey()).append('=').append(e.getValue()).append('\n');
         }
         if (st.ev != EV_UNKNOWN) sb.append("ev=").append(st.ev).append('\n');
+        if (!st.favorites.isEmpty()) sb.append("fav=").append(Favorites.format(st.favorites)).append('\n');
         if (st.activeRoll != null) {
             sb.append("shot=").append(st.activeRoll.shotCount()).append('\n');
             RollLog.Frame last = st.activeRoll.lastFrame();

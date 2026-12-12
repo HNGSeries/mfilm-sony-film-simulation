@@ -92,6 +92,10 @@ public final class RollTests {
                 public void run() throws Exception { testFindDirForFileNo(sub(tmpRoot, "t14")); }
             });
 
+            run("0.1.2 Favorites: five at most, order kept, STATE.TXT round-trip; film ISO to camera ISO", new TestBody() {
+                public void run() throws Exception { testFavoritesAndFilmIso(sub(tmpRoot, "t15")); }
+            });
+
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
                 run("Generate Darkrooms integration fixtures (RAW+JPG and JPEG-only)", new TestBody() {
@@ -754,6 +758,49 @@ public final class RollTests {
         RollStore.State re3 = store.loadAndRecover();
         check(!re3.interruptedSaving && re3.activeRoll.shotCount() == 3, "recorded frame clears pending shot");
         check("2026-12-12 09:10:00".equals(re3.activeRoll.loaded), "backfilled loaded= survives reload");
+    }
+
+    private static void testFavoritesAndFilmIso(File dir) throws Exception {
+        check("FAVORITES".equals(FilmCatalog.GROUP_NAMES[0]) && FilmCatalog.GROUP_NAMES.length == 5,
+                "the first shelf is FAVORITES, then the four groups");
+        RollStore store = new RollStore(dir);
+        RollStore.State st = store.loadAndRecover();
+        check(st.favorites.isEmpty(), "no favourites on a fresh card");
+        String[] keys = {"portra400", "hp5", "velvia50", "gold200", "trix400"};
+        for (int i = 0; i < keys.length; i++) {
+            check(Favorites.toggle(st.favorites, keys[i]) == Favorites.ADDED, "star " + keys[i]);
+        }
+        check(Favorites.toggle(st.favorites, "ektar100") == Favorites.FULL && st.favorites.size() == 5,
+                "a sixth star is refused");
+        check(Favorites.toggle(st.favorites, "nosuchfilm") == Favorites.FULL, "an unknown film is refused");
+        check(Favorites.toggle(st.favorites, "hp5") == Favorites.REMOVED && st.favorites.size() == 4, "unstar hp5");
+        check(Favorites.toggle(st.favorites, "ektar100") == Favorites.ADDED, "room again after unstarring");
+        store.saveState(st);
+        String state = new String(AtomicCardIo.readFile(new File(dir, RollStore.STATE_FILE)), "UTF-8");
+        check(state.contains("fav=portra400,velvia50,gold200,trix400,ektar100\n"), "fav= line in STATE.TXT, in order");
+        RollStore.State re = store.loadAndRecover();
+        check(re.favorites.equals(st.favorites), "favourites survive a reload");
+        List<FilmCatalog.Film> films = Favorites.films(re.favorites);
+        check(films.size() == 5 && "portra400".equals(films.get(0).key) && "ektar100".equals(films.get(4).key),
+                "films() keeps the starred order");
+        check(Favorites.parse("hp5, hp5,bogus,,portra400,gold200,trix400,ektar100,velvia50,tmax100").size() == 5,
+                "parse drops repeats and unknown keys and stops at five");
+        check(Favorites.parse(null).isEmpty() && Favorites.parse("").isEmpty(), "parse of nothing");
+        re.favorites.clear();
+        store.saveState(re);
+        check(store.loadAndRecover().favorites.isEmpty(), "no fav= line once every star is gone");
+
+        int[] a5000 = ExposureModel.DEFAULT_ISO_VALUES;
+        check(ExposureModel.nearestIso(a5000, 400) == 400, "film 400 -> ISO 400");
+        check(ExposureModel.nearestIso(a5000, 25) == 100 && ExposureModel.nearestIso(a5000, 64) == 100,
+                "slow films get the lowest real ISO, never AUTO");
+        check(ExposureModel.nearestIso(a5000, 80) == 100 && ExposureModel.nearestIso(a5000, 125) == 125
+                && ExposureModel.nearestIso(a5000, 160) == 160, "80/125/160");
+        check(ExposureModel.nearestIso(a5000, 3200) == 3200 && ExposureModel.nearestIso(a5000, 1600) == 1600, "fast films");
+        check(ExposureModel.nearestIso(new int[] {0, 200, 400, 800}, 100) == 200
+                && ExposureModel.nearestIso(new int[] {0, 200, 400, 800}, 560) == 400, "nearest in stops");
+        check(ExposureModel.nearestIso(new int[] {0}, 400) == -1, "nothing but AUTO: no ISO to set");
+        check(ExposureModel.nearestIso(null, 400) == 400, "no list from the camera: the A5000's");
     }
 
     private static void testInterruptedShotStability(File root) throws Exception {

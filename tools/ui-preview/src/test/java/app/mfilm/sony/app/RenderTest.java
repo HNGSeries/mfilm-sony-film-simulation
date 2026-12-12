@@ -51,7 +51,12 @@ public class RenderTest {
         RollStore.State st = new RollStore.State();
         st.activeRoll = roll(12, "portra400", 14, false);
         m.storeState = st;
-        m.visibleFilms = FilmCatalog.forGroup(FilmCatalog.GROUP_ALL);
+        // three films starred; the shelf stands on COLOUR, where two of them are
+        st.favorites.add("portra400");
+        st.favorites.add("hp5");
+        st.favorites.add("ektar100");
+        m.groupIndex = 1;
+        m.visibleFilms = FilmCatalog.forGroup(0);
         m.filmCursor = 0;
         m.batteryPct = 82;
         m.cardFreeMb = 7700;
@@ -103,6 +108,14 @@ public class RenderTest {
             px[i] = 0xFF000000 | r << 16 | g << 8 | bl;
         }
         return Bitmap.createBitmap(px, W, H, Bitmap.Config.ARGB_8888);
+    }
+
+    /** The framebuffer itself, pixel for pixel (what a phone's camera is given to read, before the LCD's stretch). */
+    void saveRaw(Bitmap b, String name) throws Exception {
+        out.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(out, name + ".png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
     }
 
     void both(Bitmap b, String name) throws Exception {
@@ -302,6 +315,68 @@ public class RenderTest {
             m.uiPerf = "UI 38 fps · 11 ms";
         });
 
+        // ---- 0.1.2: favourites, the film's ISO, the donation code
+        still("shelf-fav", MFilmOverlayView.SCREEN_SHELF, m -> {
+            m.groupIndex = 0;
+            m.visibleFilms = app.mfilm.sony.roll.Favorites.films(m.storeState.favorites);
+            m.filmCursor = 1;
+            m.shelfNote = "HP5 Plus 400 starred (3 of 5)";
+        });
+        still("shelf-fav-empty", MFilmOverlayView.SCREEN_SHELF, m -> {
+            m.storeState.favorites.clear();
+            m.groupIndex = 0;
+            m.visibleFilms = new ArrayList<>();
+        });
+        still("shelf-fav-full", MFilmOverlayView.SCREEN_SHELF, m -> {
+            m.shelfNote = "Favorites are full (5): unstar one first";
+            m.shelfNoteWarn = true;
+            m.filmCursor = 2;
+        });
+        still("settings-iso", MFilmOverlayView.SCREEN_SETTINGS, m -> {
+            m.settingsCursor = Settings.ISO_LOCK;
+            Settings.set(m.storeState, Settings.ISO_LOCK, 1);
+        });
+        still("settings-support", MFilmOverlayView.SCREEN_SETTINGS, m -> {
+            m.settingsCursor = Settings.SUPPORT;
+            m.settingsTop = Settings.ROWS - MFilmOverlayView.SETTINGS_VISIBLE;
+        });
+        still("hud-isolock", MFilmOverlayView.SCREEN_SHOOTING, m -> Settings.set(m.storeState, Settings.ISO_LOCK, 1));
+        still("hud-isolock-minimal", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            Settings.set(m.storeState, Settings.ISO_LOCK, 1);
+            Settings.set(m.storeState, Settings.HUD, Settings.HUD_MINIMAL);
+            m.expPill = true;
+        });
+        {
+            MFilmOverlayView v = still("support", MFilmOverlayView.SCREEN_SUPPORT, null);
+            saveRaw(shot(v), "support-framebuffer");
+            saveRaw(to4bit(shot(v)), "support-framebuffer-lcd");
+        }
+
+        // ---- a roll going in: three moments of it
+        {
+            MFilmOverlayView.UiModel m = model();
+            m.storeState.activeRoll = null;
+            m.screen = MFilmOverlayView.SCREEN_SHELF;
+            MFilmOverlayView v = view(m, true);
+            v.refresh();
+            idle(1500);
+            shot(v);
+            m.loading = true;
+            m.loadFilm = FilmCatalog.byKey("portra400");
+            m.dLoadName = "KODAK Portra 400";
+            m.dLoadSub = "ISO 400 \u00b7 C-41 \u00b7 36 exposures";
+            v.refresh();
+            shot(v);
+            idle(250);
+            both(shot(v), "load-1");
+            idle(550);
+            both(shot(v), "load-2");
+            idle(500);
+            both(shot(v), "load-3");
+            idle(600);
+            both(shot(v), "load-4");
+        }
+
         // ---- the shelf's glow on a 12-bit panel: rings in the old modes, none when dithered to its levels
         {
             Bitmap now = shot(shelf);
@@ -390,6 +465,14 @@ public class RenderTest {
             m.devPermille = 185;
             m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, true, true);
         });
+        still("develop-dim", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+            m.dDevTitle = "DEVELOPING ROLL 011 · KODAK PORTRA 400";
+            m.dDevFrame = "Frame 7 of 36";
+            m.dDevStage = "In the developer · about 16 min left";
+            m.devPermille = 185;
+            m.devRest = 1;
+            m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, true, true);
+        });
         still("develop-done", MFilmOverlayView.SCREEN_DEVELOP, m -> {
             m.dDevTitle = "DEVELOPING ROLL 011 · KODAK PORTRA 400";
             m.dDevFrame = "36 prints";
@@ -404,7 +487,7 @@ public class RenderTest {
             m.printBmp = Dither.picture(px, size[0], size[1], fw, fh, false, true);
             m.dPrintLeft = "7 / 36";
             m.dPrintMid = "Roll 011 · Kodak Portra 400 · R011_F07.JPG";
-            m.dPrintRight = "CTR Zoom";
+            m.dPrintRight = "ENTER Zoom";
         });
 
         // ---- the cached layer against drawing everything
@@ -413,6 +496,11 @@ public class RenderTest {
         sameAsDirect("roll", MFilmOverlayView.SCREEN_ROLL, null);
         sameAsDirect("roll-sheet", MFilmOverlayView.SCREEN_ROLL, m -> m.sheetOpen = true);
         sameAsDirect("settings", MFilmOverlayView.SCREEN_SETTINGS, null);
+        sameAsDirect("support", MFilmOverlayView.SCREEN_SUPPORT, null);
+        sameAsDirect("shelf-fav", MFilmOverlayView.SCREEN_SHELF, m -> {
+            m.groupIndex = 0;
+            m.visibleFilms = app.mfilm.sony.roll.Favorites.films(m.storeState.favorites);
+        });
         sameAsDirect("dark", MFilmOverlayView.SCREEN_DARK, m -> {
             m.darkRolls = darkRolls();
             m.dDarkSub = "4 rolls to develop";

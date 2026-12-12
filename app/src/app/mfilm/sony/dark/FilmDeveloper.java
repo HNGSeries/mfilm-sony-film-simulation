@@ -555,7 +555,7 @@ public final class FilmDeveloper {
         int[] lut;
         int[] vx;
         byte[] gcell, gfrac;
-        boolean[][] stamp;
+        byte[][] stamp;
         int stampX0, stampY0;
         int grainS, kq, knorm, seed;
         boolean mono;
@@ -835,17 +835,22 @@ public final class FilmDeveloper {
                 }
 
                 // ---- the date in the corner: the data back's orange lamp, burnt over the picture
-                final boolean[][] stamp = j.stamp;
+                final byte[][] stamp = j.stamp;
+                // orange on colour film; on black and white the lamp just exposes the film, so it prints white
+                final int stampG = j.mono ? 250 : 138, stampB = j.mono ? 244 : 26;
                 if (stamp != null && y >= j.stampY0 && y < j.stampY0 + stamp.length) {
-                    boolean[] srow = stamp[y - j.stampY0];
+                    byte[] srow = stamp[y - j.stampY0];
                     for (int i = 0; i < srow.length; i++) {
                         int x = j.stampX0 + i;
-                        if (!srow[i] || x < 0 || x >= outW) continue;
+                        int al = srow[i] & 0xff;
+                        if (al == 0 || x < 0 || x >= outW) continue;
                         int px = rgb[bi + x];
                         int cr = (px >> 16) & 0xff, cg = (px >> 8) & 0xff, cb = px & 0xff;
-                        cr = cr + ((255 - cr) * 240 >> 8);
-                        cg = cg + ((150 - cg) * 215 >> 8);
-                        cb = cb + ((40 - cb) * 215 >> 8);
+                        // the lamp burns the film: full strength is nearly its own orange, whatever is under it
+                        int k = al * 245 >> 8;
+                        cr = cr + ((255 - cr) * k >> 8);
+                        cg = cg + ((stampG - cg) * k >> 8);
+                        cb = cb + ((stampB - cb) * k >> 8);
                         rgb[bi + x] = cr << 16 | cg << 8 | cb;
                     }
                 }
@@ -950,8 +955,96 @@ public final class FilmDeveloper {
     // seven segments a..g as bits 0..6, for 0..9
     private static final int[] SEG = {0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
 
-    /** "'26 12 12" from "2026-12-12 ...", as a seven-segment mask sized for the print; null if unreadable. */
-    static boolean[][] stampMask(String when, int outW, int outH) {
+    /** Height of the date's figures on a print outH high. */
+    static int stampHeight(int outH) {
+        return Math.max(16, outH * 36 / 1000);
+    }
+
+    // the figures 0..9 and the apostrophe at the height last asked for: a roll's frames are all one size
+    private static int glyphH;
+    private static byte[][][] glyphs;
+
+    /**
+     * The figures of an LCD data back, h high: seven mitred bars with a hairline between them, as on a
+     * liquid crystal display (the look of the Digital-7 typeface), with soft edges. [0..9] are the figures,
+     * [10] the apostrophe; each is [row][column] of coverage 0..255.
+     */
+    static synchronized byte[][][] stampGlyphs(int h) {
+        if (glyphs != null && glyphH == h) return glyphs;
+        int w = Math.max(8, Math.round(h * 0.56f));
+        float t = Math.max(2f, h * 0.125f);               // bar thickness
+        float g = Math.max(0.7f, h * 0.028f);             // the hairline between two bars
+        float W = w, H = h, mid = h / 2f;
+        // each bar as a convex polygon, x0,y0,x1,y1,...
+        float[][] bar = {
+            {g, 0, W - g, 0, W - g - t, t, g + t, t},                                           // a top
+            {W, g, W, mid - g / 2f, W - t / 2f, mid - g / 2f - 0f, W - t, mid - t / 2f - g / 2f, W - t, g + t},   // b
+            {W, mid + g / 2f, W, H - g, W - t, H - g - t, W - t, mid + t / 2f + g / 2f, W - t / 2f, mid + g / 2f}, // c
+            {g + t, H - t, W - g - t, H - t, W - g, H, g, H},                                   // d bottom
+            {0, mid + g / 2f, t / 2f, mid + g / 2f, t, mid + t / 2f + g / 2f, t, H - g - t, 0, H - g},           // e
+            {0, g, t, g + t, t, mid - t / 2f - g / 2f, t / 2f, mid - g / 2f, 0, mid - g / 2f},                    // f
+            {g + t / 2f, mid, g + t, mid - t / 2f, W - g - t, mid - t / 2f, W - g - t / 2f, mid,
+                W - g - t, mid + t / 2f, g + t, mid + t / 2f},                                  // g middle
+        };
+        byte[][][] out = new byte[11][][];
+        float[] acc = new float[w];
+        final int SUB = 4;
+        for (int d = 0; d <= 10; d++) {
+            byte[][] gl = new byte[h][w];
+            for (int y = 0; y < h; y++) {
+                java.util.Arrays.fill(acc, 0f);
+                for (int sy = 0; sy < SUB; sy++) {
+                    float py = y + (sy + 0.5f) / SUB;
+                    if (d == 10) {
+                        // the apostrophe: a short slanted tick at the top
+                        float th = H * 0.26f;
+                        if (py < th) span(acc, W * 0.42f - py * 0.25f, W * 0.42f + t - py * 0.25f);
+                        continue;
+                    }
+                    for (int b = 0; b < 7; b++) {
+                        if ((SEG[d] & (1 << b)) == 0) continue;
+                        float[] poly = bar[b];
+                        float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+                        int n = poly.length / 2;
+                        for (int i = 0; i < n; i++) {
+                            float x0 = poly[2 * i], y0 = poly[2 * i + 1];
+                            float x1 = poly[2 * ((i + 1) % n)], y1 = poly[2 * ((i + 1) % n) + 1];
+                            if ((y0 <= py && y1 > py) || (y1 <= py && y0 > py)) {
+                                float x = x0 + (py - y0) * (x1 - x0) / (y1 - y0);
+                                if (x < lo) lo = x;
+                                if (x > hi) hi = x;
+                            }
+                        }
+                        if (hi > lo) span(acc, lo, hi);
+                    }
+                }
+                for (int x = 0; x < w; x++) {
+                    int v = Math.round(acc[x] * 255f / SUB);
+                    gl[y][x] = (byte) (v > 255 ? 255 : v);
+                }
+            }
+            out[d] = gl;
+        }
+        glyphH = h;
+        glyphs = out;
+        return out;
+    }
+
+    /** Adds the part of [x0, x1) that falls on each column to acc. */
+    private static void span(float[] acc, float x0, float x1) {
+        if (x0 < 0f) x0 = 0f;
+        if (x1 > acc.length) x1 = acc.length;
+        for (int x = (int) x0; x < x1 && x < acc.length; x++) {
+            float l = x0 > x ? x0 : x, r = x1 < x + 1 ? x1 : x + 1;
+            if (r > l) acc[x] += r - l;
+        }
+    }
+
+    /**
+     * "'26 12 12" from "2026-12-12 ...", in LCD figures sized for the print, with the faint halo a data
+     * back's lamp leaves on film; coverage 0..255 by [row][column], or null if the date cannot be read.
+     */
+    static byte[][] stampMask(String when, int outW, int outH) {
         if (when == null || when.length() < 10) return null;
         int[] d = new int[6];
         int[] at = {2, 3, 5, 6, 8, 9};
@@ -960,36 +1053,55 @@ public final class FilmDeveloper {
             if (c < '0' || c > '9') return null;
             d[i] = c - '0';
         }
-        int h = Math.max(14, outH * 30 / 1000);          // digit height
-        int dw = h * 55 / 100;                           // digit width
-        int t = Math.max(2, h / 8);                      // segment thickness
-        int gap = Math.max(2, h / 5);
-        int space = dw * 70 / 100;
-        int tick = t * 2;
-        int w = tick + gap + 6 * dw + 5 * gap + 2 * space;
-        boolean[][] mk = new boolean[h][w];
-        // the apostrophe
-        for (int y = 0; y < h / 4; y++) for (int x = 0; x < t; x++) mk[y][x + t / 2] = true;
-        int x0 = tick + gap;
+        int h = stampHeight(outH);
+        byte[][][] gl = stampGlyphs(h);
+        int dw = gl[0][0].length;
+        int gap = Math.max(2, Math.round(h * 0.17f));     // between two figures
+        int space = Math.round(dw * 0.62f);               // between year, month and day
+        int pad = Math.max(2, h / 8);                     // room for the halo
+        int w = 2 * pad + dw + gap + 6 * dw + 3 * gap + 2 * (gap + space);
+        if (w > outW || h + 2 * pad > outH) return null;
+        byte[][] mk = new byte[h + 2 * pad][w];
+        int x0 = pad;
+        put(mk, gl[10], x0, pad);
+        x0 += dw + gap;
         for (int i = 0; i < 6; i++) {
-            int s = SEG[d[i]];
-            int half = h / 2;
-            if ((s & 1) != 0) seg(mk, x0 + 1, 0, dw - 2, t);
-            if ((s & 2) != 0) seg(mk, x0 + dw - t, 1, t, half - 1);
-            if ((s & 4) != 0) seg(mk, x0 + dw - t, half + 1, t, h - half - 2);
-            if ((s & 8) != 0) seg(mk, x0 + 1, h - t, dw - 2, t);
-            if ((s & 16) != 0) seg(mk, x0, half + 1, t, h - half - 2);
-            if ((s & 32) != 0) seg(mk, x0, 1, t, half - 1);
-            if ((s & 64) != 0) seg(mk, x0 + 1, half - t / 2, dw - 2, t);
+            put(mk, gl[d[i]], x0, pad);
             x0 += dw + gap + ((i & 1) == 1 ? space : 0);
         }
+        halo(mk, Math.max(1, h / 14));
         return mk;
     }
 
-    private static void seg(boolean[][] mk, int x, int y, int w, int h) {
-        for (int j = y; j < y + h && j < mk.length; j++) {
-            for (int i = x; i < x + w && i < mk[0].length; i++) {
-                if (j >= 0 && i >= 0) mk[j][i] = true;
+    private static void put(byte[][] mk, byte[][] gl, int x0, int y0) {
+        for (int y = 0; y < gl.length; y++) {
+            System.arraycopy(gl[y], 0, mk[y0 + y], x0, gl[y].length);
+        }
+    }
+
+    /** A soft glow of radius r around the figures, a third as strong as they are. */
+    private static void halo(byte[][] mk, int r) {
+        int h = mk.length, w = mk[0].length;
+        int[][] sum = new int[h][w];
+        int[] row = new int[w + 1];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) row[x + 1] = row[x] + (mk[y][x] & 0xff);
+            for (int x = 0; x < w; x++) {
+                int l = x - r < 0 ? 0 : x - r, rr = x + r + 1 > w ? w : x + r + 1;
+                sum[y][x] = row[rr] - row[l];
+            }
+        }
+        int area = (2 * r + 1) * (2 * r + 1);
+        for (int x = 0; x < w; x++) {
+            int acc = 0;
+            for (int y = 0; y < r && y < h; y++) acc += sum[y][x];
+            for (int y = 0; y < h; y++) {
+                if (y + r < h) acc += sum[y + r][x];
+                if (y - r - 1 >= 0) acc -= sum[y - r - 1][x];
+                int glow = acc / area * 90 / 255;
+                int v = mk[y][x] & 0xff;
+                v = v + (255 - v) * glow / 255;
+                mk[y][x] = (byte) v;
             }
         }
     }
