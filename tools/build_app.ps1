@@ -38,7 +38,10 @@ Invoke-Checked "javac app" { & "$Jdk\bin\javac.exe" -encoding UTF-8 -source 8 -t
 $classFiles = @(Get-ChildItem -Recurse -Filter *.class "$out\classes" | ForEach-Object { $_.FullName })
 $stubJar = Join-Path $out "stubs.jar"
 Invoke-Checked "jar stubs" { & "$Jdk\bin\jar.exe" cf $stubJar -C "$out\stubs" . }
-Invoke-Checked "d8" { & "$bt\d8.bat" --release --min-api 10 --lib $androidJar --classpath $stubJar --output "$out\dex" @classFiles }
+# d8.bat runs through cmd.exe, whose command line stops at 8,191 characters: hand it one jar, not every class file.
+$classJar = Join-Path $out "classes.jar"
+Invoke-Checked "jar classes" { & "$Jdk\bin\jar.exe" cf $classJar -C "$out\classes" . }
+Invoke-Checked "d8" { & "$bt\d8.bat" --release --min-api 10 --lib $androidJar --classpath $stubJar --output "$out\dex" $classJar }
 
 # 4. Safety check: zero com/sony/ classes compiled into app classes.
 foreach ($c in $classFiles) {
