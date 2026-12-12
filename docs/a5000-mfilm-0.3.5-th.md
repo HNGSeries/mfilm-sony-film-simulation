@@ -4,8 +4,8 @@
 
 ## ข้อมูลไฟล์ติดตั้ง
 
-- ไฟล์แอป: `mfilm-sony-0.3.5.apk` (ขนาด `APK_BYTES` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 15)
-- SHA256: `APK_SHA256`
+- ไฟล์แอป: `mfilm-sony-0.3.5.apk` (ขนาด `193,222` ไบต์, Android API 10, package `app.mfilm.sony`, versionCode 15)
+- SHA256: `D5344D1B38FEBA9A2C214D5AE9CAC64E259479E57459B60C3D6CB41018D11AF2`
 - ติดตั้งทับ 0.3.4 หรือ 0.3.3 ได้เลย ม้วนที่เปิดไว้และไฟล์ในโฟลเดอร์ `MFILM` ยังอยู่ครบ (รูปแบบไฟล์ม้วนและ `STATE.TXT` ไม่ได้เปลี่ยน)
 
 ## มีอะไรใหม่ใน 0.3.5
@@ -36,7 +36,7 @@
 Get-FileHash .\mfilm-sony-0.3.5.apk
 ```
 
-ค่าที่ได้ต้องตรงกับ `APK_SHA256` จากนั้นเสียบสาย USB (โหมด MTP) แล้วรัน:
+ค่าที่ได้ต้องตรงกับ `D5344D1B38FEBA9A2C214D5AE9CAC64E259479E57459B60C3D6CB41018D11AF2` จากนั้นเสียบสาย USB (โหมด MTP) แล้วรัน:
 
 ```powershell
 .\pmca-console-v0.18-win.exe install -f .\mfilm-sony-0.3.5.apk
