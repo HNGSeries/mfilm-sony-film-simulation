@@ -43,7 +43,7 @@ import app.mfilm.sony.roll.RollStore;
  * DOWN = quick toggle, UP (DISP) = HUD Classic/Minimal, MENU = Home, PLAY = Roll, TRASH = back/exit.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.3.3";
+    static final String VERSION = "0.3.4";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -149,6 +149,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         dcimDir = new File(sdRoot, "DCIM");
         logger = new AppLogger(mfilmDir);
         logger.info("======== M-Film " + VERSION + " launch ========");
+        logger.info("ui font: " + overlay.fontState());
 
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();

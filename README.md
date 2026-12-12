@@ -12,6 +12,10 @@ Branch `sony/a5000-probe`. First target body: **Sony a5000 (ILCE-5000)**. Not re
 | `tools/run_core_tests.ps1` | Compile and run the core tests on the PC |
 | `tools/build_probe.ps1` | Build and sign the probe APK without Gradle (javac, d8, aapt2, zipalign, apksigner) |
 | `docs/a5000-probe-th.md` | Thai install and test guide for the a5000 |
+| `app/` | M-Film 0.3 camera app (roll logging, Film OS Canvas UI in `MFilmOverlayView`, Barlow fonts in `app/assets/fonts`) |
+| `tools/build_app.ps1` | Build and sign the M-Film app APK (`build\mfilm-sony-<version>.apk`) |
+| `tools/ui-preview/` | PC preview of the app UI with Robolectric: renders every screen to `build/ui-preview/*.png`, checks the cached-layer drawing against drawing everything, times animation frames (`mvn test`) |
+| `docs/a5000-mfilm-0.3.x-th.md` | Thai install and test guides for each app build |
 
 ## Build and test
 

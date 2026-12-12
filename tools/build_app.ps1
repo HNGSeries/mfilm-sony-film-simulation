@@ -6,8 +6,8 @@ param(
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.3.0",
-    [int]$VersionCode = 10
+    [string]$Version = "0.3.4",
+    [int]$VersionCode = 14
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -49,8 +49,8 @@ $dexText = [System.Text.Encoding]::ASCII.GetString($dexBytes)
 $refs = [regex]::Matches($dexText, "Lcom/sony/[A-Za-z0-9_/$]+;") | ForEach-Object { $_.Value } | Sort-Object -Unique
 Write-Output "Sony types referenced by DEX (provided by camera firmware): $($refs -join ', ')"
 
-# 5. Package manifest (API 10).
-Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version }
+# 5. Package manifest (API 10) and assets (Barlow fonts, stored uncompressed so Typeface.createFromAsset can map them).
+Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version }
 
 # 6. Insert classes.dex.
 $py = @'

@@ -1,6 +1,14 @@
 # Third-party credits
 
-No third-party code is bundled in the APK. The following projects were used as references.
+No third-party code is bundled in the APK. The APK bundles one third-party asset, the Barlow typeface; the other
+projects below were used as references.
+
+## Barlow typeface (SIL Open Font License 1.1)
+
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Bundled since M-Film Sony 0.3.4 as
+`app/assets/fonts/Barlow-Medium.ttf`, `Barlow-SemiBold.ttf` and `BarlowCondensed-SemiBold.ttf`, subset to Latin-1
+plus a few punctuation marks with fontTools `pyftsubset` (GSUB/GPOS/GDEF dropped; Android 2.3 does not use them).
+The same TTFs are in `mfilm-canon-film-simulation` (`ml-dev/filmos/fonts`). Licence text: `app/assets/fonts/OFL.txt`.
 
 ## PMCADemo and OpenMemories-Framework (MIT)
 
