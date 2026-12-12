@@ -131,7 +131,7 @@ final class MFilmOverlayView extends View {
     // Canister sprite sizes: the distinct CAR_U slot widths, largest first. A canister of width u is copied from
     // the smallest sprite that is at least u wide, so a canister at rest is copied 1:1.
     private static final float[] SPRITE_U = {86f, 62f, 46f, 34f};
-    private static final int SPRITE_SLOTS = 16;
+    private static final int SPRITE_SLOTS = 24;
     /** Margin (logical px) around a canister sprite for anti-aliased edges. */
     private static final float SPRITE_PAD = 2f;
     private static final int DIM_STEPS = 32;
@@ -618,6 +618,9 @@ final class MFilmOverlayView extends View {
     void refresh() {
         if (m.screen == SCREEN_SETTINGS) m.uiPerf = perfShort();
         m.refreshDerived();
+        // paint any canister sprite the next slide needs now, before its start time is stamped, so the
+        // first frame of the slide is not the one that pays for it (that frame used to jump)
+        if (m.screen == SCREEN_SHELF) prewarmSprites();
         noteChanges(SystemClock.uptimeMillis());
         if (bgValid && bgKey() != bgKeyBuilt) bgValid = false;
         invalidate();
@@ -1472,8 +1475,7 @@ final class MFilmOverlayView extends View {
     private boolean drawCanisterSprite(Canvas c, float cx, float floor, float u, FilmCatalog.Film f, int dim) {
         if (dim >= 255) return true;
         if (cacheFailed) return false;
-        int si = SPRITE_U.length - 1;
-        while (si > 0 && SPRITE_U[si] < u - 0.01f) si--;
+        int si = spriteIndex(u);
         Bitmap b = sprite(f, si);
         if (b == null) return false;
         float sx = getWidth() / W;
@@ -1495,6 +1497,28 @@ final class MFilmOverlayView extends View {
         spPaint.setAlpha(gAlpha);
         c.drawBitmap(b, null, spDst, spPaint);
         return true;
+    }
+
+    /**
+     * Makes sure each shelf film has the sprites a slide can ask for: its own slot size and the size of the slot
+     * next to it toward the centre (a canister that slides outward is drawn from the larger sprite).
+     */
+    private void prewarmSprites() {
+        if (cacheFailed || getWidth() <= 0 || getHeight() <= 0) return;
+        for (int k = 0; k < CAR_SLOTS; k++) {
+            FilmCatalog.Film f = m.dCanFilm[k];
+            if (f == null || CAR_DIM[k] >= 255f) continue;
+            sprite(f, spriteIndex(CAR_U[k]));
+            int inner = k < 3 ? k + 1 : (k > 3 ? k - 1 : k);
+            sprite(f, spriteIndex(CAR_U[inner]));
+        }
+    }
+
+    /** Index of the smallest sprite size that is at least u wide. */
+    private static int spriteIndex(float u) {
+        int si = SPRITE_U.length - 1;
+        while (si > 0 && SPRITE_U[si] < u - 0.01f) si--;
+        return si;
     }
 
     private static boolean sameFilm(FilmCatalog.Film a, FilmCatalog.Film b) {
