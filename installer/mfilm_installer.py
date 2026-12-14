@@ -366,7 +366,7 @@ def gui():
 
     logbox = tk.Text(wrap, height=8, width=60, bg=PANEL, fg=DIM, insertbackground=FG, relief='flat',
                      font=('Menlo', base - 1) if sys.platform == 'darwin' else ('Consolas', base - 1),
-                     wrap='word', padx=8, pady=6)
+                     wrap='word', padx=8, pady=6, highlightthickness=0, bd=0)
     logbox.pack(fill='both', expand=True, pady=(12, 0))
 
     state = {'apk': None, 'stop': threading.Event(), 'thread': None}
@@ -434,10 +434,11 @@ def gui():
         root.clipboard_append(logbox.get('1.0', 'end'))
 
     def mkbtn(text, cmd, primary=False):
-        b = tk.Button(buttons, text=text, command=cmd, font=F(base, 'bold' if primary else 'normal'),
-                      fg=BG if primary else FG, bg=AMBER if primary else PANEL,
-                      activebackground=AMBER, activeforeground=BG, relief='flat', padx=14, pady=6,
-                      highlightthickness=0, bd=0)
+        # A Label, not a Button: macOS draws tk.Button in its own colours and ignores ours
+        fg, bg = (BG, AMBER) if primary else (FG, PANEL)
+        b = tk.Label(buttons, text=text, font=F(base, 'bold' if primary else 'normal'), fg=fg, bg=bg,
+                     disabledforeground='#6b5a3a' if primary else DIM, padx=14, pady=6, cursor='hand2')
+        b.bind('<Button-1>', lambda e: None if str(b.cget('state')) == 'disabled' else cmd())
         b.pack(side='left', padx=(0, 8))
         return b
 

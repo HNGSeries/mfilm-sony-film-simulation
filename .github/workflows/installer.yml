@@ -35,7 +35,7 @@ jobs:
         include:
           - os: windows-latest
             label: Windows
-          - os: macos-14
+          - os: macos-15
             label: Mac-Apple-Silicon
           - os: macos-15-intel
             label: Mac-Intel
