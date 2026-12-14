@@ -1,6 +1,6 @@
 # M-Film for Sony (PlayMemories Camera Apps bodies)
 
-First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.2 beta** (see `docs/a5000-mfilm-0.1.2-beta-th.md`; 0.1.0 beta ran on a real a5000, 0.1.1 and 0.1.2 not yet).
+First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.3 beta** (see `docs/a5000-mfilm-0.1.3-beta-th.md`; 0.1.0 beta ran on a real a5000, 0.1.1 to 0.1.3 not yet).
 
 ## What is here
 
@@ -13,7 +13,7 @@ First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.2 beta**
 | `tools/build_probe.ps1` | Build and sign the probe APK without Gradle (javac, d8, aapt2, zipalign, apksigner) |
 | `docs/a5000-probe-th.md` | Thai install and test guide for the a5000 |
 | `app/` | The M-Film camera app, 0.1.0 beta: film shelf, roll logging, five viewfinder styles, boot and rewind animations, and the in-camera darkroom (`app/src/.../dark`: develops a roll's ARW files into JPEG prints in `MFILM/ROLLnnn`). Canvas UI in `MFilmOverlayView` with `HudPainter`, `ScenePainter`, `Dither`; name and icon in `app/res` |
-| `app/assets` | Barlow fonts, the 68 film colour tables (`looks/`, CC BY-SA 4.0 in part, see `THIRD_PARTY.md`) and the cartridge pictures (`cans/`) |
+| `app/assets` | Barlow fonts, the 79 film colour tables (`looks/`, CC BY-SA 4.0 in part, see `THIRD_PARTY.md`) and the cartridge pictures (`cans/`) |
 | `art/canisters` | The cartridge drawings: `liveries.py` describes each stock's label after a photograph of the real one, `render.py` draws it, `gen.py` writes `masters/<key>.png` (square pixels, with the leader, for any port to use) and the Sony app's sizes |
 | `art/icon` | The launcher icon and its script |
 | `art/sounds` | `make_sounds.py` synthesises the rewind sounds (no recordings) into `app/assets/sounds/*.wav` |

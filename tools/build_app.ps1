@@ -6,7 +6,7 @@ param(
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.1.2-beta",
+    [string]$Version = "0.1.3-beta",
     [int]$VersionCode = 102
 )
 $ErrorActionPreference = "Stop"

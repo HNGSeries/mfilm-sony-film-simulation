@@ -107,6 +107,18 @@ public final class FilmCatalog {
         new Film("retro100", "ROLLEI", "Retro 100 Tonal", 100, "B&W", 2, 0xFFEFECE4, "Soft tonal B&W"),
         new Film("ortho25", "ROLLEI", "Ortho 25", 25, "B&W", 2, 0xFFEFECE4, "Orthochromatic: reds go dark"),
         new Film("ir400", "ROLLEI", "Infrared 400", 400, "B&W", 2, 0xFFEFECE4, "Infrared impression, bright leaves"),
+        // from spektrafilm, as M-Film Canon 0.2.6 and Darkrooms 0.3.3 have them
+        new Film("portra800p1", "KODAK", "Portra 800 Push 1", 1600, "C-41", 0, 0xFFA8271F, "Portra 800 shot at 1600, pushed a stop"),
+        new Film("portra800p2", "KODAK", "Portra 800 Push 2", 3200, "C-41", 0, 0xFFA8271F, "Portra 800 at 3200, pushed two stops"),
+        new Film("ultramax400", "KODAK", "UltraMax 400", 400, "C-41", 0, 0xFFA6261F, "Warm everyday Kodak, bright colour"),
+        new Film("c200", "FUJIFILM", "C200", 200, "C-41", 0, 0xFFF7F4EC, "Fuji's cheap and cheerful daylight film"),
+        new Film("xtra400", "FUJIFILM", "X-TRA 400", 400, "C-41", 0, 0xFFF7F4EC, "Fuji all-rounder, cool greens"),
+        new Film("e100", "KODAK", "Ektachrome E100", 100, "E-6", 1, 0xFFEB721B, "Clean modern slide, neutral colour"),
+        new Film("vision50d", "KODAK", "Vision3 50D", 50, "ECN-2", 3, 0xFFF6B632, "Cine daylight, finest grain"),
+        new Film("vision200t", "KODAK", "Vision3 200T", 200, "ECN-2", 3, 0xFF1E60B4, "Cine tungsten, night goes blue"),
+        new Film("vision250d", "KODAK", "Vision3 250D", 250, "ECN-2", 3, 0xFFEB721B, "Cine daylight, soft movie colour"),
+        new Film("vision500t", "KODAK", "Vision3 500T", 500, "ECN-2", 3, 0xFF6B3BAF, "Cine night film, tungsten blue"),
+        new Film("verita200d", "KODAK", "Verita 200D", 200, "ECN-2", 3, 0xFFA8271F, "Kodak's new cine daylight stock"),
     };
 
     private FilmCatalog() {}

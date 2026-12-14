@@ -150,7 +150,7 @@ public final class RollTests {
     }
 
     private static void testFilmCatalog() {
-        check(FilmCatalog.ALL.length == 68, "68 films synced from Darkrooms films.json");
+        check(FilmCatalog.ALL.length == 79, "79 films synced from Darkrooms films.json");
         String[] required = {"portra400", "gold200", "ektar100", "superia400", "cinestill800t", "hp5", "trix400", "velvia50"};
         for (int i = 0; i < required.length; i++) {
             check(FilmCatalog.byKey(required[i]) != null, "film present: " + required[i]);
