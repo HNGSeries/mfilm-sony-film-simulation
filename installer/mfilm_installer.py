@@ -71,6 +71,75 @@ from pmca.usb.sony import (SonyAppInstallCamera, SonyAppInstallDevice,  # noqa: 
 from pmca.usb.sony import InvalidCommandException  # noqa: E402
 
 
+def _fast_tls():
+    """Give tlslite-ng (the local server the camera downloads the app from) pycryptodomex's AES.
+
+    tlslite only knows the old pycrypto, so it falls back to pure-Python AES: about a minute per MB in
+    the frozen app, so the 12 MB app took many minutes. Same algorithms, same chaining: a CBC context
+    keeps its IV across records like tlslite's own, and GCM is the standard AEAD.
+    """
+    from Cryptodome.Cipher import AES as _AES
+    from tlslite import recordlayer, tlsconnection
+    from tlslite.utils import aes, cipherfactory
+
+    class CBC(aes.AES):
+        def __init__(self, key, IV):
+            aes.AES.__init__(self, key, 2, IV, 'pycryptodomex')
+            self._ctx = _AES.new(bytes(key), _AES.MODE_CBC, bytes(IV))
+
+        def encrypt(self, plaintext):
+            return bytearray(self._ctx.encrypt(bytes(plaintext)))
+
+        def decrypt(self, ciphertext):
+            return bytearray(self._ctx.decrypt(bytes(ciphertext)))
+
+    class GCM(object):
+        isBlockCipher = False
+        isAEAD = True
+        nonceLength = 12
+        tagLength = 16
+        implementation = 'pycryptodomex'
+
+        def __init__(self, key):
+            self.key = bytes(key)
+            self.name = 'aes128gcm' if len(key) == 16 else 'aes256gcm'
+
+        def seal(self, nonce, plaintext, data):
+            c = _AES.new(self.key, _AES.MODE_GCM, nonce=bytes(nonce), mac_len=16)
+            c.update(bytes(data))
+            ct, tag = c.encrypt_and_digest(bytes(plaintext))
+            return bytearray(ct + tag)
+
+        def open(self, nonce, ciphertext, data):
+            if len(ciphertext) < 16:
+                return None
+            c = _AES.new(self.key, _AES.MODE_GCM, nonce=bytes(nonce), mac_len=16)
+            c.update(bytes(data))
+            try:
+                return bytearray(c.decrypt_and_verify(bytes(ciphertext[:-16]), bytes(ciphertext[-16:])))
+            except ValueError:
+                return None
+
+    def createAES(key, IV, implList=None):
+        return CBC(key, IV)
+
+    def createAESGCM(key, implList=None):
+        return GCM(key)
+
+    for mod in (cipherfactory, recordlayer, tlsconnection):
+        if hasattr(mod, 'createAES'):
+            mod.createAES = createAES
+        if hasattr(mod, 'createAESGCM'):
+            mod.createAESGCM = createAESGCM
+
+
+try:
+    if not os.environ.get('MFILM_SLOW_TLS'):
+        _fast_tls()
+except Exception:  # never stop the installer over a speed-up; tlslite's own AES still works
+    traceback.print_exc()
+
+
 # ---------------------------------------------------------------- APK choice
 
 class Apk(object):
@@ -279,6 +348,50 @@ def selftest(report_path):
                 s.setApk(apk.data)
             return '%d bytes of task data, port %d' % (len(s.getXpd()), s.server_address[1])
     step('local market server', server)
+
+    def handshake(ciphers):
+        # The camera talks TLS to the local server (AES-CBC); the first real-camera run failed here in the
+        # frozen build, so do a real handshake and one request
+        import socket
+        import ssl
+
+        def go():
+            cert = os.path.join(scriptRoot, 'certs', 'localtest.me.pem')
+            with ServerContext(LocalMarketServer(cert)) as s:
+                s.setApk(apk.data if apk else b'\0' * 100000)
+                t0 = time.time()
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                ctx.check_hostname = False
+                ctx.verify_mode = ssl.CERT_NONE
+                ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+                ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+                ctx.set_ciphers(ciphers)
+                with socket.create_connection(s.server_address, timeout=120) as raw:
+                    with ctx.wrap_socket(raw) as c:
+                        c.sendall(b'GET / HTTP/1.0\r\n\r\n')
+                        # the server keeps the connection open (Keep-Alive): read headers, then Content-Length
+                        data = b''
+                        while b'\r\n\r\n' not in data:
+                            d = c.recv(65536)
+                            if not d:
+                                break
+                            data += d
+                        head, _, data = data.partition(b'\r\n\r\n')
+                        size = int([l.split(b':')[1] for l in head.split(b'\r\n')
+                                    if l.lower().startswith(b'content-length')][0])
+                        while len(data) < size:
+                            d = c.recv(1 << 20)
+                            if not d:
+                                break
+                            data += d
+                        if len(data) < 1000:
+                            raise Exception('reply only %d bytes' % len(data))
+                        return '%s, %s, sent the app (%d bytes) in %.1f s' % (
+                            c.version(), c.cipher()[0], len(data), time.time() - t0)
+        return go
+
+    step('TLS handshake, AES-CBC', handshake('AES128-SHA:@SECLEVEL=0'))
+    step('TLS handshake, AES-GCM', handshake('AES128-GCM-SHA256:@SECLEVEL=0'))
 
     def usb():
         with _driver() as d:

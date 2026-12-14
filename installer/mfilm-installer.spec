@@ -34,7 +34,10 @@ datas = [
 ]
 
 a = Analysis([os.path.join(HERE, 'mfilm_installer.py')], pathex=[PMCA], datas=datas,
-             hiddenimports=hidden, excludes=excludes)
+             hiddenimports=hidden, excludes=excludes,
+             # tlslite-ng's AES goes through a deprecation shim that reads its own source lines; without the
+             # .py files it fails with "'NoneType' object is not iterable" (first A5000 run, 2026-12-14)
+             module_collection_mode={'tlslite': 'pyz+py'})
 a.datas = [d for d in a.datas if not (d[0].startswith('certifi') and not d[0].endswith('cacert.pem'))]
 a.datas = [(('PMCA-RE-LICENSE.txt' if d[0] == 'LICENSE.txt' else d[0]), d[1], d[2]) for d in a.datas]
 pyz = PYZ(a.pure)

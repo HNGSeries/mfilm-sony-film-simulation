@@ -11,7 +11,11 @@ open it, plug the camera in, and it installs by itself. Guide: `docs/installer.m
 `mfilm_installer.py` is a small Tk window around **Sony-PMCA-RE** by ma1co (MIT, shipped inside as
 `PMCA-RE-LICENSE.txt`), pinned in the workflow to commit `a82f5baa`. It does what
 `pmca-console install -f <apk>` does: find the camera over USB, switch it to app-install mode, serve the
-APK from a local server on 127.0.0.1:4443 (no internet needed), and show the camera's progress. It keeps
+APK from a local server on 127.0.0.1:4443 (no internet needed), and show the camera's progress.
+The camera fetches the app from that server over TLS (tlslite-ng). Two changes make that work in a frozen
+app and fast: tlslite's `.py` files ship inside (its pure-Python AES reads its own source lines and failed
+with `'NoneType' object is not iterable` without them), and AES-CBC/GCM go through pycryptodomex instead of
+pure Python (12 MB in about 1 s instead of 15 s or more). `--selftest` does a real TLS download of the APK. It keeps
 looking for a camera every 2 seconds, so the order of opening the program and plugging in does not matter.
 
 USB: Windows uses its built-in MTP and mass-storage drivers (no libusb, no driver install). macOS uses libusb
