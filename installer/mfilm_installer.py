@@ -132,16 +132,16 @@ def best_apk(apks):
 # ---------------------------------------------------------------- camera work
 
 MSG = {
-    'search': 'กำลังหากล้อง… เสียบสาย USB แล้วเปิดกล้องได้เลย',
-    'none': 'ยังไม่เจอกล้อง  เช็กว่าเปิดกล้องแล้ว และตั้ง USB Connection เป็น MTP',
-    'many': 'เจอกล้องมากกว่า 1 ตัว  ถอดให้เหลือตัวเดียว',
-    'mode': 'กล้องอยู่ในโหมดที่ใช้ไม่ได้  ตั้ง USB Connection เป็น MTP หรือ Mass Storage',
-    'switch': 'เจอกล้องแล้ว  กำลังเข้าโหมดติดตั้งแอป…',
-    'noapps': 'กล้องตัวนี้ลงแอปไม่ได้ (ไม่ใช่กล้อง PlayMemories)',
-    'timeout': 'กล้องไม่เข้าโหมดติดตั้ง  ถอดสายแล้วเสียบใหม่ โปรแกรมจะลองต่อเอง',
-    'install': 'กำลังติดตั้ง… ห้ามถอดสาย',
-    'done': 'ติดตั้งเสร็จแล้ว  ถอดสายได้เลย แอปอยู่ใน MENU › Application List',
-    'fail': 'ติดตั้งไม่สำเร็จ  ถอดสาย เสียบใหม่ แล้วกด "ลองอีกครั้ง"',
+    'search': 'Looking for the camera… Plug in the USB cable and turn the camera on.',
+    'none': 'No camera yet. Check that it is on and that USB Connection is set to MTP.',
+    'many': 'More than one camera is connected. Unplug all but one.',
+    'mode': 'The camera is in a USB mode that can\'t be used. Set USB Connection to MTP or Mass Storage.',
+    'switch': 'Camera found. Switching it to app install mode…',
+    'noapps': 'This camera can\'t install apps (it isn\'t a PlayMemories camera).',
+    'timeout': 'The camera didn\'t switch to install mode. Unplug and plug it back in; the installer keeps trying.',
+    'install': 'Installing… Don\'t unplug the camera.',
+    'done': 'Done! M-Film is installed. Unplug the camera and find it in MENU › Application List.',
+    'fail': 'The install didn\'t finish. Unplug the camera, plug it back in and press "Try again".',
 }
 
 
@@ -315,8 +315,7 @@ def gui():
         pass
 
     families = set(tkfont.families())
-    family = next((f for f in ('Leelawadee UI', 'Leelawadee', 'Thonburi', 'Sukhumvit Set', 'Tahoma',
-                               'Noto Sans Thai', 'Noto Sans', 'Segoe UI', 'Helvetica') if f in families), None)
+    family = next((f for f in ('Segoe UI', 'Helvetica Neue', 'Helvetica', 'Noto Sans', 'DejaVu Sans') if f in families), None)
     big = 20 if sys.platform == 'darwin' else 16
     base = 13 if sys.platform == 'darwin' else 10
     F = lambda size, weight='normal': (family, size, weight) if family else ('TkDefaultFont', size, weight)
@@ -339,21 +338,21 @@ def gui():
         pass
     titles = tk.Frame(head, bg=BG)
     titles.pack(side='left', fill='x')
-    tk.Label(titles, text='ติดตั้ง M-Film ลงกล้อง Sony', font=F(big, 'bold'), fg=FG, bg=BG, anchor='w').pack(fill='x')
+    tk.Label(titles, text='Install M-Film on your Sony camera', font=F(big, 'bold'), fg=FG, bg=BG, anchor='w').pack(fill='x')
     apk_label = tk.Label(titles, text='', font=F(base), fg=DIM, bg=BG, anchor='w', justify='left')
     apk_label.pack(fill='x')
 
     steps = tk.Frame(wrap, bg=PANEL, padx=16, pady=12)
     steps.pack(fill='x', pady=(18, 14))
     for n, t in enumerate((
-            'เปิดกล้อง ไปที่ MENU › Setup › USB Connection › เลือก MTP',
-            'เสียบสาย USB จากกล้องเข้าคอม',
-            'รอเฉยๆ โปรแกรมจะเจอกล้องแล้วติดตั้งให้เอง (ราว 1 นาที)')):
+            'On the camera: MENU › Setup › USB Connection › MTP',
+            'Connect the camera to this computer with a USB cable.',
+            'Wait. The installer finds the camera and installs M-Film by itself (about a minute).')):
         row = tk.Frame(steps, bg=PANEL)
         row.pack(fill='x', pady=3)
         tk.Label(row, text=str(n + 1), font=F(base, 'bold'), fg=BG, bg=AMBER, width=2).pack(side='left')
         tk.Label(row, text=t, font=F(base), fg=FG, bg=PANEL, anchor='w', justify='left',
-                 wraplength=440).pack(side='left', fill='x', padx=10)
+                 wraplength=460).pack(side='left', fill='x', padx=10)
 
     status = tk.Label(wrap, text='', font=F(base + 2, 'bold'), fg=AMBER, bg=BG, anchor='w', justify='left',
                       wraplength=500)
@@ -374,11 +373,11 @@ def gui():
     def show_apk():
         a = state['apk']
         if a is None:
-            apk_label.config(text='ไม่เจอไฟล์แอป (mfilm-sony-*.apk)  กด "เลือกไฟล์ APK"', fg=RED)
+            apk_label.config(text='No M-Film app file (mfilm-sony-*.apk) found. Press "Choose APK…".', fg=RED)
         else:
-            where = {'built-in': 'ในตัวโปรแกรม', 'next to the program': 'ไฟล์ข้างโปรแกรม',
-                     'picked': 'ไฟล์ที่เลือก'}[a.source]
-            apk_label.config(text='จะติดตั้ง %s  (%s)' % (a.label, where), fg=DIM)
+            where = {'built-in': 'built in', 'next to the program': 'file next to the installer',
+                     'picked': 'chosen file'}[a.source]
+            apk_label.config(text='Will install %s  (%s)' % (a.label, where), fg=DIM)
 
     def set_status(kind, text, percent):
         color = {'done': GREEN, 'fail': RED, 'noapps': RED}.get(kind, AMBER)
@@ -407,7 +406,7 @@ def gui():
         if state['thread'] and state['thread'].is_alive():
             return
         if state['apk'] is None:
-            set_status('fail', 'ไม่มีไฟล์แอปให้ติดตั้ง', 0)
+            set_status('fail', 'There is no app file to install.', 0)
             return
         retry.config(state='disabled')
         state['stop'] = threading.Event()
@@ -417,12 +416,12 @@ def gui():
         t.start()
 
     def pick():
-        path = filedialog.askopenfilename(title='เลือกไฟล์ M-Film (.apk)', filetypes=[('Android app', '*.apk')])
+        path = filedialog.askopenfilename(title='Choose the M-Film app file (.apk)', filetypes=[('Android app', '*.apk')])
         if not path:
             return
         a = _read_apk(path, 'picked')
         if a is None or a.package != PACKAGE:
-            set_status('fail', 'ไฟล์นี้ไม่ใช่แอป M-Film Sony', 0)
+            set_status('fail', 'That file isn\'t the M-Film Sony app.', 0)
             return
         state['apk'] = a
         show_apk()
@@ -442,9 +441,9 @@ def gui():
         b.pack(side='left', padx=(0, 8))
         return b
 
-    retry = mkbtn('ลองอีกครั้ง', start, primary=True)
-    mkbtn('เลือกไฟล์ APK…', pick)
-    mkbtn('คัดลอก log', copy_log)
+    retry = mkbtn('Try again', start, primary=True)
+    mkbtn('Choose APK…', pick)
+    mkbtn('Copy log', copy_log)
 
     def pump():
         try:
@@ -457,7 +456,7 @@ def gui():
                     set_status(*payload)
                 elif kind == 'end':
                     retry.config(state='normal')
-                    if payload is False and 'ติดตั้งไม่สำเร็จ' not in status.cget('text') \
+                    if payload is False and "didn't finish" not in status.cget('text') \
                             and status.cget('fg') != RED:
                         set_status('fail', MSG['fail'], 0)
         except queue.Empty:

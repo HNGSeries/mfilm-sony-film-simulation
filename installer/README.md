@@ -1,7 +1,7 @@
 # M-Film Sony Installer
 
 A portable program (nothing to install) that puts M-Film on a Sony PlayMemories camera:
-open it, plug the camera in, and it installs by itself. Thai guide: `docs/installer-th.md`.
+open it, plug the camera in, and it installs by itself. Guide: `docs/installer.md` (English), `docs/installer-th.md` (Thai).
 
 - Windows: `MFilm-Sony-Installer-Windows.exe` (one file).
 - macOS: `MFilm-Sony-Installer-Mac-Apple-Silicon.zip` or `-Mac-Intel.zip` (one `.app`, macOS 11 or later).
@@ -19,7 +19,7 @@ USB: Windows uses its built-in MTP and mass-storage drivers (no libusb, no drive
 otherwise holds an MTP camera (macOS starts it again later).
 
 Which APK: the one built in, unless an `mfilm-sony-*.apk` with a higher versionCode sits next to the program
-(next to the `.app` on macOS), or the person picks one with "เลือกไฟล์ APK". So one build keeps working for
+(next to the `.app` on macOS), or the person picks one with "Choose APK…". So one build keeps working for
 new app versions.
 
 ## Build
@@ -42,4 +42,4 @@ installer/dist/MFilm-Sony-Installer --selftest report.txt
 ```
 
 The programs are not signed by Microsoft or Apple, so Windows SmartScreen and macOS Gatekeeper ask once
-before the first run (see the Thai guide).
+before the first run (see the guide).
