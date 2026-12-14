@@ -1,0 +1,164 @@
+name: M-Film Sony Installer
+
+# Builds the one-click installer for Windows and macOS with the M-Film APK inside,
+# checks it with --selftest, takes a screenshot of the window, and puts the files on the
+# draft test release. Run it again (Actions > M-Film Sony Installer > Run workflow) only when
+# you want a new APK built in; a newer mfilm-sony-*.apk placed next to the program is used anyway.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk:
+        description: 'APK file name on the draft test release (empty = the newest mfilm-sony-*.apk there)'
+        required: false
+        default: ''
+  push:
+    branches: ['claude/**']
+    paths: ['installer/**', '.github/workflows/installer.yml']
+
+permissions:
+  contents: write
+
+env:
+  PMCA_COMMIT: a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0   # ma1co/Sony-PMCA-RE master, 2022-08-18 (v0.18+)
+  RELEASE_ID: '479134899'                                   # draft "M-Film Sony test build"
+  LIBUSB_VERSION: '1.0.27'
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+          - os: macos-14
+            label: Mac-Apple-Silicon
+          - os: macos-15-intel
+            label: Mac-Intel
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ma1co/Sony-PMCA-RE
+          ref: ${{ env.PMCA_COMMIT }}
+          path: installer/pmca-re
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Get the APK from the draft release
+        env:
+          WANT: ${{ github.event.inputs.apk }}
+        run: |
+          mkdir -p installer/apk
+          assets=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq '.assets[] | "\(.created_at) \(.id) \(.name)"')
+          if [ -n "$WANT" ]; then
+            line=$(echo "$assets" | awk -v n="$WANT" '$3 == n' | head -1)
+          else
+            line=$(echo "$assets" | grep -E ' mfilm-sony-[0-9][^ ]*\.apk$' | sort | tail -1)
+          fi
+          [ -n "$line" ] || { echo "APK not found on the release"; echo "$assets"; exit 1; }
+          id=$(echo "$line" | awk '{print $2}'); name=$(echo "$line" | awk '{print $3}')
+          echo "Using $name (asset $id)"
+          gh api -H 'Accept: application/octet-stream' "repos/${{ github.repository }}/releases/assets/$id" > "installer/apk/$name"
+          ls -l installer/apk
+          echo "APK_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: libusb for macOS (built for macOS 11 and later)
+        if: runner.os == 'macOS'
+        run: |
+          curl -sSL -o libusb.tar.bz2 "https://github.com/libusb/libusb/releases/download/v$LIBUSB_VERSION/libusb-$LIBUSB_VERSION.tar.bz2"
+          tar xjf libusb.tar.bz2
+          cd "libusb-$LIBUSB_VERSION"
+          MACOSX_DEPLOYMENT_TARGET=11.0 ./configure --prefix="$HOME/libusb" --disable-static >/dev/null
+          make -j4 >/dev/null && make install >/dev/null
+          echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/libusb/lib" >> "$GITHUB_ENV"
+          otool -l "$HOME/libusb/lib/libusb-1.0.dylib" | grep -A3 LC_BUILD_VERSION | grep minos
+
+      - name: Python packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller asn1crypto axmlparserpy==0.0.4 certifi pycryptodomex pyusb pyyaml tlslite-ng pillow
+          if [ "$RUNNER_OS" = Windows ]; then
+            pip install comtypes pywin32
+            # PMCA-RE's WPD driver makes these wrappers on first import; make them now so they ship inside
+            python -c "import comtypes.client as c; c.GetModule('PortableDeviceApi.dll'); c.GetModule('PortableDeviceTypes.dll')"
+          fi
+
+      - name: Build
+        run: |
+          python installer/make_icons.py installer/build/icons
+          export PMCA_RE="$PWD/installer/pmca-re"
+          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-sony-(.*)\.apk$/\1/')"
+          python -m PyInstaller --noconfirm --distpath installer/dist --workpath installer/build/work installer/mfilm-installer.spec
+
+      - name: Self test (no camera)
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -c "Start-Process -Wait -FilePath installer/dist/MFilm-Sony-Installer.exe -ArgumentList '--selftest','selftest.txt'"
+          else
+            "installer/dist/M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer" --selftest selftest.txt
+            otool -l "installer/dist/M-Film Sony Installer.app/Contents/Frameworks/libusb-1.0.0.dylib" | grep -A3 LC_BUILD_VERSION | grep minos || true
+          fi
+          cat selftest.txt
+          grep -q 'RESULT PASS' selftest.txt
+
+      - name: Screenshot of the window
+        continue-on-error: true
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -c '
+              $p = Start-Process -PassThru -FilePath installer/dist/MFilm-Sony-Installer.exe
+              Start-Sleep 12
+              Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+              [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+              $bmp.Save("$PWD/screen.png")
+              Stop-Process -Id $p.Id'
+          else
+            open "installer/dist/M-Film Sony Installer.app"
+            sleep 12
+            screencapture -x screen.png
+            pkill -f "M-Film Sony Installer" || true
+          fi
+
+      - name: Package
+        run: |
+          mkdir -p out
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp installer/dist/MFilm-Sony-Installer.exe "out/MFilm-Sony-Installer-Windows.exe"
+          else
+            cd installer/dist
+            codesign --force --deep -s - "M-Film Sony Installer.app"
+            ditto -c -k --keepParent "M-Film Sony Installer.app" "../../out/MFilm-Sony-Installer-${{ matrix.label }}.zip"
+            cd ../..
+          fi
+          [ -f screen.png ] && cp screen.png "out/installer-screen-${{ matrix.label }}.png" || true
+          cp selftest.txt "out/installer-selftest-${{ matrix.label }}.txt"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.label }}
+          path: out/*
+
+      - name: Put on the draft release
+        run: |
+          for f in out/*; do
+            name=$(basename "$f")
+            old=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq ".assets[] | select(.name == \"$name\") | .id")
+            [ -n "$old" ] && gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$old"
+            gh api -X POST -H 'Content-Type: application/octet-stream' \
+              "https://uploads.github.com/repos/${{ github.repository }}/releases/$RELEASE_ID/assets?name=$name" \
+              --input "$f" --jq '"\(.name) \(.size) \(.id)"'
+          done

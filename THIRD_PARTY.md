@@ -81,3 +81,10 @@ LibRaw (through `rawpy`) is used only on the PC as the test reference; it is not
 - The screen-off call (`com.sony.scalar.hardware.avio.DisplayManager`) was learnt from
   https://github.com/jonasjuffinger/TimeLapse and https://github.com/ma1co/OpenMemories-Framework; the app calls
   it by reflection and carries none of their code.
+
+## The installer (Sony-PMCA-RE, MIT)
+
+The desktop installer in `installer/` (not the APK) bundles **Sony-PMCA-RE** by **ma1co**
+(https://github.com/ma1co/Sony-PMCA-RE), MIT licence, and its Python dependencies (pyusb, libusb on macOS as a separate LGPL-2.1 library,
+tlslite-ng, pycryptodomex, asn1crypto, certifi, PyYAML, comtypes and pywin32 on Windows). The MIT licence text
+ships inside the program as `PMCA-RE-LICENSE.txt`.

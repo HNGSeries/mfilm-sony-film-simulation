@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""M-Film Sony Installer: one window that puts M-Film on a Sony PlayMemories camera.
+
+Open it, plug the camera in, and it installs by itself. The USB and install code is
+Sony-PMCA-RE by ma1co (MIT, see PMCA-RE-LICENSE.txt); this file only drives it.
+
+The APK comes from, in this order of preference (highest versionCode wins, a file the
+person picks always wins):
+  1. an mfilm-sony-*.apk next to the program (next to the .app on macOS),
+  2. the APK built into the program (apk/ in the bundle).
+
+Run from source:  PMCA_RE=/path/to/Sony-PMCA-RE python3 mfilm_installer.py
+Headless check:   mfilm_installer --selftest report.txt   (no camera needed)
+"""
+
+import glob
+import io
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+import traceback
+
+APP_NAME = 'M-Film Sony Installer'
+PACKAGE = 'app.mfilm.sony'
+FROZEN = getattr(sys, 'frozen', False)
+BASE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+
+if not FROZEN:
+    _pmca = os.environ.get('PMCA_RE') or os.path.join(BASE, 'pmca-re')
+    sys.path.insert(0, _pmca)
+
+# pmca prints its progress; keep every line for the log box. In a windowed build
+# stdout is None, so this must be in place before pmca is imported.
+_log_queue = queue.Queue()
+
+
+class _LogWriter(io.TextIOBase):
+    def __init__(self, parent=None):
+        self.parent = parent
+
+    def write(self, s):
+        if s:
+            _log_queue.put(('log', s))
+            if self.parent:
+                try:
+                    self.parent.write(s)
+                except Exception:
+                    pass
+        return len(s)
+
+    def flush(self):
+        if self.parent:
+            try:
+                self.parent.flush()
+            except Exception:
+                pass
+
+
+sys.stdout = _LogWriter(sys.stdout)
+sys.stderr = _LogWriter(sys.stderr)
+
+from pmca.apk import ApkParser  # noqa: E402
+from pmca import installer  # noqa: E402
+from pmca.commands.usb import importDriver, listDevices, scriptRoot  # noqa: E402
+from pmca.marketserver.server import LocalMarketServer, ServerContext  # noqa: E402
+from pmca.usb.sony import (SonyAppInstallCamera, SonyAppInstallDevice,  # noqa: E402
+                           SonyExtCmdCamera, SonyExtCmdDevice)
+from pmca.usb.sony import InvalidCommandException  # noqa: E402
+
+
+# ---------------------------------------------------------------- APK choice
+
+class Apk(object):
+    def __init__(self, path, data, source):
+        self.path = path
+        self.data = data
+        self.source = source  # 'built-in', 'next to the program', 'picked'
+        p = ApkParser(io.BytesIO(data))
+        self.package = p.getPackageName()
+        self.version = p.getVersionName()
+        self.code = p.getVersionCode()
+
+    @property
+    def label(self):
+        return 'M-Film %s' % self.version
+
+
+def _read_apk(path, source):
+    try:
+        with open(path, 'rb') as f:
+            data = f.read()
+        return Apk(path, data, source)
+    except Exception:
+        return None
+
+
+def program_dir():
+    """The folder the person sees the program in (the .app's folder on macOS)."""
+    if not FROZEN:
+        return os.path.dirname(os.path.abspath(__file__))
+    exe = os.path.abspath(sys.executable)
+    d = os.path.dirname(exe)
+    if sys.platform == 'darwin' and d.endswith('.app/Contents/MacOS'):
+        d = os.path.dirname(os.path.dirname(os.path.dirname(d)))
+    return d
+
+
+def find_apks():
+    found = []
+    for path in sorted(glob.glob(os.path.join(BASE, 'apk', '*.apk'))):
+        a = _read_apk(path, 'built-in')
+        if a:
+            found.append(a)
+    beside = program_dir()
+    for path in sorted(glob.glob(os.path.join(beside, '*.apk'))):
+        a = _read_apk(path, 'next to the program')
+        if a:
+            found.append(a)
+    return [a for a in found if a.package == PACKAGE]
+
+
+def best_apk(apks):
+    if not apks:
+        return None
+    # newest versionCode; on a tie the file next to the program wins
+    return sorted(apks, key=lambda a: (a.code, a.source != 'built-in'))[-1]
+
+
+# ---------------------------------------------------------------- camera work
+
+MSG = {
+    'search': 'กำลังหากล้อง… เสียบสาย USB แล้วเปิดกล้องได้เลย',
+    'none': 'ยังไม่เจอกล้อง  เช็กว่าเปิดกล้องแล้ว และตั้ง USB Connection เป็น MTP',
+    'many': 'เจอกล้องมากกว่า 1 ตัว  ถอดให้เหลือตัวเดียว',
+    'mode': 'กล้องอยู่ในโหมดที่ใช้ไม่ได้  ตั้ง USB Connection เป็น MTP หรือ Mass Storage',
+    'switch': 'เจอกล้องแล้ว  กำลังเข้าโหมดติดตั้งแอป…',
+    'noapps': 'กล้องตัวนี้ลงแอปไม่ได้ (ไม่ใช่กล้อง PlayMemories)',
+    'timeout': 'กล้องไม่เข้าโหมดติดตั้ง  ถอดสายแล้วเสียบใหม่ โปรแกรมจะลองต่อเอง',
+    'install': 'กำลังติดตั้ง… ห้ามถอดสาย',
+    'done': 'ติดตั้งเสร็จแล้ว  ถอดสายได้เลย แอปอยู่ใน MENU › Application List',
+    'fail': 'ติดตั้งไม่สำเร็จ  ถอดสาย เสียบใหม่ แล้วกด "ลองอีกครั้ง"',
+}
+
+
+def _say(kind, text=None, percent=None):
+    _log_queue.put(('status', (kind, text or MSG.get(kind, kind), percent)))
+
+
+def _free_camera_on_mac():
+    """macOS's photo import service grabs MTP cameras; it restarts by itself later."""
+    if sys.platform != 'darwin':
+        return
+    for name in ('ptpcamerad', 'PTPCamera'):
+        try:
+            subprocess.call(['pkill', '-x', name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
+
+def _driver():
+    # Windows: built-in MTP / mass-storage drivers only (no libusb driver needed).
+    # macOS: libusb (bundled).
+    return importDriver('native' if sys.platform == 'win32' else None)
+
+
+def _scan(driver):
+    _free_camera_on_mac()
+    return list(listDevices(driver, True))
+
+
+def _install(device, apk):
+    cert = os.path.join(scriptRoot, 'certs', 'localtest.me.pem')
+    with ServerContext(LocalMarketServer(cert)) as server:
+        server.setApk(apk.data)
+        xpd = server.getXpd()
+
+        def status(s):
+            print('%s %d%%' % (s.message, s.percent))
+            _say('install', '%s  %d%%' % (MSG['install'], s.percent), s.percent)
+
+        result = installer.install(SonyAppInstallCamera(device), *server.server_address, xpd, status)
+        if result.code != 0:
+            raise Exception('Communication error %d: %s' % (result.code, result.message))
+        return server.getResult()
+
+
+def run(apk, stop):
+    """Wait for one camera, install, return True on success. Runs on a worker thread."""
+    print('Installing %s (%s, versionCode %s) from %s' % (apk.label, apk.package, apk.code, apk.source))
+    with _driver() as driver:
+        last = None
+        while not stop.is_set():
+            try:
+                devices = _scan(driver)
+            except Exception as e:
+                if str(e) != last:
+                    print('Scan error: %s' % e)
+                    last = str(e)
+                devices = []
+            if not devices:
+                _say('none')
+                stop.wait(2)
+                continue
+            if len(devices) > 1:
+                _say('many')
+                stop.wait(2)
+                continue
+            device = devices[0]
+
+            if isinstance(device, SonyExtCmdDevice):
+                _say('switch')
+                print('Switching to app install mode')
+                try:
+                    SonyExtCmdCamera(device).switchToAppInstaller()
+                except InvalidCommandException:
+                    _say('noapps')
+                    return False
+                device = None
+                for _ in range(60):
+                    if stop.wait(.5):
+                        return False
+                    try:
+                        found = _scan(driver)
+                    except Exception:
+                        continue
+                    if len(found) == 1 and isinstance(found[0], SonyAppInstallDevice):
+                        device = found[0]
+                        break
+                if device is None:
+                    _say('timeout')
+                    stop.wait(3)
+                    continue
+
+            if isinstance(device, SonyAppInstallDevice):
+                _say('install', percent=0)
+                _install(device, apk)
+                print('Task completed successfully')
+                _say('done', percent=100)
+                return True
+
+            _say('mode')
+            stop.wait(2)
+    return False
+
+
+# ---------------------------------------------------------------- self test
+
+def selftest(report_path):
+    """No camera needed: APK parses, local market server starts, USB drivers load."""
+    ok = True
+    lines = []
+
+    def step(name, fn):
+        nonlocal ok
+        try:
+            r = fn()
+            lines.append('OK   %s%s' % (name, (': %s' % r) if r is not None else ''))
+            return r
+        except Exception:
+            ok = False
+            lines.append('FAIL %s\n%s' % (name, traceback.format_exc()))
+
+    lines.append('%s selftest, frozen=%s, platform=%s, python=%s' % (APP_NAME, FROZEN, sys.platform, sys.version.split()[0]))
+    apks = step('find APKs', lambda: ['%s %s (%s) %s' % (a.package, a.version, a.code, a.source) for a in find_apks()])
+    apk = best_apk(find_apks()) if apks is not None else None
+    if apk is None:
+        ok = False
+        lines.append('FAIL no %s APK found' % PACKAGE)
+    else:
+        lines.append('OK   would install %s, %d bytes' % (apk.label, len(apk.data)))
+
+    def server():
+        cert = os.path.join(scriptRoot, 'certs', 'localtest.me.pem')
+        with ServerContext(LocalMarketServer(cert)) as s:
+            if apk:
+                s.setApk(apk.data)
+            return '%d bytes of task data, port %d' % (len(s.getXpd()), s.server_address[1])
+    step('local market server', server)
+
+    def usb():
+        with _driver() as d:
+            return '%d Sony camera(s) connected' % len(_scan(d))
+    step('USB drivers', usb)
+
+    def window():
+        import tkinter
+        return 'Tk %s' % tkinter.TkVersion
+    step('window toolkit', window)
+
+    lines.append('RESULT %s' % ('PASS' if ok else 'FAIL'))
+    with open(report_path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- window
+
+def gui():
+    import tkinter as tk
+    import tkinter.font as tkfont
+    from tkinter import filedialog, ttk
+
+    BG, PANEL, FG, DIM, AMBER, GREEN, RED = '#16120f', '#221c17', '#f3ece4', '#a89a8c', '#f2b230', '#7fd18b', '#ff7a6b'
+
+    root = tk.Tk()
+    root.title(APP_NAME)
+    root.configure(bg=BG)
+    root.minsize(560, 520)
+    try:
+        root.iconphoto(True, tk.PhotoImage(file=os.path.join(BASE, 'icon.png')))
+    except Exception:
+        pass
+
+    families = set(tkfont.families())
+    family = next((f for f in ('Leelawadee UI', 'Leelawadee', 'Thonburi', 'Sukhumvit Set', 'Tahoma',
+                               'Noto Sans Thai', 'Noto Sans', 'Segoe UI', 'Helvetica') if f in families), None)
+    big = 20 if sys.platform == 'darwin' else 16
+    base = 13 if sys.platform == 'darwin' else 10
+    F = lambda size, weight='normal': (family, size, weight) if family else ('TkDefaultFont', size, weight)
+
+    style = ttk.Style(root)
+    style.theme_use('clam')
+    style.configure('M.Horizontal.TProgressbar', troughcolor=PANEL, background=AMBER, bordercolor=PANEL,
+                    lightcolor=AMBER, darkcolor=AMBER, thickness=10)
+
+    wrap = tk.Frame(root, bg=BG, padx=24, pady=20)
+    wrap.pack(fill='both', expand=True)
+
+    head = tk.Frame(wrap, bg=BG)
+    head.pack(fill='x')
+    try:
+        logo = tk.PhotoImage(file=os.path.join(BASE, 'icon-64.png'))
+        tk.Label(head, image=logo, bg=BG).pack(side='left', padx=(0, 14))
+        root._logo = logo
+    except Exception:
+        pass
+    titles = tk.Frame(head, bg=BG)
+    titles.pack(side='left', fill='x')
+    tk.Label(titles, text='ติดตั้ง M-Film ลงกล้อง Sony', font=F(big, 'bold'), fg=FG, bg=BG, anchor='w').pack(fill='x')
+    apk_label = tk.Label(titles, text='', font=F(base), fg=DIM, bg=BG, anchor='w', justify='left')
+    apk_label.pack(fill='x')
+
+    steps = tk.Frame(wrap, bg=PANEL, padx=16, pady=12)
+    steps.pack(fill='x', pady=(18, 14))
+    for n, t in enumerate((
+            'เปิดกล้อง ไปที่ MENU › Setup › USB Connection › เลือก MTP',
+            'เสียบสาย USB จากกล้องเข้าคอม',
+            'รอเฉยๆ โปรแกรมจะเจอกล้องแล้วติดตั้งให้เอง (ราว 1 นาที)')):
+        row = tk.Frame(steps, bg=PANEL)
+        row.pack(fill='x', pady=3)
+        tk.Label(row, text=str(n + 1), font=F(base, 'bold'), fg=BG, bg=AMBER, width=2).pack(side='left')
+        tk.Label(row, text=t, font=F(base), fg=FG, bg=PANEL, anchor='w', justify='left',
+                 wraplength=440).pack(side='left', fill='x', padx=10)
+
+    status = tk.Label(wrap, text='', font=F(base + 2, 'bold'), fg=AMBER, bg=BG, anchor='w', justify='left',
+                      wraplength=500)
+    status.pack(fill='x')
+    bar = ttk.Progressbar(wrap, style='M.Horizontal.TProgressbar', mode='indeterminate', length=500)
+    bar.pack(fill='x', pady=(8, 12))
+
+    buttons = tk.Frame(wrap, bg=BG)
+    buttons.pack(fill='x')
+
+    logbox = tk.Text(wrap, height=8, width=60, bg=PANEL, fg=DIM, insertbackground=FG, relief='flat',
+                     font=('Menlo', base - 1) if sys.platform == 'darwin' else ('Consolas', base - 1),
+                     wrap='word', padx=8, pady=6)
+    logbox.pack(fill='both', expand=True, pady=(12, 0))
+
+    state = {'apk': None, 'stop': threading.Event(), 'thread': None}
+
+    def show_apk():
+        a = state['apk']
+        if a is None:
+            apk_label.config(text='ไม่เจอไฟล์แอป (mfilm-sony-*.apk)  กด "เลือกไฟล์ APK"', fg=RED)
+        else:
+            where = {'built-in': 'ในตัวโปรแกรม', 'next to the program': 'ไฟล์ข้างโปรแกรม',
+                     'picked': 'ไฟล์ที่เลือก'}[a.source]
+            apk_label.config(text='จะติดตั้ง %s  (%s)' % (a.label, where), fg=DIM)
+
+    def set_status(kind, text, percent):
+        color = {'done': GREEN, 'fail': RED, 'noapps': RED}.get(kind, AMBER)
+        status.config(text=text, fg=color)
+        if percent is None:
+            if str(bar.cget('mode')) != 'indeterminate':
+                bar.config(mode='indeterminate')
+            bar.start(12)
+        else:
+            bar.stop()
+            bar.config(mode='determinate', maximum=100, value=percent)
+
+    def worker(apk, stop):
+        try:
+            ok = run(apk, stop)
+            if not ok and not stop.is_set():
+                _log_queue.put(('end', False))
+            elif ok:
+                _log_queue.put(('end', True))
+        except Exception:
+            traceback.print_exc()
+            _say('fail', percent=0)
+            _log_queue.put(('end', False))
+
+    def start():
+        if state['thread'] and state['thread'].is_alive():
+            return
+        if state['apk'] is None:
+            set_status('fail', 'ไม่มีไฟล์แอปให้ติดตั้ง', 0)
+            return
+        retry.config(state='disabled')
+        state['stop'] = threading.Event()
+        _say('search')
+        t = threading.Thread(target=worker, args=(state['apk'], state['stop']), daemon=True)
+        state['thread'] = t
+        t.start()
+
+    def pick():
+        path = filedialog.askopenfilename(title='เลือกไฟล์ M-Film (.apk)', filetypes=[('Android app', '*.apk')])
+        if not path:
+            return
+        a = _read_apk(path, 'picked')
+        if a is None or a.package != PACKAGE:
+            set_status('fail', 'ไฟล์นี้ไม่ใช่แอป M-Film Sony', 0)
+            return
+        state['apk'] = a
+        show_apk()
+        if not (state['thread'] and state['thread'].is_alive()):
+            start()
+
+    def copy_log():
+        root.clipboard_clear()
+        root.clipboard_append(logbox.get('1.0', 'end'))
+
+    def mkbtn(text, cmd, primary=False):
+        b = tk.Button(buttons, text=text, command=cmd, font=F(base, 'bold' if primary else 'normal'),
+                      fg=BG if primary else FG, bg=AMBER if primary else PANEL,
+                      activebackground=AMBER, activeforeground=BG, relief='flat', padx=14, pady=6,
+                      highlightthickness=0, bd=0)
+        b.pack(side='left', padx=(0, 8))
+        return b
+
+    retry = mkbtn('ลองอีกครั้ง', start, primary=True)
+    mkbtn('เลือกไฟล์ APK…', pick)
+    mkbtn('คัดลอก log', copy_log)
+
+    def pump():
+        try:
+            while True:
+                kind, payload = _log_queue.get_nowait()
+                if kind == 'log':
+                    logbox.insert('end', payload)
+                    logbox.see('end')
+                elif kind == 'status':
+                    set_status(*payload)
+                elif kind == 'end':
+                    retry.config(state='normal')
+                    if payload is False and 'ติดตั้งไม่สำเร็จ' not in status.cget('text') \
+                            and status.cget('fg') != RED:
+                        set_status('fail', MSG['fail'], 0)
+        except queue.Empty:
+            pass
+        root.after(80, pump)
+
+    def on_close():
+        state['stop'].set()
+        root.destroy()
+
+    root.protocol('WM_DELETE_WINDOW', on_close)
+    state['apk'] = best_apk(find_apks())
+    show_apk()
+    pump()
+    root.after(300, start)
+    root.mainloop()
+
+
+def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == '--selftest':
+        sys.exit(selftest(sys.argv[2]))
+    gui()
+
+
+if __name__ == '__main__':
+    main()
