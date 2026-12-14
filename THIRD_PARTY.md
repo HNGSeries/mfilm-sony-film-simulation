@@ -5,7 +5,7 @@ film colour tables. The other projects below were used as references.
 
 ## The film colour tables (CC BY-SA 4.0)
 
-`app/assets/looks/<key>.lut` are the colour tables of M-Film for Canon, release v0.2.5 (`LOOKnn.LUT` in
+`app/assets/looks/<key>.lut` are the colour tables of M-Film for Canon, release v0.2.6 (`LOOKnn.LUT` in
 `mfilm-canon-film-simulation`), copied byte for byte by `tools/gen_looks.py`, which checks each one against the
 SHA-256 in `app/assets/looks/TABLES.txt`. That file says where every table comes from:
 
@@ -25,7 +25,8 @@ kept apart from it. They are looks, not measurements of the films they are named
 
 `app/assets/cans/*.png`, `art/canisters/masters/*.png` and the launcher icon are drawn by `art/canisters/render.py`
 from the descriptions in `art/canisters/liveries.py`. Each livery was drawn after a photograph of the real
-cartridge (colours and layout), not copied from its artwork: the type is set in Barlow and Liberation Serif, and
+cartridge (colours and layout), or for the eleven spektrafilm stocks after the label M-Film paints for them, not
+copied from its artwork: the type is set in Barlow and Liberation Serif, and
 no maker's logo is reproduced. Film and maker names are descriptive; this project is not affiliated with or
 endorsed by Kodak, Fujifilm, Ilford, Agfa, CineStill, Lomography, Rollei or others.
 
