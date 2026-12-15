@@ -6,8 +6,8 @@ param(
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.1.3-beta",
-    [int]$VersionCode = 103
+    [string]$Version = "1.0.0-rc1",
+    [int]$VersionCode = 110
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot

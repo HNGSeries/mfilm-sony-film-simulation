@@ -177,7 +177,23 @@ public final class CoreTests {
             float s = m[r * 3] + m[r * 3 + 1] + m[r * 3 + 2];
             check(Math.abs(s - 1f) < 1e-3, "row " + r + " sums to 1, got " + s);
         }
-        check(CameraColor.camXyzFor("ILCE-6000") == null, "unknown model has no matrix yet");
+        // group 1 bodies (LibRaw colordata): 5100/6000 share the A5000 matrix, 6300/6500 have their own
+        check(java.util.Arrays.equals(CameraColor.camXyzFor("ILCE-6000"), CameraColor.camXyzFor("ILCE-5000")),
+                "a6000 uses the ILCE- matrix");
+        check(java.util.Arrays.equals(CameraColor.camXyzFor("ILCE-5100"), CameraColor.camXyzFor("ILCE-5000")),
+                "a5100 uses the ILCE- matrix");
+        int[] m63 = CameraColor.camXyzFor("ILCE-6300");
+        check(m63 != null && java.util.Arrays.equals(m63, CameraColor.camXyzFor("ILCE-6500")),
+                "a6300 and a6500 share a matrix");
+        check(!java.util.Arrays.equals(m63, CameraColor.camXyzFor("ILCE-5000")), "a6300 matrix differs from A5000");
+        for (String body : new String[] {"ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500"}) {
+            float[] mb = CameraColor.rgbCam(CameraColor.camXyzFor(body));
+            for (int r = 0; r < 3; r++) {
+                float s = mb[r * 3] + mb[r * 3 + 1] + mb[r * 3 + 2];
+                check(Math.abs(s - 1f) < 1e-3, body + " row " + r + " sums to 1, got " + s);
+            }
+        }
+        check(CameraColor.camXyzFor("ILCE-9999") == null, "unknown model has no matrix");
     }
 
     static void rejectsGarbage() throws IOException {
