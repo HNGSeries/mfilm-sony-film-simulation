@@ -49,7 +49,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "1.0.0 rc1";
+    static final String VERSION = "0.1.3 Beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;

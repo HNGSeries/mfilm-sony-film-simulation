@@ -1,6 +1,6 @@
 # M-Film for Sony (PlayMemories Camera Apps bodies)
 
-Current app build: **1.0.0 rc1** (release candidate: same app as 0.1.3 beta, plus the group 1 bodies below).
+Current app build: **0.1.3 Beta** (one version number for every body; this build adds the group 1 bodies below to the first 0.1.3 Beta, which was A5000 only).
 
 ## Supported cameras
 
@@ -57,7 +57,7 @@ The signing key is a local test key created on first build in `%USERPROFILE%\.mf
 - Emulator (Android 14, x86_64): probe runs end to end on the sample ARW; preview and JPEG look correct.
 - Real a5000, probe 0.1.0 (firmware 1.10): runs to DONE. Java heap max 24MB, card write 3.2 MB/s, raw strip read 9.7 MB/s, ARW parse OK. Every bitmap failed with OOM (no JPEG), most likely because the 14MB alloc test ran first and the heap footprint did not shrink. 0.1.1 moves that test to the end and logs the footprint to check this.
 - Real a5000, probe 0.1.1: **not tested yet**. Develop time, display colour depth and named key codes are still open.
-- PC, 1.0.0 rc1 (2026-12-15): core tests 9/9, roll tests 27/27 + Darkrooms check pass. Six public sample ARW files from
+- PC, 0.1.3 Beta with group 1 bodies (2026-12-15): core tests 9/9, roll tests 27/27 + Darkrooms check pass. Six public sample ARW files from
   raw.pixls.us (a5100, a6000, two a6300, two a6500) all parse as ARW2, crop to 6000x4000 and develop through the
   in-camera darkroom with a 16 MB Java heap, with the body's own colour matrix.
 

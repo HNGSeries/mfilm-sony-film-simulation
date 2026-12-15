@@ -37,7 +37,7 @@ serif words on some cartridges. Not bundled in the APK as a font.
 
 ## Barlow typeface (SIL Open Font License 1.1)
 
-Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Bundled since M-Film Sony 0.3.4 as
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Bundled since the pre-beta test builds as
 `app/assets/fonts/Barlow-Medium.ttf`, `Barlow-SemiBold.ttf` and `BarlowCondensed-SemiBold.ttf`, subset to Latin-1
 plus a few punctuation marks with fontTools `pyftsubset` (GSUB/GPOS/GDEF dropped; Android 2.3 does not use them).
 The same TTFs are in `mfilm-canon-film-simulation` (`ml-dev/filmos/fonts`). Licence text: `app/assets/fonts/OFL.txt`.
