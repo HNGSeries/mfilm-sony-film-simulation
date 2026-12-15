@@ -118,29 +118,29 @@ final class PrintViewer {
         int n = files.length;
         if (!open || n == 0) return;
         boolean zoomed = zoomIdx > 0;
-        if (A5000Keys.isDialPrev(sc)) {
+        if (SonyKeys.isDialPrev(sc)) {
             step(-1);
-        } else if (A5000Keys.isDialNext(sc)) {
+        } else if (SonyKeys.isDialNext(sc)) {
             step(1);
-        } else if (A5000Keys.isLeft(keyCode, sc)) {
+        } else if (SonyKeys.isLeft(keyCode, sc)) {
             if (zoomed) pan(-1, 0);
             else step(-1);
-        } else if (A5000Keys.isRight(keyCode, sc)) {
+        } else if (SonyKeys.isRight(keyCode, sc)) {
             if (zoomed) pan(1, 0);
             else step(1);
-        } else if (A5000Keys.isUp(keyCode, sc)) {
+        } else if (SonyKeys.isUp(keyCode, sc)) {
             if (zoomed) pan(0, -1);
             else if (rep == 0) toggleInfo();
-        } else if (A5000Keys.isDown(keyCode, sc)) {
+        } else if (SonyKeys.isDown(keyCode, sc)) {
             if (zoomed) pan(0, 1);
             else if (rep == 0) toggleInfo();
         } else if (rep != 0) {
             return;
-        } else if (A5000Keys.isEnter(keyCode, sc)) {
+        } else if (SonyKeys.isEnter(keyCode, sc)) {
             zoomIdx = (zoomIdx + 1) % ZOOMS.length;
             if (zoomIdx == 0) cx = cy = 0.5f;
             show();
-        } else if (A5000Keys.isMovie(sc)) {
+        } else if (SonyKeys.isMovie(sc)) {
             toggleInfo();
         }
     }

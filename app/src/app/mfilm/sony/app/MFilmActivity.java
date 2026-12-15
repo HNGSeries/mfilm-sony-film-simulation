@@ -31,7 +31,7 @@ import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
 
 /**
- * M-Film main Activity for Sony PMCA cameras (tested target: A5000, API 10, 640x480 framebuffer).
+ * M-Film main Activity for Sony PMCA cameras (tested: A5000; built for a5100, a6000, a6300, a6500; API 10, 640x480 framebuffer).
  *
  * Lifecycle & safety contract:
  * - Writes ONLY inside <SD>/MFILM/ using strict 8.3 atomic files (ROLL_001.TXT..ROLL_999.TXT, STATE.TXT, MFILM.LOG).
@@ -49,7 +49,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.3 beta";
+    static final String VERSION = "0.1.3 Beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -84,6 +84,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private volatile boolean saving;
     /** Where the start-up mark leads, and the banner that waits for it. */
     private int bootTarget = MFilmOverlayView.SCREEN_SHELF;
+    private CameraBody body;
+    /** Scan codes M-Film does not use that have already been written to the log (a new body's buttons). */
+    private final java.util.HashSet<Integer> loggedKeys = new java.util.HashSet<Integer>();
     private String startBanner;
     private int startBannerKind;
     private long startBannerMs;
@@ -194,15 +197,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger = new AppLogger(mfilmDir);
         logger.info("======== M-Film " + VERSION + " launch ========");
         logger.info("ui font: " + overlay.fontState());
+        body = CameraBody.read();
         try {
             android.view.Display disp = getWindowManager().getDefaultDisplay();
             int pf = disp.getPixelFormat();
-            uiModel.displayInfo = "LCD " + disp.getWidth() + "x" + disp.getHeight() + " format " + pf;
+            uiModel.displayInfo = body.model + " · " + disp.getWidth() + "x" + disp.getHeight() + " f" + pf;
             logger.info("display: " + disp.getWidth() + "x" + disp.getHeight() + " pixelFormat=" + pf
                     + " (1 RGBA_8888, 2 RGBX_8888, 4 RGB_565, 7 RGBA_4444)");
         } catch (RuntimeException e) {
             logger.info("display: unreadable: " + e);
         }
+        logger.info(body.describe());
 
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();
@@ -250,6 +255,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 startBannerKind = MFilmOverlayView.BANNER_WARN;
                 startBannerMs = 8000;
             }
+        }
+        if (!body.supported() && !"?".equals(body.model)
+                && (startBanner == null || startBannerKind == MFilmOverlayView.BANNER_INFO)) {
+            // still runs: the shooting side uses the same firmware calls on every body; colour may be off
+            startBanner = "UNTESTED CAMERA " + body.model.toUpperCase(Locale.US);
+            startBannerKind = MFilmOverlayView.BANNER_WARN;
+            startBannerMs = 5000;
         }
         if (Settings.on(storeState, Settings.BOOT)) {
             // the mark plays over the camera opening behind it; the view says when it has finished
@@ -634,7 +646,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
         int rep = event.getRepeatCount();
-        if (A5000Keys.isBackOrTrash(keyCode, sc)) {
+        if (rep == 0 && sc != 0 && !SonyKeys.isUsed(sc) && loggedKeys.size() < 32 && loggedKeys.add(sc)) {
+            logger.info("key: unused scanCode=" + sc + " keyCode=" + keyCode);
+        }
+        if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
         }
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
@@ -644,11 +659,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.rewinding || uiModel.loading) {
             return true;                // the roll is winding back, or going in: nothing to do until it has
         }
-        if (A5000Keys.isShutterHalf(sc)) {
+        if (SonyKeys.isShutterHalf(sc)) {
             if (rep == 0) handleShutterHalfDown();
             return true;
         }
-        if (A5000Keys.isShutterFull(keyCode, sc)) {
+        if (SonyKeys.isShutterFull(keyCode, sc)) {
             if (rep == 0) handleShutterFullDown();
             return true;
         }
@@ -674,7 +689,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 dark.onKey(keyCode, sc, rep);
                 break;
             case MFilmOverlayView.SCREEN_SUPPORT:
-                if (rep == 0 && (A5000Keys.isEnter(keyCode, sc) || A5000Keys.isMenu(keyCode, sc))) closeSupport();
+                if (rep == 0 && (SonyKeys.isEnter(keyCode, sc) || SonyKeys.isMenu(keyCode, sc))) closeSupport();
                 break;
             default:
                 break;
@@ -685,15 +700,15 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
-        if (A5000Keys.isShutterHalf(sc)) {
+        if (SonyKeys.isShutterHalf(sc)) {
             if (camera != null) camera.cancelAutoFocus();
             return true;
         }
-        if (A5000Keys.isShutterFull(keyCode, sc)) {
+        if (SonyKeys.isShutterFull(keyCode, sc)) {
             if (camera != null) camera.cancelTakePictureOnRelease();
             return true;
         }
-        if (A5000Keys.isBackOrTrash(keyCode, sc)) {
+        if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             handleBackOrTrash();
             return true;
         }
@@ -862,15 +877,15 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleHomeKey(int keyCode, int sc, int rep) {
         int n = MFilmOverlayView.homeItemCount(uiModel);
-        if (A5000Keys.isUp(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
+        if (SonyKeys.isUp(keyCode, sc) || SonyKeys.isDialPrev(sc)) {
             uiModel.homeCursor = (uiModel.homeCursor + n - 1) % n;
             redraw();
-        } else if (A5000Keys.isDown(keyCode, sc) || A5000Keys.isDialNext(sc)) {
+        } else if (SonyKeys.isDown(keyCode, sc) || SonyKeys.isDialNext(sc)) {
             uiModel.homeCursor = (uiModel.homeCursor + 1) % n;
             redraw();
         } else if (rep != 0) {
             return;
-        } else if (A5000Keys.isEnter(keyCode, sc)) {
+        } else if (SonyKeys.isEnter(keyCode, sc)) {
             int item = MFilmOverlayView.homeItem(uiModel, Math.min(uiModel.homeCursor, n - 1));
             switch (item) {
                 case MFilmOverlayView.HOME_HERO:
@@ -897,9 +912,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 default:
                     break;
             }
-        } else if (A5000Keys.isPlayback(keyCode, sc)) {
+        } else if (SonyKeys.isPlayback(keyCode, sc)) {
             if (hasRoll()) goRoll(false, false);
-        } else if (A5000Keys.isMenu(keyCode, sc)) {
+        } else if (SonyKeys.isMenu(keyCode, sc)) {
             if (hasRoll()) goShooting();
             else finish();
         }
@@ -909,29 +924,29 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleShelfKey(int keyCode, int sc, int rep) {
         int n = uiModel.visibleFilms != null ? uiModel.visibleFilms.size() : 0;
-        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
+        if (SonyKeys.isLeft(keyCode, sc) || SonyKeys.isDialPrev(sc)) {
             if (n > 0) {
                 uiModel.filmCursor = (uiModel.filmCursor + n - 1) % n;
                 redraw();
             }
-        } else if (A5000Keys.isRight(keyCode, sc) || A5000Keys.isDialNext(sc)) {
+        } else if (SonyKeys.isRight(keyCode, sc) || SonyKeys.isDialNext(sc)) {
             if (n > 0) {
                 uiModel.filmCursor = (uiModel.filmCursor + 1) % n;
                 redraw();
             }
-        } else if (A5000Keys.isUp(keyCode, sc)) {
+        } else if (SonyKeys.isUp(keyCode, sc)) {
             switchFilmGroup(-1);
-        } else if (A5000Keys.isDown(keyCode, sc)) {
+        } else if (SonyKeys.isDown(keyCode, sc)) {
             switchFilmGroup(1);
         } else if (rep != 0) {
             return;
-        } else if (A5000Keys.isPlayback(keyCode, sc) || A5000Keys.isMenu(keyCode, sc)) {
+        } else if (SonyKeys.isPlayback(keyCode, sc) || SonyKeys.isMenu(keyCode, sc)) {
             int c = RollStore.EXPOSURE_CHOICES.length;
             uiModel.expCursor = (uiModel.expCursor + c - 1) % c; // 36 -> 24 -> 12 -> 36
             redraw();
-        } else if (A5000Keys.isMovie(sc)) {
+        } else if (SonyKeys.isMovie(sc)) {
             toggleFavorite();
-        } else if (A5000Keys.isEnter(keyCode, sc)) {
+        } else if (SonyKeys.isEnter(keyCode, sc)) {
             if (n == 0) return;
             if (hasRoll()) {
                 goRoll(true, true); // rewind first, then load the selected film
@@ -1095,20 +1110,20 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void handleRollKey(int keyCode, int sc, int rep) {
         if (rep != 0) return;
         if (uiModel.sheetOpen) {
-            if (A5000Keys.isEnter(keyCode, sc)) {
+            if (SonyKeys.isEnter(keyCode, sc)) {
                 beginRewind();
-            } else if (A5000Keys.isMenu(keyCode, sc)) {
+            } else if (SonyKeys.isMenu(keyCode, sc)) {
                 closeSheet();
             }
             return;
         }
-        if (A5000Keys.isEnter(keyCode, sc)) {
+        if (SonyKeys.isEnter(keyCode, sc)) {
             if (hasRoll()) {
                 uiModel.sheetOpen = true;
                 uiModel.sheetThenLoad = false;
                 redraw();
             }
-        } else if (A5000Keys.isMenu(keyCode, sc) || A5000Keys.isPlayback(keyCode, sc)) {
+        } else if (SonyKeys.isMenu(keyCode, sc) || SonyKeys.isPlayback(keyCode, sc)) {
             leaveRoll();
         }
     }
@@ -1184,26 +1199,26 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleSettingsKey(int keyCode, int sc, int rep) {
         int n = Settings.ROWS;
-        if (A5000Keys.isUp(keyCode, sc)) {
+        if (SonyKeys.isUp(keyCode, sc)) {
             moveSettings((uiModel.settingsCursor + n - 1) % n);
             return;
         }
-        if (A5000Keys.isDown(keyCode, sc)) {
+        if (SonyKeys.isDown(keyCode, sc)) {
             moveSettings((uiModel.settingsCursor + 1) % n);
             return;
         }
         int dir = 0;
-        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isDialPrev(sc)) dir = -1;
-        else if (A5000Keys.isRight(keyCode, sc) || A5000Keys.isDialNext(sc)) dir = 1;
-        else if (rep == 0 && A5000Keys.isEnter(keyCode, sc)) dir = 1;
-        else if (rep == 0 && A5000Keys.isMenu(keyCode, sc)) {
+        if (SonyKeys.isLeft(keyCode, sc) || SonyKeys.isDialPrev(sc)) dir = -1;
+        else if (SonyKeys.isRight(keyCode, sc) || SonyKeys.isDialNext(sc)) dir = 1;
+        else if (rep == 0 && SonyKeys.isEnter(keyCode, sc)) dir = 1;
+        else if (rep == 0 && SonyKeys.isMenu(keyCode, sc)) {
             goHome();
             return;
         }
         if (dir == 0) return;
         int row = uiModel.settingsCursor;
         if (row == Settings.ABOUT || row == Settings.SUPPORT) {
-            if (rep == 0 && A5000Keys.isEnter(keyCode, sc)) openSupport();
+            if (rep == 0 && SonyKeys.isEnter(keyCode, sc)) openSupport();
             return;
         }
         if (row == Settings.MODE) {
@@ -1249,21 +1264,21 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     // ---- SHOOTING
 
     private void handleShootingKey(int keyCode, int sc, int rep) {
-        boolean dialPrev = A5000Keys.isDialPrev(sc);
-        boolean dialNext = A5000Keys.isDialNext(sc);
+        boolean dialPrev = SonyKeys.isDialPrev(sc);
+        boolean dialNext = SonyKeys.isDialNext(sc);
         if (dialPrev || dialNext) {
             adjustFocusedSlot(dialNext ? 1 : -1);
             return;
         }
         if (rep != 0) return;
-        if (A5000Keys.isMovie(sc)) {
+        if (SonyKeys.isMovie(sc)) {
             int next = ExposureModel.nextMode(uiModel.expMode);
             changeMode(next, true);
             return;
         }
-        if (A5000Keys.isLeft(keyCode, sc) || A5000Keys.isRight(keyCode, sc)) {
+        if (SonyKeys.isLeft(keyCode, sc) || SonyKeys.isRight(keyCode, sc)) {
             if (!exposureUsable()) return;
-            int dir = A5000Keys.isRight(keyCode, sc) ? 1 : -1;
+            int dir = SonyKeys.isRight(keyCode, sc) ? 1 : -1;
             int slot = ExposureModel.moveSlot(uiModel.expMode, uiModel.focusSlot, dir, uiModel.apertureKnown);
             if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
                 // the ISO belongs to the film: step over it
@@ -1275,7 +1290,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             redraw();
             return;
         }
-        if (A5000Keys.isDown(keyCode, sc)) {
+        if (SonyKeys.isDown(keyCode, sc)) {
             if (!exposureUsable()) return;
             uiModel.focusSlot = ExposureModel.downToggle(uiModel.expMode, uiModel.focusSlot, uiModel.apertureKnown);
             popExposurePill();
@@ -1283,14 +1298,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         if (saving) return;
-        if (A5000Keys.isUp(keyCode, sc)) {
+        if (SonyKeys.isUp(keyCode, sc)) {
             cycleHud();
-        } else if (A5000Keys.isMenu(keyCode, sc)) {
+        } else if (SonyKeys.isMenu(keyCode, sc)) {
             goHome();
-        } else if (A5000Keys.isEnter(keyCode, sc)) {
+        } else if (SonyKeys.isEnter(keyCode, sc)) {
             if (hasRoll() && storeState.activeRoll.isFull()) goRoll(true, false);
             else goHome();
-        } else if (A5000Keys.isPlayback(keyCode, sc)) {
+        } else if (SonyKeys.isPlayback(keyCode, sc)) {
             goRoll(false, false);
         }
     }

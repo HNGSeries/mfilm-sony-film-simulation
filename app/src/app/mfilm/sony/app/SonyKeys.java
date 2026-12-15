@@ -3,11 +3,17 @@ package app.mfilm.sony.app;
 import android.view.KeyEvent;
 
 /**
- * Physical key mapping verified across all 14 buttons on Sony A5000 firmware 1.10 (probe 0.1.1-0.2.0).
- * No Fn key is assumed (A5000 has none). Standard Android DPAD/BACK/MENU keyCodes are also accepted
- * so the app can be navigated on the Android emulator.
+ * Physical key mapping for Sony PMCA cameras. Scan codes are the firmware's ScalarInput constants
+ * (ma1co/OpenMemories-Framework stubs), the same on every body; all 14 buttons were verified on the
+ * A5000 firmware 1.10 (probe 0.1.1-0.2.0).
+ *
+ * Bodies with more than one dial (a6000, a6300, a6500 have a top control dial besides the rear wheel)
+ * send dial 2 (and maybe dial 3); every dial does what the A5000's one wheel does. Keys M-Film does not
+ * use (Fn, C1-C3, AEL, the mode dial ...) are swallowed by the Activity and the first press of each is
+ * written to MFILM.LOG, so a new body's buttons can be read from the log.
+ * Standard Android DPAD/BACK/MENU keyCodes are also accepted so the app can be navigated on the emulator.
  */
-final class A5000Keys {
+final class SonyKeys {
     static final int SC_UP = 103;
     static final int SC_DOWN = 108;
     static final int SC_LEFT = 105;
@@ -21,10 +27,27 @@ final class A5000Keys {
     static final int SC_S2 = 518;
     static final int SC_DIAL_CW = 525;
     static final int SC_DIAL_CCW = 526;
+    static final int SC_DIAL2_CW = 528;
+    static final int SC_DIAL2_CCW = 529;
+    static final int SC_DIAL3_CW = 635;
+    static final int SC_DIAL3_CCW = 634;
     static final int SC_DELETE = 595;
     static final int SC_PLAYBACK = 207;
 
-    private A5000Keys() {}
+    private SonyKeys() {}
+
+    /** True for every scan code M-Film acts on; others are only logged. */
+    static boolean isUsed(int sc) {
+        switch (sc) {
+            case SC_UP: case SC_DOWN: case SC_LEFT: case SC_RIGHT: case SC_ENTER: case SC_MENU:
+            case SC_SK2: case SC_MOVIE: case SC_S1: case SC_S1_2: case SC_S2:
+            case SC_DIAL_CW: case SC_DIAL_CCW: case SC_DIAL2_CW: case SC_DIAL2_CCW:
+            case SC_DIAL3_CW: case SC_DIAL3_CCW: case SC_DELETE: case SC_PLAYBACK:
+                return true;
+            default:
+                return false;
+        }
+    }
 
     static boolean isUp(int keyCode, int sc) {
         return sc == SC_UP || keyCode == KeyEvent.KEYCODE_DPAD_UP;
@@ -43,11 +66,11 @@ final class A5000Keys {
     }
 
     static boolean isDialPrev(int sc) {
-        return sc == SC_DIAL_CCW;
+        return sc == SC_DIAL_CCW || sc == SC_DIAL2_CCW || sc == SC_DIAL3_CCW;
     }
 
     static boolean isDialNext(int sc) {
-        return sc == SC_DIAL_CW;
+        return sc == SC_DIAL_CW || sc == SC_DIAL2_CW || sc == SC_DIAL3_CW;
     }
 
     static boolean isEnter(int keyCode, int sc) {

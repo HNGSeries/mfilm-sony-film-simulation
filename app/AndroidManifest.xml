@@ -1,10 +1,10 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- M-Film for Sony PMCA cameras (tested target: A5000, Android 2.3.7 / API 10).
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M-Film for Sony PMCA cameras (tested: A5000; built for a5100, a6000, a6300, a6500; Android 2.3.7 / API 10).
      Separate package from app.mfilm.sony.probe so the probe can stay installed or be removed cleanly.
      No auto-launch or BOOT_COMPLETED receivers (per scope Out list / PAN65 safety rule). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.mfilm.sony"
-    android:versionCode="103"
+    android:versionCode="111"
     android:versionName="0.1.3-beta">
 
     <uses-permission android:name="android.permission.CAMERA" />

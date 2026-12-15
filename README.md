@@ -1,6 +1,21 @@
 # M-Film for Sony (PlayMemories Camera Apps bodies)
 
-First target body: **Sony a5000 (ILCE-5000)**. Current app build: **0.1.3 beta** (see `docs/a5000-mfilm-0.1.3-beta-th.md`; 0.1.0 beta ran on a real a5000, 0.1.1 to 0.1.3 not yet).
+Current app build: **0.1.3 Beta** (one version number for every body; this build adds the group 1 bodies below to the first 0.1.3 Beta, which was A5000 only).
+
+## Supported cameras
+
+| Body | Model name | Status |
+|---|---|---|
+| Sony a5000 | ILCE-5000 | Runs on the real camera (beta builds) |
+| Sony a5100 | ILCE-5100 | Built for it; not yet run on a real camera |
+| Sony a6000 | ILCE-6000 | Built for it; not yet run on a real camera |
+| Sony a6300 | ILCE-6300 | Built for it; not yet run on a real camera |
+| Sony a6500 | ILCE-6500 | Built for it; not yet run on a real camera |
+
+All five run the same APK. The four group 1 bodies are expected to share the a5000's PlayMemories Camera Apps platform, firmware calls and ARW2 raw format (not yet confirmed on a real body: the `camera:` line in `MFILM.LOG` will show it).
+What differs per body is in two places: `CameraColor.camXyzFor` (colour matrix, from LibRaw) and
+`app/.../CameraBody` (reads the model and the active display, logs them to `MFILM/MFILM.LOG`).
+Any other PlayMemories body still starts, with an "UNTESTED CAMERA" warning. Test guide: `docs/group1-test-th.md`.
 
 ## What is here
 
@@ -42,11 +57,17 @@ The signing key is a local test key created on first build in `%USERPROFILE%\.mf
 - Emulator (Android 14, x86_64): probe runs end to end on the sample ARW; preview and JPEG look correct.
 - Real a5000, probe 0.1.0 (firmware 1.10): runs to DONE. Java heap max 24MB, card write 3.2 MB/s, raw strip read 9.7 MB/s, ARW parse OK. Every bitmap failed with OOM (no JPEG), most likely because the 14MB alloc test ran first and the heap footprint did not shrink. 0.1.1 moves that test to the end and logs the footprint to check this.
 - Real a5000, probe 0.1.1: **not tested yet**. Develop time, display colour depth and named key codes are still open.
+- PC, 0.1.3 Beta with group 1 bodies (2026-12-15): core tests 13/13 with the a5000 sample (9/9 without it), roll tests 27/27 + Darkrooms check pass. Six public sample ARW files from
+  raw.pixls.us (a5100, a6000, two a6300, two a6500) all parse as ARW2, crop to 6000x4000 and develop through the
+  in-camera darkroom with a 16 MB Java heap, with the body's own colour matrix.
 
 ## Known limits
 
-- Only ARW2 (compressed, 8 bits/pixel) is decoded. Uncompressed ARW and lossless (ARW 4/5) from newer bodies are not.
-- Colour matrix and crop table only have the ILCE-5000 entry; other bodies fall back to identity colour and a generic crop.
+- Only ARW2 (compressed, 8 bits/pixel) is decoded. Uncompressed ARW and lossless (ARW 4/5) from newer bodies are not:
+  if a body's menu offers a RAW file type, keep it on "Compressed".
+- Colour matrices: ILCE-5000/5100/6000 and ILCE-6300/6500 (LibRaw). Other bodies fall back to identity colour.
+- The app draws for the 16:9 LCD. On the a6000/a6300/a6500 viewfinder the picture may look narrower; use the LCD
+  until this is checked on a real body.
 - White level uses the camera tag (15360 on the a5000); LibRaw uses 16383. To be decided with real shots.
 - Bayer handling assumes an RGGB pattern with an even crop origin.
 

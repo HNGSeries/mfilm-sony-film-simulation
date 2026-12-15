@@ -1,0 +1,108 @@
+package app.mfilm.sony.app;
+
+import java.lang.reflect.Method;
+import java.util.Locale;
+
+/**
+ * Which Sony body M-Film runs on, read from the firmware (com.sony.scalar.sysutil.ScalarProperties, the
+ * same keys probe 0.1.0 logged on the A5000: model.name, version.platform), and which display shows the
+ * app (com.sony.scalar.hardware.avio.DisplayManager: getActiveDevice, getDeviceInfo().aspect/res_w/res_h).
+ * Sony's classes are reached by reflection, so the app also runs where they are missing.
+ *
+ * SUPPORTED lists the bodies M-Film is built for: the A5000 (tested) and the APS-C bodies of the same
+ * processor family (a5100, a6000, a6300, a6500). Any other model still runs, with a warning once at start.
+ */
+final class CameraBody {
+    static final String[] SUPPORTED = {"ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500"};
+
+    final String model;
+    final String platform;
+    final String firmware;
+    /** "PANEL", "FINDER", "HDMI" ... or "?" when the firmware does not say. */
+    final String display;
+    /** DisplayManager aspect: 1 = 3:2, 2 = 16:9, 3 = 4:3; 0 when unknown. */
+    final int displayAspect;
+    final int displayW;
+    final int displayH;
+
+    private CameraBody(String model, String platform, String firmware, String display, int aspect, int w, int h) {
+        this.model = model;
+        this.platform = platform;
+        this.firmware = firmware;
+        this.display = display;
+        this.displayAspect = aspect;
+        this.displayW = w;
+        this.displayH = h;
+    }
+
+    static CameraBody read() {
+        String model = scalar("model.name");
+        String platform = scalar("version.platform");
+        String firmware = "?";
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.sysutil.ScalarProperties");
+            firmware = String.valueOf(c.getMethod("getFirmwareVersion").invoke(null));
+        } catch (Throwable ignored) {
+            // not a Sony camera
+        }
+        String display = "?";
+        int aspect = 0, w = 0, h = 0;
+        Object dm = null;
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.hardware.avio.DisplayManager");
+            dm = c.newInstance();
+            Object id = c.getMethod("getActiveDevice").invoke(dm);
+            if (id != null) {
+                display = String.valueOf(id).replace("DEVICE_ID_", "");
+                Object info = c.getMethod("getDeviceInfo", String.class).invoke(dm, id);
+                if (info != null) {
+                    aspect = info.getClass().getField("aspect").getInt(info);
+                    w = info.getClass().getField("res_w").getInt(info);
+                    h = info.getClass().getField("res_h").getInt(info);
+                }
+            }
+        } catch (Throwable ignored) {
+            // older firmware or not a Sony camera: the log says "?"
+        } finally {
+            if (dm != null) {
+                try {
+                    dm.getClass().getMethod("finish").invoke(dm);
+                } catch (Throwable ignored) {
+                    // no finish() on this firmware
+                }
+            }
+        }
+        return new CameraBody(model, platform, firmware, display, aspect, w, h);
+    }
+
+    boolean supported() {
+        String m = model.trim().toUpperCase(Locale.US);
+        for (String s : SUPPORTED) {
+            if (s.equals(m)) return true;
+        }
+        return false;
+    }
+
+    /** Short form for Settings > About, e.g. "ILCE-6000 fw 3.21". */
+    String about() {
+        return model + " fw " + firmware;
+    }
+
+    /** One line for MFILM.LOG. */
+    String describe() {
+        return "camera: model=" + model + " platform=" + platform + " firmware=" + firmware
+                + " supported=" + supported() + " display=" + display + " aspect=" + displayAspect
+                + " (1 3:2, 2 16:9, 3 4:3) res=" + displayW + "x" + displayH;
+    }
+
+    private static String scalar(String key) {
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.sysutil.ScalarProperties");
+            Method m = c.getMethod("getString", String.class);
+            Object v = m.invoke(null, key);
+            return v == null ? "?" : String.valueOf(v);
+        } catch (Throwable e) {
+            return "?";
+        }
+    }
+}

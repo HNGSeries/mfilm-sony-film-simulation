@@ -18,12 +18,20 @@ public final class CameraColor {
     private CameraColor() {
     }
 
-    /** Returns the XYZ->camera matrix for a model, or null when we do not have one yet. */
+    /**
+     * Returns the XYZ->camera matrix for a model, or null when we do not have one yet.
+     * Values from LibRaw src/tables/colordata.cpp: ILCE-5000, ILCE-5100 and ILCE-6000 share LibRaw's
+     * "ILCE-" entry ("same CMs: ILCE-3000, ILCE-5000, ILCE-5100, ILCE-6000, ILCE-QX1"); ILCE-6300 and
+     * ILCE-6500 have their own (identical) entries.
+     */
     public static int[] camXyzFor(String model) {
         if (model == null) return null;
         String m = model.trim().toUpperCase();
-        if (m.equals("ILCE-5000")) {
+        if (m.equals("ILCE-5000") || m.equals("ILCE-5100") || m.equals("ILCE-6000")) {
             return new int[] {5991, -1456, -455, -4764, 12135, 2980, -707, 1425, 6701};
+        }
+        if (m.equals("ILCE-6300") || m.equals("ILCE-6500")) {
+            return new int[] {5973, -1695, -419, -3826, 11797, 2293, -639, 1398, 5789};
         }
         return null;
     }

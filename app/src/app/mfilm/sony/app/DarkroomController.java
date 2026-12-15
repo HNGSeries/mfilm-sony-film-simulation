@@ -174,18 +174,18 @@ final class DarkroomController {
                     // ENTER rests the screen a step further (dim, off, lit); any other key lights it again.
                     // TRASH (stop) is handled in back().
                     int level = a.panel.level();
-                    if (A5000Keys.isEnter(keyCode, sc)) rest(level == PanelPower.OFF ? PanelPower.ON : level + 1);
+                    if (SonyKeys.isEnter(keyCode, sc)) rest(level == PanelPower.OFF ? PanelPower.ON : level + 1);
                     else if (level != PanelPower.ON) rest(PanelPower.ON);
                     return;
                 }
-                if (A5000Keys.isEnter(keyCode, sc) || A5000Keys.isPlayback(keyCode, sc)) {
+                if (SonyKeys.isEnter(keyCode, sc) || SonyKeys.isPlayback(keyCode, sc)) {
                     if (devRoll != null) showPrints(devRoll);
-                } else if (A5000Keys.isMenu(keyCode, sc)) {
+                } else if (SonyKeys.isMenu(keyCode, sc)) {
                     open();
                 }
                 break;
             case MFilmOverlayView.SCREEN_PRINTS:
-                if (rep == 0 && (A5000Keys.isPlayback(keyCode, sc) || A5000Keys.isMenu(keyCode, sc))) open();
+                if (rep == 0 && (SonyKeys.isPlayback(keyCode, sc) || SonyKeys.isMenu(keyCode, sc))) open();
                 else viewer.key(keyCode, sc, rep);
                 break;
             default:
@@ -227,8 +227,8 @@ final class DarkroomController {
 
     private void listKey(int keyCode, int sc, int rep) {
         int n = m.darkRolls != null ? m.darkRolls.size() : 0;
-        if (!A5000Keys.isMovie(sc)) againAsked = -1;
-        if (A5000Keys.isUp(keyCode, sc) || A5000Keys.isDialPrev(sc)) {
+        if (!SonyKeys.isMovie(sc)) againAsked = -1;
+        if (SonyKeys.isUp(keyCode, sc) || SonyKeys.isDialPrev(sc)) {
             if (n > 0 && m.darkCursor > 0) {
                 m.darkCursor--;
                 scrollToCursor();
@@ -236,7 +236,7 @@ final class DarkroomController {
             }
             return;
         }
-        if (A5000Keys.isDown(keyCode, sc) || A5000Keys.isDialNext(sc)) {
+        if (SonyKeys.isDown(keyCode, sc) || SonyKeys.isDialNext(sc)) {
             if (n > 0 && m.darkCursor < n - 1) {
                 m.darkCursor++;
                 scrollToCursor();
@@ -246,11 +246,11 @@ final class DarkroomController {
         }
         if (rep != 0) return;
         MFilmOverlayView.DarkRoll d = selected();
-        if (A5000Keys.isEnter(keyCode, sc)) {
+        if (SonyKeys.isEnter(keyCode, sc)) {
             if (d == null) return;
             if (d.statusKind == 2) showPrints(d);
             else startDevelop(d, false);
-        } else if (A5000Keys.isMovie(sc)) {
+        } else if (SonyKeys.isMovie(sc)) {
             if (d == null) return;
             if (d.prints == 0) {
                 startDevelop(d, false);
@@ -263,11 +263,11 @@ final class DarkroomController {
                 againAsked = -1;
                 startDevelop(d, true);
             }
-        } else if (A5000Keys.isPlayback(keyCode, sc)) {
+        } else if (SonyKeys.isPlayback(keyCode, sc)) {
             if (d == null) return;
             if (d.prints > 0) showPrints(d);
             else say("No prints of Roll " + d.roll.rollId() + " yet: ENTER develops it");
-        } else if (A5000Keys.isMenu(keyCode, sc)) {
+        } else if (SonyKeys.isMenu(keyCode, sc)) {
             listSeq++;
             a.goHome();
         }
