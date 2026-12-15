@@ -27,6 +27,7 @@ import app.mfilm.sony.roll.DcimScanner;
 import app.mfilm.sony.roll.ExposureModel;
 import app.mfilm.sony.roll.Favorites;
 import app.mfilm.sony.roll.FilmCatalog;
+import app.mfilm.sony.roll.KeyMap;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
 
@@ -198,6 +199,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("======== M-Film " + VERSION + " launch ========");
         logger.info("ui font: " + overlay.fontState());
         body = CameraBody.read();
+        Settings.showCustomControls(body.hasCustomControls());
         try {
             android.view.Display disp = getWindowManager().getDefaultDisplay();
             int pf = disp.getPixelFormat();
@@ -647,7 +649,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         int sc = event.getScanCode();
         int rep = event.getRepeatCount();
         if (rep == 0 && sc != 0 && !SonyKeys.isUsed(sc) && loggedKeys.size() < 32 && loggedKeys.add(sc)) {
-            logger.info("key: unused scanCode=" + sc + " keyCode=" + keyCode);
+            logger.info("key: extra scanCode=" + sc + " keyCode=" + keyCode);
         }
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
@@ -1198,7 +1200,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     // ---- SETTINGS
 
     private void handleSettingsKey(int keyCode, int sc, int rep) {
-        int n = Settings.ROWS;
+        int n = Settings.count();       // settingsCursor is a place in the shown list, not a row number
         if (SonyKeys.isUp(keyCode, sc)) {
             moveSettings((uiModel.settingsCursor + n - 1) % n);
             return;
@@ -1216,7 +1218,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         if (dir == 0) return;
-        int row = uiModel.settingsCursor;
+        int row = Settings.rowAt(uiModel.settingsCursor);
         if (row == Settings.ABOUT || row == Settings.SUPPORT) {
             if (rep == 0 && SonyKeys.isEnter(keyCode, sc)) openSupport();
             return;
@@ -1238,11 +1240,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
     }
 
-    private void moveSettings(int row) {
-        uiModel.settingsCursor = row;
-        if (row < uiModel.settingsTop) uiModel.settingsTop = row;
-        if (row >= uiModel.settingsTop + MFilmOverlayView.SETTINGS_VISIBLE) {
-            uiModel.settingsTop = row - MFilmOverlayView.SETTINGS_VISIBLE + 1;
+    private void moveSettings(int pos) {
+        uiModel.settingsCursor = pos;
+        if (pos < uiModel.settingsTop) uiModel.settingsTop = pos;
+        if (pos >= uiModel.settingsTop + MFilmOverlayView.SETTINGS_VISIBLE) {
+            uiModel.settingsTop = pos - MFilmOverlayView.SETTINGS_VISIBLE + 1;
         }
         redraw();
     }
@@ -1267,27 +1269,24 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         boolean dialPrev = SonyKeys.isDialPrev(sc);
         boolean dialNext = SonyKeys.isDialNext(sc);
         if (dialPrev || dialNext) {
-            adjustFocusedSlot(dialNext ? 1 : -1);
+            int dialRow = SonyKeys.dialRow(sc);
+            if (dialRow >= 0) turnCustomDial(dialRow, dialNext ? 1 : -1);
+            else adjustFocusedSlot(dialNext ? 1 : -1);
             return;
         }
         if (rep != 0) return;
+        int buttonRow = SonyKeys.buttonRow(sc);
+        if (buttonRow >= 0) {
+            pressCustomButton(buttonRow);
+            return;
+        }
         if (SonyKeys.isMovie(sc)) {
             int next = ExposureModel.nextMode(uiModel.expMode);
             changeMode(next, true);
             return;
         }
         if (SonyKeys.isLeft(keyCode, sc) || SonyKeys.isRight(keyCode, sc)) {
-            if (!exposureUsable()) return;
-            int dir = SonyKeys.isRight(keyCode, sc) ? 1 : -1;
-            int slot = ExposureModel.moveSlot(uiModel.expMode, uiModel.focusSlot, dir, uiModel.apertureKnown);
-            if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
-                // the ISO belongs to the film: step over it
-                slot = ExposureModel.moveSlot(uiModel.expMode, slot, dir, uiModel.apertureKnown);
-                if (slot == ExposureModel.SLOT_ISO) slot = uiModel.focusSlot;
-            }
-            uiModel.focusSlot = slot;
-            popExposurePill();
-            redraw();
+            moveFocus(SonyKeys.isRight(keyCode, sc) ? 1 : -1);
             return;
         }
         if (SonyKeys.isDown(keyCode, sc)) {
@@ -1347,6 +1346,82 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (!exposureUsable()) return;
         int slot = ExposureModel.sanitizeSlot(uiModel.expMode, uiModel.focusSlot, uiModel.apertureKnown);
         uiModel.focusSlot = slot;
+        stepSlot(slot, dir);
+    }
+
+    /**
+     * Dial 2 or 3 while shooting, as set in Settings: the selected value (as the main wheel), always one
+     * value (the selection stays where it is), or nothing.
+     */
+    private void turnCustomDial(int row, int dir) {
+        int choice = Settings.get(storeState, row);
+        if (choice == KeyMap.DIAL_OFF) return;
+        if (choice == KeyMap.DIAL_SELECTED) {
+            adjustFocusedSlot(dir);
+            return;
+        }
+        if (!exposureUsable()) return;
+        int slot = KeyMap.dialSlot(choice, uiModel.expMode, uiModel.focusSlot, uiModel.apertureKnown);
+        if (slot == ExposureModel.SLOT_NONE) {
+            showBanner(KeyMap.notInMode(KeyMap.fixedDialSlot(choice), uiModel.expMode, uiModel.apertureKnown),
+                    MFilmOverlayView.BANNER_INFO, 1500);
+            return;
+        }
+        stepSlot(slot, dir);
+    }
+
+    /** C1, C2, C3, AEL or Fn pressed while shooting, as set in Settings. */
+    private void pressCustomButton(int row) {
+        int choice = Settings.get(storeState, row);
+        switch (choice) {
+            case KeyMap.BTN_OFF:
+                return;
+            case KeyMap.BTN_NEXT:
+                moveFocus(1);
+                return;
+            case KeyMap.BTN_MODE:
+                changeMode(ExposureModel.nextMode(uiModel.expMode), true);
+                return;
+            case KeyMap.BTN_HUD:
+                if (!saving) cycleHud();
+                return;
+            case KeyMap.BTN_ROLL:
+                if (!saving) goRoll(false, false);
+                return;
+            default:
+                break;
+        }
+        int slot = KeyMap.buttonSlot(choice);
+        if (slot == ExposureModel.SLOT_NONE || !exposureUsable()) return;
+        if (!ExposureModel.slotAvailable(uiModel.expMode, slot, uiModel.apertureKnown)) {
+            showBanner(KeyMap.notInMode(slot, uiModel.expMode, uiModel.apertureKnown), MFilmOverlayView.BANNER_INFO, 1500);
+            return;
+        }
+        if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
+            showBanner("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)", MFilmOverlayView.BANNER_INFO, 1800);
+            return;
+        }
+        uiModel.focusSlot = slot;
+        popExposurePill();
+        redraw();
+    }
+
+    /** LEFT / RIGHT while shooting: the selection moves to the previous or next value this mode lets you set. */
+    private void moveFocus(int dir) {
+        if (!exposureUsable()) return;
+        int slot = ExposureModel.moveSlot(uiModel.expMode, uiModel.focusSlot, dir, uiModel.apertureKnown);
+        if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
+            // the ISO belongs to the film: step over it
+            slot = ExposureModel.moveSlot(uiModel.expMode, slot, dir, uiModel.apertureKnown);
+            if (slot == ExposureModel.SLOT_ISO) slot = uiModel.focusSlot;
+        }
+        uiModel.focusSlot = slot;
+        popExposurePill();
+        redraw();
+    }
+
+    /** One click of a value in the camera (exposureUsable() already checked). */
+    private void stepSlot(int slot, int dir) {
         switch (slot) {
             case ExposureModel.SLOT_SS:
                 camera.stepShutter(dir);

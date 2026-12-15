@@ -8,9 +8,10 @@ import android.view.KeyEvent;
  * A5000 firmware 1.10 (probe 0.1.1-0.2.0).
  *
  * Bodies with more than one dial (a6000, a6300, a6500 have a top control dial besides the rear wheel)
- * send dial 2 (and maybe dial 3); every dial does what the A5000's one wheel does. Keys M-Film does not
- * use (Fn, C1-C3, AEL, the mode dial ...) are swallowed by the Activity and the first press of each is
- * written to MFILM.LOG, so a new body's buttons can be read from the log.
+ * send dial 2 (and maybe dial 3). Everywhere but the shooting screen every dial does what the A5000's one
+ * wheel does; while shooting, dial 2 and 3 and the C1-C3, AEL and Fn buttons do what the photographer set
+ * in Settings (KeyMap). The first press of every key besides the A5000's own is written to MFILM.LOG, so
+ * a new body's buttons can be read from the log; all keys are swallowed by the Activity.
  * Standard Android DPAD/BACK/MENU keyCodes are also accepted so the app can be navigated on the emulator.
  */
 final class SonyKeys {
@@ -33,19 +34,43 @@ final class SonyKeys {
     static final int SC_DIAL3_CCW = 634;
     static final int SC_DELETE = 595;
     static final int SC_PLAYBACK = 207;
+    // the bigger bodies' extra buttons: what they do while shooting is set in Settings
+    static final int SC_FN = 520;
+    static final int SC_AEL = 532;
+    static final int SC_C1 = 622;
+    static final int SC_C2 = 623;
+    static final int SC_C3 = 659;
 
     private SonyKeys() {}
 
-    /** True for every scan code M-Film acts on; others are only logged. */
+    /** True for the scan codes of the keys every body has, which M-Film always uses; others are logged once. */
     static boolean isUsed(int sc) {
         switch (sc) {
             case SC_UP: case SC_DOWN: case SC_LEFT: case SC_RIGHT: case SC_ENTER: case SC_MENU:
             case SC_SK2: case SC_MOVIE: case SC_S1: case SC_S1_2: case SC_S2:
-            case SC_DIAL_CW: case SC_DIAL_CCW: case SC_DIAL2_CW: case SC_DIAL2_CCW:
-            case SC_DIAL3_CW: case SC_DIAL3_CCW: case SC_DELETE: case SC_PLAYBACK:
+            case SC_DIAL_CW: case SC_DIAL_CCW: case SC_DELETE: case SC_PLAYBACK:
                 return true;
             default:
                 return false;
+        }
+    }
+
+    /** The Settings row of the dial this scan code turns (dial 2 or 3), or -1 for the main wheel and other keys. */
+    static int dialRow(int sc) {
+        if (sc == SC_DIAL2_CW || sc == SC_DIAL2_CCW) return Settings.DIAL2;
+        if (sc == SC_DIAL3_CW || sc == SC_DIAL3_CCW) return Settings.DIAL3;
+        return -1;
+    }
+
+    /** The Settings row of a custom button (C1, C2, C3, AEL, Fn), or -1. */
+    static int buttonRow(int sc) {
+        switch (sc) {
+            case SC_C1: return Settings.KEY_C1;
+            case SC_C2: return Settings.KEY_C2;
+            case SC_C3: return Settings.KEY_C3;
+            case SC_AEL: return Settings.KEY_AEL;
+            case SC_FN: return Settings.KEY_FN;
+            default: return -1;
         }
     }
 

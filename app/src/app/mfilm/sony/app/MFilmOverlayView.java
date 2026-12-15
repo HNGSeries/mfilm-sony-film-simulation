@@ -902,12 +902,12 @@ final class MFilmOverlayView extends View {
             t = ScenePainter.GLOW_T;
             r = ScenePainter.GLOW_R;
             b = ScenePainter.GLOW_B;
-        } else if (m.screen == SCREEN_SETTINGS && settingsScene(m.settingsCursor)) {
+        } else if (m.screen == SCREEN_SETTINGS && settingsScene(Settings.rowAt(m.settingsCursor))) {
             l = 552f;       // the viewfinder preview's sky
             t = 164f;
             r = 814f;
             b = 320f;
-        } else if (m.screen == SCREEN_SETTINGS && m.settingsCursor == Settings.SCREEN) {
+        } else if (m.screen == SCREEN_SETTINGS && Settings.rowAt(m.settingsCursor) == Settings.SCREEN) {
             l = 552f;       // the ramp the choice is judged by
             t = 280f;
             r = 814f;
@@ -2086,21 +2086,23 @@ final class MFilmOverlayView extends View {
     }
 
     void drawSettings(Canvas c) {
-        int cur = clamp(m.settingsCursor, 0, Settings.ROWS - 1);
-        int top = clamp(m.settingsTop, 0, Settings.ROWS - SETTINGS_VISIBLE);
+        int n = Settings.count();
+        int curPos = clamp(m.settingsCursor, 0, n - 1);
+        int top = clamp(m.settingsTop, 0, Math.max(0, n - SETTINGS_VISIBLE));
+        int cur = Settings.rowAt(curPos);
         if (bgPart()) {
             c.drawColor(cBg);
             drawTopBar(c, "SETTINGS");
             text(30f, C_TEXT, true);
             c.drawText("Settings", 24f, 90f, tp);
             text(15f, C_TEXT3, true);
-            tracked(c, (cur + 1) + " / " + Settings.ROWS, 508f, 88f, 2f, 2);
+            tracked(c, (curPos + 1) + " / " + n, 508f, 88f, 2f, 2);
             drawSettingsPanel(c, cur);
             drawHints(c, cur == Settings.ABOUT || cur == Settings.SUPPORT ? hintsSettingsOpen : hintsSettings);
         }
         if (!fgPart()) return;
 
-        float selTarget = SET_Y0 + (cur - top) * SET_PITCH;
+        float selTarget = SET_Y0 + (curPos - top) * SET_PITCH;
         if (!setSelValid || tSetSel == 0L) setFromY = selTarget;
         float pSel = prog(tSetSel, 180);
         if (pSel < 1f) animArea(20f, 100f, 514f, 432f);
@@ -2108,8 +2110,8 @@ final class MFilmOverlayView extends View {
         setSelValid = true;
         roundRect(c, 24f, setSelY, 510f, setSelY + 40f, 10f, C_PANEL_HI);
         rectFill(c, 24f, setSelY + 7f, 28f, setSelY + 33f, C_AMBER);
-        for (int i = 0; i < SETTINGS_VISIBLE && top + i < Settings.ROWS; i++) {
-            int row = top + i;
+        for (int i = 0; i < SETTINGS_VISIBLE && top + i < n; i++) {
+            int row = Settings.rowAt(top + i);
             float y = SET_Y0 + i * SET_PITCH;
             boolean sel = row == cur;
             boolean info = Settings.isInfo(row);
@@ -2128,7 +2130,7 @@ final class MFilmOverlayView extends View {
         }
         // more rows above or below
         if (top > 0) triangle(c, 267f, 103f, 10f, UP, C_TEXT3);
-        if (top + SETTINGS_VISIBLE < Settings.ROWS) triangle(c, 267f, 426f, 10f, DOWN, C_TEXT3);
+        if (top + SETTINGS_VISIBLE < n) triangle(c, 267f, 426f, 10f, DOWN, C_TEXT3);
     }
 
     /** The card beside the list: what the selected row is, as a picture or a big value, and two lines of help. */

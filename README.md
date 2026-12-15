@@ -17,6 +17,14 @@ What differs per body is in two places: `CameraColor.camXyzFor` (colour matrix, 
 `app/.../CameraBody` (reads the model and the active display, logs them to `MFILM/MFILM.LOG`).
 Any other PlayMemories body still starts, with an "UNTESTED CAMERA" warning. Test guide: `docs/group1-test-th.md`.
 
+**Custom controls.** On bodies with more controls than the a5000, Settings has seven extra rows
+(Second dial, Third dial, C1, C2, C3, AEL, Fn button) that set what each does on the shooting screen:
+a dial turns the selected value, always one value (shutter, aperture, ISO, exp. comp) or nothing; a button
+selects a value for the dials, moves to the next value, steps the shooting mode, steps the viewfinder style
+or opens the roll. The rules are pure Java in `roll/KeyMap` (unit-tested); the rows are hidden on the a5000.
+The scan codes of Fn/AEL/C1-C3 come from the OpenMemories ScalarInput constants and are not yet confirmed
+on a real body; the first press of every key the a5000 does not have is logged as `key: extra`.
+
 ## What is here
 
 | Path | What |

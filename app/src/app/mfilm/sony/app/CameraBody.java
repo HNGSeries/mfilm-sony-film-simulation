@@ -83,6 +83,14 @@ final class CameraBody {
         return false;
     }
 
+    /**
+     * False only on the A5000, whose 14 keys were all read on the camera (one wheel, no C1-C3, AEL or Fn):
+     * there the custom control rows are left out of Settings. Every other body shows them.
+     */
+    boolean hasCustomControls() {
+        return !"ILCE-5000".equals(model.trim().toUpperCase(Locale.US));
+    }
+
     /** Short form for Settings > About, e.g. "ILCE-6000 fw 3.21". */
     String about() {
         return model + " fw " + firmware;
