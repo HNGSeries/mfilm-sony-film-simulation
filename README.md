@@ -12,7 +12,7 @@ Current app build: **0.1.3 Beta** (one version number for every body; this build
 | Sony a6300 | ILCE-6300 | Built for it; not yet run on a real camera |
 | Sony a6500 | ILCE-6500 | Built for it; not yet run on a real camera |
 
-All five run the same APK: same PlayMemories Camera Apps platform, same firmware calls, same ARW2 raw format.
+All five run the same APK. The four group 1 bodies are expected to share the a5000's PlayMemories Camera Apps platform, firmware calls and ARW2 raw format (not yet confirmed on a real body: the `camera:` line in `MFILM.LOG` will show it).
 What differs per body is in two places: `CameraColor.camXyzFor` (colour matrix, from LibRaw) and
 `app/.../CameraBody` (reads the model and the active display, logs them to `MFILM/MFILM.LOG`).
 Any other PlayMemories body still starts, with an "UNTESTED CAMERA" warning. Test guide: `docs/group1-test-th.md`.
@@ -57,7 +57,7 @@ The signing key is a local test key created on first build in `%USERPROFILE%\.mf
 - Emulator (Android 14, x86_64): probe runs end to end on the sample ARW; preview and JPEG look correct.
 - Real a5000, probe 0.1.0 (firmware 1.10): runs to DONE. Java heap max 24MB, card write 3.2 MB/s, raw strip read 9.7 MB/s, ARW parse OK. Every bitmap failed with OOM (no JPEG), most likely because the 14MB alloc test ran first and the heap footprint did not shrink. 0.1.1 moves that test to the end and logs the footprint to check this.
 - Real a5000, probe 0.1.1: **not tested yet**. Develop time, display colour depth and named key codes are still open.
-- PC, 0.1.3 Beta with group 1 bodies (2026-12-15): core tests 9/9, roll tests 27/27 + Darkrooms check pass. Six public sample ARW files from
+- PC, 0.1.3 Beta with group 1 bodies (2026-12-15): core tests 13/13 with the a5000 sample (9/9 without it), roll tests 27/27 + Darkrooms check pass. Six public sample ARW files from
   raw.pixls.us (a5100, a6000, two a6300, two a6500) all parse as ARW2, crop to 6000x4000 and develop through the
   in-camera darkroom with a 16 MB Java heap, with the body's own colour matrix.
 

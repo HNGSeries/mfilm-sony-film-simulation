@@ -7,7 +7,7 @@ param(
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
     [string]$Version = "0.1.3-beta",
-    [int]$VersionCode = 104
+    [int]$VersionCode = 111
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
