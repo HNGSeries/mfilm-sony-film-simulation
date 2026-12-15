@@ -7,7 +7,12 @@ param(
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
     [string]$Version = "0.1.3-beta",
-    [int]$VersionCode = 111
+    [int]$VersionCode = 111,
+    # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
+    # on a beta version and on cameras not yet tried with this version (all the same APK inside).
+    # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.
+    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500"),
+    [string[]]$Tested = @()
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -16,7 +21,9 @@ $androidJar = Join-Path $Sdk "platforms\android-10\android.jar"
 $out = Join-Path $root "build\app"
 $env:JAVA_HOME = $Jdk
 $env:PATH = "$Jdk\bin;$env:PATH"
-$apkName = "mfilm-sony-$Version.apk"
+$apkName = "mfilm-sony-$Version.apk"      # the signed APK, kept in build\app; copied out once per camera
+$fileVersion = $Version -replace '(?i)-beta$', ''
+$isBeta = $fileVersion -ne $Version
 
 function Invoke-Checked([string]$what, [scriptblock]$cmd) {
     & $cmd
@@ -72,10 +79,19 @@ Invoke-Checked "add dex" { python -I $pyFile "$out\unsigned.apk" "$out\dex\class
 # 7. Align & sign.
 Invoke-Checked "zipalign" { & "$bt\zipalign.exe" -f 4 "$out\unsigned.apk" "$out\aligned.apk" }
 if (-not (Test-Path $Keystore)) { throw "Keystore not found: $Keystore" }
-$final = Join-Path (Join-Path $root "build") $apkName
+$final = Join-Path $out $apkName
 Invoke-Checked "apksigner sign" { & "$bt\apksigner.bat" sign --ks $Keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias mfilmprobe --min-sdk-version 10 --out $final "$out\aligned.apk" }
 Invoke-Checked "apksigner verify" { & "$bt\apksigner.bat" verify --min-sdk-version 10 --print-certs $final }
 
 $hash = (Get-FileHash -Algorithm SHA256 $final).Hash
 $bytes = (Get-Item $final).Length
 Write-Output "APK: $final ($bytes bytes) SHA256=$hash"
+
+# 8. One copy per camera, Canon style: build\mfilm-a6000-0.1.3_BETA.apk ...
+foreach ($cam in $Cameras) {
+    $beta = $isBeta -or -not ($Tested -contains $cam)
+    $name = "mfilm-$cam-$fileVersion" + $(if ($beta) { "_BETA" } else { "" }) + ".apk"
+    $dest = Join-Path (Join-Path $root "build") $name
+    Copy-Item $final $dest -Force
+    Write-Output "Camera file: $dest"
+}

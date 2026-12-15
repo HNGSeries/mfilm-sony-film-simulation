@@ -28,7 +28,7 @@ The installer isn't signed by Microsoft or Apple, so the computer asks first.
 
 ## A newer M-Film, same installer
 
-Put the new `mfilm-sony-<version>.apk` in the same folder as the installer: it picks the newer one by itself.
+Put the new `mfilm-<camera>-<version>.apk` (e.g. `mfilm-a6000-0.1.3_BETA.apk`) in the same folder as the installer: it picks the newer one by itself.
 Or press **"Choose APK…"**. The line under the title says which version it will install.
 
 ## If it doesn't find the camera

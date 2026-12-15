@@ -6,7 +6,7 @@ Sony-PMCA-RE by ma1co (MIT, see PMCA-RE-LICENSE.txt); this file only drives it.
 
 The APK comes from, in this order of preference (highest versionCode wins, a file the
 person picks always wins):
-  1. an mfilm-sony-*.apk next to the program (next to the .app on macOS),
+  1. an mfilm-*.apk next to the program (next to the .app on macOS),
   2. the APK built into the program (apk/ in the bundle).
 
 Run from source:  PMCA_RE=/path/to/Sony-PMCA-RE python3 mfilm_installer.py
@@ -486,7 +486,7 @@ def gui():
     def show_apk():
         a = state['apk']
         if a is None:
-            apk_label.config(text='No M-Film app file (mfilm-sony-*.apk) found. Press "Choose APK…".', fg=RED)
+            apk_label.config(text='No M-Film app file (mfilm-*.apk) found. Press "Choose APK…".', fg=RED)
         else:
             where = {'built-in': 'built in', 'next to the program': 'file next to the installer',
                      'picked': 'chosen file'}[a.source]

@@ -42,7 +42,7 @@ on a real body; the first press of every key the a5000 does not have is logged a
 | `art/sounds` | `make_sounds.py` synthesises the rewind sounds (no recordings) into `app/assets/sounds/*.wav` |
 | `app/donate.txt`, `tools/gen_donate.py` | The donate link and the social accounts of the About page; the script turns them into `DonateCode.java` (QR code drawn by the app; needs `pip install segno`) |
 | `tools/gen_looks.py` | Brings the colour tables and per-stock numbers over from the Canon repository |
-| `tools/build_app.ps1` | Build and sign the M-Film app APK (`build\mfilm-sony-<version>.apk`) |
+| `tools/build_app.ps1` | Build and sign the M-Film app APK, then copy it once per camera with the M-Film Canon naming: `build\mfilm-<camera>-<version>[_BETA].apk` (e.g. `mfilm-a6000-0.1.3_BETA.apk`; `_BETA` for a beta version or a camera not yet tried, `-Tested a5000` drops it; all copies are the same APK, no firmware in the name because one APK runs on every firmware) |
 | `tools/ui-preview/` | PC preview of the app UI with Robolectric: renders every screen to `build/ui-preview/*.png`, checks the cached-layer drawing against drawing everything, times animation frames (`mvn test`) |
 | `docs/a5000-mfilm-*-th.md` | Thai install and test guides for each app build |
 

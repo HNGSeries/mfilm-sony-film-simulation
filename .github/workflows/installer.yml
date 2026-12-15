@@ -3,13 +3,13 @@ name: M-Film Sony Installer
 # Builds the one-click installer for Windows and macOS with the M-Film APK inside,
 # checks it with --selftest, takes a screenshot of the window, and puts the files on the
 # draft test release. Run it again (Actions > M-Film Sony Installer > Run workflow) only when
-# you want a new APK built in; a newer mfilm-sony-*.apk placed next to the program is used anyway.
+# you want a new APK built in; a newer M-Film APK placed next to the program is used anyway.
 
 on:
   workflow_dispatch:
     inputs:
       apk:
-        description: 'APK file name on the draft test release (empty = the newest mfilm-sony-*.apk there)'
+        description: 'APK file name on the draft test release (empty = the newest mfilm-<camera>-<version>.apk there)'
         required: false
         default: ''
   push:
@@ -64,7 +64,8 @@ jobs:
           if [ -n "$WANT" ]; then
             line=$(echo "$assets" | awk -v n="$WANT" '$3 == n' | head -1)
           else
-            line=$(echo "$assets" | grep -E ' mfilm-sony-[0-9][^ ]*\.apk$' | sort | tail -1)
+            # mfilm-<camera>-<version>[_BETA].apk (all cameras get the same APK), or the older mfilm-sony-<version>.apk
+            line=$(echo "$assets" | grep -E ' mfilm-[a-z0-9]+-[0-9][^ ]*\.apk$' | sort | tail -1)
           fi
           [ -n "$line" ] || { echo "APK not found on the release"; echo "$assets"; exit 1; }
           id=$(echo "$line" | awk '{print $2}'); name=$(echo "$line" | awk '{print $3}')
@@ -98,7 +99,7 @@ jobs:
         run: |
           python installer/make_icons.py installer/build/icons
           export PMCA_RE="$PWD/installer/pmca-re"
-          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-sony-(.*)\.apk$/\1/')"
+          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-[a-z0-9]+-(.*)\.apk$/\1/')"
           python -m PyInstaller --noconfirm --distpath installer/dist --workpath installer/build/work installer/mfilm-installer.spec
 
       - name: Self test (no camera)
