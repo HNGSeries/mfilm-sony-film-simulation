@@ -1,0 +1,49 @@
+# M-Film Sony Installer
+
+A portable program (nothing to install) that puts M-Film on a Sony PlayMemories camera:
+open it, plug the camera in, and it installs by itself. Guide: `docs/installer.md` (English), `docs/installer-th.md` (Thai).
+
+- Windows: `MFilm-Sony-Installer-Windows.exe` (one file).
+- macOS: `MFilm-Sony-Installer-Mac-Apple-Silicon.zip` or `-Mac-Intel.zip` (one `.app`, macOS 11 or later).
+
+## How it works
+
+`mfilm_installer.py` is a small Tk window around **Sony-PMCA-RE** by ma1co (MIT, shipped inside as
+`PMCA-RE-LICENSE.txt`), pinned in the workflow to commit `a82f5baa`. It does what
+`pmca-console install -f <apk>` does: find the camera over USB, switch it to app-install mode, serve the
+APK from a local server on 127.0.0.1:4443 (no internet needed), and show the camera's progress.
+The camera fetches the app from that server over TLS (tlslite-ng). Two changes make that work in a frozen
+app and fast: tlslite's `.py` files ship inside (its pure-Python AES reads its own source lines and failed
+with `'NoneType' object is not iterable` without them), and AES-CBC/GCM go through pycryptodomex instead of
+pure Python (12 MB in about 1 s instead of 15 s or more). `--selftest` does a real TLS download of the APK. It keeps
+looking for a camera every 2 seconds, so the order of opening the program and plugging in does not matter.
+
+USB: Windows uses its built-in MTP and mass-storage drivers (no libusb, no driver install). macOS uses libusb
+(built for macOS 11 and bundled); before each look it stops `ptpcamerad`, the photo-import service that
+otherwise holds an MTP camera (macOS starts it again later).
+
+Which APK: the one built in, unless an `mfilm-sony-*.apk` with a higher versionCode sits next to the program
+(next to the `.app` on macOS), or the person picks one with "Choose APK…". So one build keeps working for
+new app versions.
+
+## Build
+
+`.github/workflows/installer.yml` builds Windows, Mac Apple Silicon and Mac Intel, runs
+`--selftest` (APK parses, local server starts, USB drivers load, Tk loads; no camera), takes a screenshot of
+the window, and uploads the files to the draft test release. Run it from Actions with an APK name, or empty
+for the newest `mfilm-sony-*.apk` on that release.
+
+By hand:
+
+```sh
+git clone https://github.com/ma1co/Sony-PMCA-RE installer/pmca-re   # then: git -C installer/pmca-re checkout a82f5baa
+pip install pyinstaller asn1crypto axmlparserpy==0.0.4 certifi pycryptodomex pyusb pyyaml tlslite-ng pillow
+# Windows also: pip install comtypes pywin32
+cp build/mfilm-sony-<version>.apk installer/apk/
+python installer/make_icons.py installer/build/icons
+python -m PyInstaller --distpath installer/dist --workpath installer/build/work installer/mfilm-installer.spec
+installer/dist/MFilm-Sony-Installer --selftest report.txt
+```
+
+The programs are not signed by Microsoft or Apple, so Windows SmartScreen and macOS Gatekeeper ask once
+before the first run (see the guide).

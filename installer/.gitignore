@@ -1,0 +1,7 @@
+apk/
+build/
+dist/
+pmca-re/
+*.png
+*.ico
+*.icns
