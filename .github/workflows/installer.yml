@@ -26,9 +26,32 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  release:
+    name: Draft release
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.find.outputs.id }}
+    steps:
+      - name: Find or make the draft test release (once, before the three builds)
+        id: find
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .name == \"$RELEASE_NAME\")][0].id // empty")
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/${{ github.repository }}/releases" -f tag_name=sony-test-build \
+              -f target_commitish="${{ github.sha }}" -f name="$RELEASE_NAME" -F draft=true -F prerelease=true \
+              -f body='Private test files for M-Film Sony (APKs, installer). A draft: only people with access to this repo see it.' \
+              --jq .id)
+            echo "Made draft release $id"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.label }}
+    needs: release
     runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_ID: ${{ needs.release.outputs.id }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,19 +78,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Find or make the draft test release
-        run: |
-          id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
-            --jq "[.[] | select(.draft and .name == \"$RELEASE_NAME\")][0].id // empty")
-          if [ -z "$id" ]; then
-            id=$(gh api -X POST "repos/${{ github.repository }}/releases" -f tag_name=sony-test-build \
-              -f target_commitish="${{ github.sha }}" -f name="$RELEASE_NAME" -F draft=true -F prerelease=true \
-              -f body='Private test files for M-Film Sony (APKs, installer). A draft: only people with access to this repo see it.' \
-              --jq .id)
-            echo "Made draft release $id"
-          fi
-          echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
-
       - name: Get the APK (installer/apk/ in the repo, else the draft release)
         env:
           WANT: ${{ github.event.inputs.apk }}
@@ -89,9 +99,9 @@ jobs:
           if [ -n "$WANT" ]; then
             line=$(echo "$assets" | awk -v n="$WANT" '$3 == n' | head -1)
           else
-            line=$(echo "$assets" | grep -E ' mfilm-sony-[0-9][^ ]*\.apk$' | sort | tail -1)
+            line=$(echo "$assets" | grep -E ' mfilm-sony-[0-9][^ ]*\.apk$' | sort | tail -1 || true)
           fi
-          [ -n "$line" ] || { echo "APK not found on the release"; echo "$assets"; exit 1; }
+          [ -n "$line" ] || { echo "No APK: commit one to installer/apk/ or put one on the draft release '$RELEASE_NAME'"; echo "$assets"; exit 1; }
           id=$(echo "$line" | awk '{print $2}'); name=$(echo "$line" | awk '{print $3}')
           echo "Using $name (asset $id)"
           gh api -H 'Accept: application/octet-stream' "repos/${{ github.repository }}/releases/assets/$id" > "installer/apk/$name"
