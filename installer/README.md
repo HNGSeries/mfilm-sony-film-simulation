@@ -18,6 +18,12 @@ with `'NoneType' object is not iterable` without them), and AES-CBC/GCM go throu
 pure Python (12 MB in about 1 s instead of 15 s or more). `--selftest` does a real TLS download of the APK. It keeps
 looking for a camera every 2 seconds, so the order of opening the program and plugging in does not matter.
 
+Cameras: before switching the camera to install mode the installer reads its model name (PMCA-RE
+`getCameraInfo`). `CAMERAS` in `mfilm_installer.py` (same list as the app's `CameraBody.SUPPORTED`) says which
+bodies M-Film is made for and which were tested. Another PlayMemories body waits for "Install anyway"; an
+app file older than versionCode 110 (a5000 only) is refused on the a5100 to a6500. When the app gains a body,
+add it to both lists.
+
 USB: Windows uses its built-in MTP and mass-storage drivers (no libusb, no driver install). macOS uses libusb
 (built for macOS 11 and bundled); before each look it stops `ptpcamerad`, the photo-import service that
 otherwise holds an MTP camera (macOS starts it again later).
@@ -30,8 +36,9 @@ new app versions.
 
 `.github/workflows/installer.yml` builds Windows, Mac Apple Silicon and Mac Intel, runs
 `--selftest` (APK parses, local server starts, USB drivers load, Tk loads; no camera), takes a screenshot of
-the window, and uploads the files to the draft test release. Run it from Actions with an APK name, or empty
-for the newest `mfilm-sony-*.apk` on that release.
+the window, and uploads the files to the draft release "M-Film Sony test build" (made by the workflow if it is missing).
+The APK comes from `installer/apk/mfilm-sony-*.apk` if one is committed there (it is also copied to the release),
+else from the release: run it from Actions with an APK name, or empty for the newest `mfilm-sony-*.apk` there.
 
 By hand:
 

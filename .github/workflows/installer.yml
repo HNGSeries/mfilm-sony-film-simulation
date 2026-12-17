@@ -21,7 +21,7 @@ permissions:
 
 env:
   PMCA_COMMIT: a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0   # ma1co/Sony-PMCA-RE master, 2022-08-18 (v0.18+)
-  RELEASE_ID: '479134899'                                   # draft "M-Film Sony test build"
+  RELEASE_NAME: 'M-Film Sony test build'                   # the draft release for test files (made here if missing)
   LIBUSB_VERSION: '1.0.27'
   GH_TOKEN: ${{ github.token }}
 
@@ -55,11 +55,36 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Get the APK from the draft release
+      - name: Find or make the draft test release
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .name == \"$RELEASE_NAME\")][0].id // empty")
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/${{ github.repository }}/releases" -f tag_name=sony-test-build \
+              -f target_commitish="${{ github.sha }}" -f name="$RELEASE_NAME" -F draft=true -F prerelease=true \
+              -f body='Private test files for M-Film Sony (APKs, installer). A draft: only people with access to this repo see it.' \
+              --jq .id)
+            echo "Made draft release $id"
+          fi
+          echo "RELEASE_ID=$id" >> "$GITHUB_ENV"
+
+      - name: Get the APK (installer/apk/ in the repo, else the draft release)
         env:
           WANT: ${{ github.event.inputs.apk }}
         run: |
           mkdir -p installer/apk
+          if [ -z "$WANT" ] && ls installer/apk/mfilm-sony-*.apk >/dev/null 2>&1; then
+            name=$(ls installer/apk/mfilm-sony-*.apk | sort | tail -1 | xargs basename)
+            echo "Using $name from the repo"
+            # keep a copy on the draft release, so later runs (and people) can get it there
+            old=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq ".assets[] | select(.name == \"$name\") | .id")
+            [ -n "$old" ] || gh api -X POST -H 'Content-Type: application/octet-stream' \
+              "https://uploads.github.com/repos/${{ github.repository }}/releases/$RELEASE_ID/assets?name=$name" \
+              --input "installer/apk/$name" --jq '"\(.name) \(.size) \(.id)"'
+            echo "APK_NAME=$name" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -f installer/apk/*.apk
           assets=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq '.assets[] | "\(.created_at) \(.id) \(.name)"')
           if [ -n "$WANT" ]; then
             line=$(echo "$assets" | awk -v n="$WANT" '$3 == n' | head -1)
