@@ -619,6 +619,9 @@ final class MFilmOverlayView extends View {
     long stAnimMs;
     long stBurstStart;
     boolean stInBurst;
+    /** When the last animated frame was drawn, and the longest wait between two frames of one burst. */
+    long stLastFrame;
+    long stMaxGap;
     int pScreen = -1;
     int pFilmCursor;
     int pGroup;
@@ -1134,7 +1137,8 @@ final class MFilmOverlayView extends View {
         if (stFrames == 0L || stAnimMs <= 0L) return base + "no animated frames";
         return base + "frames=" + stFrames + " fps=" + (stFrames * 1000L / stAnimMs)
                 + " drawAvg=" + (stDrawNs / stFrames / 100000L) / 10f + "ms"
-                + " drawMax=" + (stMaxNs / 100000L) / 10f + "ms";
+                + " drawMax=" + (stMaxNs / 100000L) / 10f + "ms"
+                + " frameAvg=" + (stAnimMs * 10L / stFrames) / 10f + "ms worstGap=" + stMaxGap + "ms";
     }
 
     /** 0..1 progress of an animation that started at start (0 = idle) and lasts dur ms. */
@@ -1232,7 +1236,11 @@ final class MFilmOverlayView extends View {
             if (!stInBurst) {
                 stInBurst = true;
                 stBurstStart = frameNow;
+            } else if (frameNow - stLastFrame > stMaxGap) {
+                // the whole frame as the screen sees it: our drawing plus Android's copy to the screen
+                stMaxGap = frameNow - stLastFrame;
             }
+            stLastFrame = frameNow;
             if (!animPending) {
                 stInBurst = false;
                 stAnimMs += Math.max(1L, frameNow - stBurstStart);

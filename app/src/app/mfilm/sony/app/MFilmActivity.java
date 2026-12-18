@@ -210,6 +210,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             logger.info("display: unreadable: " + e);
         }
         logger.info(body.describe());
+        // what the app's own drawing goes into: 32-bit pictures copied onto a 16-bit window are converted
+        // pixel by pixel every frame (the slow path the A6000 Doom port measured at 99 ms a frame)
+        logger.info("window: format=" + getWindow().getAttributes().format
+                + " (-1 OPAQUE, -2 TRANSPARENT, -3 TRANSLUCENT, 1 RGBA_8888, 4 RGB_565) cpu: "
+                + CameraBody.cpuFeatures() + " cores=" + Runtime.getRuntime().availableProcessors());
 
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();
