@@ -40,6 +40,9 @@ the window, and uploads the files to the draft release "M-Film Sony test build" 
 The APK comes from `installer/apk/mfilm-*.apk` if one is committed there (0.1.3, versionCode 112, is; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
 else from the release: run it from Actions with an APK name, or empty for the newest `mfilm-<camera>-<version>.apk` there.
 
+For a public release (`v0.1.3` and later): commit the new APK to `installer/apk/`, let this workflow build, then
+put its three installers next to the five `build\mfilm-<camera>-<version>[_BETA].apk` files on the release.
+
 By hand:
 
 ```sh
