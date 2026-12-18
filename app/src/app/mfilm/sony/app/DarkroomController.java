@@ -414,6 +414,8 @@ final class DarkroomController {
             o.grain = opt.grain;
             o.stamp = opt.stamp ? f.when : null;
             o.seed = roll.rollNumber * 1000L + f.no;
+            // MFILM/JAVADEV.TXT on the card: develop with the Java bands, in case the C ones ever misbehave
+            o.useNative = !new File(a.mfilmDir, "JAVADEV.TXT").exists();
             long t0 = SystemClock.uptimeMillis();
             try {
                 FilmDeveloper.Result res = FilmDeveloper.develop(arw, out, look, lut, o, new FilmDeveloper.Watcher() {
