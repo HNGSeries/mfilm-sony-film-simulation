@@ -101,7 +101,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     /** Worker thread: time of the last photosThisPress card scan, for the frame log line. */
     private volatile long lastPressScanMs = -1L;
     private static final long BURST_SCAN_MS = 1000L;
-    private static final long BURST_STABLE_MS = 2000L;
+    private static final long BURST_STABLE_MS = 3000L;
     private static final long BURST_MAX_MS = 20000L;
     private boolean clockWarned;
 
@@ -205,6 +205,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         dcimDir = new File(sdRoot, "DCIM");
         logger = new AppLogger(mfilmDir);
         logger.info("======== M-Film " + VERSION + " launch ========");
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            logger.info("apk versionName=" + pi.versionName + " versionCode=" + pi.versionCode);
+        } catch (Exception e) {
+            logger.info("apk version: unreadable: " + e);
+        }
         logger.info("ui font: " + overlay.fontState());
         body = CameraBody.read();
         Settings.showCustomControls(body.hasCustomControls());
@@ -464,6 +470,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         final int gen = ++burstSettleGen;
         burstSettling = true;
         final File dir = dcimDir;
+        final String[] exts = currentExpectedExts != null ? currentExpectedExts : new String[] {"ARW", "JPG"};
         final long t0 = SystemClock.uptimeMillis();
         Thread t = new Thread(new Runnable() {
             public void run() {
@@ -472,8 +479,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 boolean timedOut = false;
                 while (!paused && gen == burstSettleGen) {
                     snap = DcimScanner.takeSnapshot(dir);
+                    long sig = DcimScanner.settleSignature(dir, snap, exts);   // a growing file counts as a change
                     long now = SystemClock.uptimeMillis();
-                    if (watch.update(DcimScanner.signature(snap), now)) {
+                    if (watch.update(sig, now)) {
                         timedOut = watch.timedOut(now);
                         break;
                     }
@@ -486,9 +494,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 final DcimScanner.Snapshot fin = snap;
                 final long took = SystemClock.uptimeMillis() - t0;
                 final boolean late = timedOut;
+                final long gap = watch.maxGapMs();
                 ui.post(new Runnable() {
                     public void run() {
-                        finishBurstSettle(gen, fin, took, late);
+                        finishBurstSettle(gen, fin, took, gap, late);
                     }
                 });
             }
@@ -496,7 +505,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         t.start();
     }
 
-    private void finishBurstSettle(int gen, DcimScanner.Snapshot snap, long tookMs, boolean timedOut) {
+    private void finishBurstSettle(int gen, DcimScanner.Snapshot snap, long tookMs, long maxGapMs, boolean timedOut) {
         if (gen != burstSettleGen) return;   // paused meanwhile: onResume takes a fresh baseline
         burstSettling = false;
         if (paused) return;
@@ -515,7 +524,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 merged = merged.withAdded(dcimBaseline.newest.dirNo, dcimBaseline.newest.fileNo);
             }
             dcimBaseline = merged;
-            logger.info("dcim settled after burst in " + tookMs + " ms" + (timedOut ? " (timeout)" : "")
+            logger.info("dcim settled after burst in " + tookMs + " ms (max gap " + maxGapMs + " ms, stable "
+                    + BURST_STABLE_MS + " ms)" + (timedOut ? " (timeout)" : "")
                     + ": " + merged.size() + " photos, newest "
                     + (merged.newest != null ? merged.newest.dirNo + "/" + merged.newest.fileNo : "none"));
         }

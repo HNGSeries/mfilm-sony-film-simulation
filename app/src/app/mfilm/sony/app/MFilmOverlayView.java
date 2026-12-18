@@ -487,9 +487,6 @@ final class MFilmOverlayView extends View {
             } else if (jpegOnly) {
                 dAlertLong = "JPEG ONLY! SET RAW+JPG";
                 dAlertShort = "JPEG ONLY!";
-            } else if (driveNotSingle) {
-                dAlertLong = "DRIVE MODE NOT SINGLE - SET SINGLE";
-                dAlertShort = "DRIVE: SINGLE!";
             } else if (cardLow) {
                 dAlertLong = "CARD LOW (<100 MB)";
                 dAlertShort = "CARD LOW!";
@@ -497,6 +494,9 @@ final class MFilmOverlayView extends View {
                 dAlertLong = "ROLL COMPLETE - PRESS ENTER";
                 dAlertShort = "ROLL COMPLETE (ENTER)";
                 dAlertRed = false;
+            } else if (driveNotSingle) {
+                dAlertLong = "DRIVE MODE NOT SINGLE - SET SINGLE";
+                dAlertShort = "SET DRIVE SINGLE!";
             } else {
                 dAlertLong = null;
                 dAlertShort = null;
@@ -1545,8 +1545,8 @@ final class MFilmOverlayView extends View {
 
         // Warning pill
         String warn = m.jpegOnly ? "JPEG ONLY! SET RAW+JPG"
-                : m.driveNotSingle ? "DRIVE MODE NOT SINGLE - SET SINGLE"
-                : ((m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? "CARD LOW (<100 MB)" : null);
+                : (m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? "CARD LOW (<100 MB)"
+                : m.driveNotSingle ? "DRIVE MODE NOT SINGLE - SET SINGLE" : null;
         if (warn != null) {
             text(18f, C_TEXT, true);
             float ww = tp.measureText(warn) + 32f;

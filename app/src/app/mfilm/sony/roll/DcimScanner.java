@@ -228,6 +228,18 @@ public final class DcimScanner {
     }
 
     /**
+     * signature plus the sizes of the newest photo's files, so a file that is still growing keeps the card
+     * "changing" (Coco review R2b of #285: a photo written slower than the stable time ended the wait early).
+     */
+    public static long settleSignature(File dcimRoot, Snapshot s, String[] expectedExts) {
+        long sig = signature(s);
+        if (s != null && s.newest != null && expectedExts != null) {
+            sig = sig * 31L + probeFiles(dcimRoot, s.newest.dirNo, s.newest.fileNo, expectedExts).sizeSignature;
+        }
+        return sig;
+    }
+
+    /**
      * Issue #285: after one press made several photos the camera can still be writing the burst. The shutter
      * waits until the card's photo set has stayed the same for stableMs (or maxMs has passed), so no burst
      * file is left to become a later frame. Feed one card scan at a time; not thread-safe, one owner.
@@ -238,6 +250,7 @@ public final class DcimScanner {
         private final long maxMs;
         private long lastSig = Long.MIN_VALUE;
         private long since;
+        private long maxGap;
 
         public BurstSettle(long startMs, long stableMs, long maxMs) {
             this.startMs = startMs;
@@ -249,10 +262,16 @@ public final class DcimScanner {
         /** One scan's signature at nowMs; true once settled or timed out. */
         public boolean update(long sig, long nowMs) {
             if (sig != lastSig) {
+                if (lastSig != Long.MIN_VALUE && nowMs - since > maxGap) maxGap = nowMs - since;
                 lastSig = sig;
                 since = nowMs;
             }
             return nowMs - since >= stableMs || timedOut(nowMs);
+        }
+
+        /** Longest time the card stayed the same before it changed again (how close the wait came to ending). */
+        public long maxGapMs() {
+            return maxGap;
         }
 
         public boolean timedOut(long nowMs) {

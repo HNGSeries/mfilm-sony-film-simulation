@@ -686,8 +686,9 @@ public final class RollTests {
         check(DcimScanner.countAbove(added, base.newest) == 2, "burst seen: the shutter waits for the card");
         base = base.withAdded(f8.dirNo, f8.fileNo);
 
-        // the camera keeps writing; the settle watch scans once a second until nothing changes for 2 s
-        DcimScanner.BurstSettle watch = new DcimScanner.BurstSettle(0L, 2000L, 20000L);
+        // the camera keeps writing; the settle watch scans once a second until nothing changes for 3 s
+        String[] exts = {"ARW"};
+        DcimScanner.BurstSettle watch = new DcimScanner.BurstSettle(0L, 3000L, 20000L);
         DcimScanner.Snapshot snap = null;
         long t = 0L;
         int next = 2333;
@@ -695,7 +696,7 @@ public final class RollTests {
         while (!settled && t <= 20000L) {
             if (next <= 2336) writeRaw(new File(d100, "DSC0" + (next++) + ".ARW"), new byte[4096]);
             snap = DcimScanner.takeSnapshot(dcim);
-            settled = watch.update(DcimScanner.signature(snap), t);
+            settled = watch.update(DcimScanner.settleSignature(dcim, snap, exts), t);
             t += 1000L;
         }
         check(settled && !watch.timedOut(t - 1000L), "the burst settles before the 20 s cap");
@@ -709,6 +710,36 @@ public final class RollTests {
         writeRaw(new File(d100, "DSC02337.ARW"), new byte[4096]);
         DcimScanner.DcfNumber f9 = DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, merged), merged.newest, false);
         check(f9 != null && f9.fileNo == 2337, "frame 9 = 2337 (840bfa3 alone took 2336)");
+
+        // Coco review R2b: a slow card writes one photo per 2.5 s and each file grows while it is written.
+        // Counting files alone ended the wait at about 2.3 s; with the newest file's size it waits to the end.
+        File slow = sub(sub(root, "slow"), "DCIM");
+        File s100 = sub(slow, "100MSDCF");
+        for (int n = 2323; n <= 2332; n++) writeRaw(new File(s100, "DSC0" + n + ".ARW"), new byte[4096]);
+        final long gapMs = 2500L;
+        final int first = 2333;
+        final int last = 2336;
+        long lastDone = (last - first + 1) * gapMs;   // the last file stops growing here
+        DcimScanner.BurstSettle sw = new DcimScanner.BurstSettle(0L, 3000L, 20000L);
+        DcimScanner.BurstSettle oldRule = new DcimScanner.BurstSettle(0L, 2000L, 20000L);
+        long oldSettledAt = -1L;
+        long settledAt = -1L;
+        DcimScanner.Snapshot ss = null;
+        for (long now = 0L; now <= 20000L && settledAt < 0; now += 1000L) {
+            for (int n = first; n <= last; n++) {
+                long start = (n - first) * gapMs;
+                if (start > now) break;
+                int kb = (int) Math.min(now - start, gapMs) / 100 + 1;   // grows until the next file starts
+                writeRaw(new File(s100, "DSC0" + n + ".ARW"), new byte[kb * 1024]);
+            }
+            ss = DcimScanner.takeSnapshot(slow);
+            if (oldSettledAt < 0 && oldRule.update(DcimScanner.signature(ss), now)) oldSettledAt = now;
+            if (sw.update(DcimScanner.settleSignature(slow, ss, exts), now)) settledAt = now;
+        }
+        check(oldSettledAt >= 0 && oldSettledAt < lastDone, "count-only rule ends early on a slow card (the R2b bug)");
+        check(settledAt >= lastDone && !sw.timedOut(settledAt), "with the file size the wait lasts until the last file is done");
+        check(ss != null && ss.contains(100, last), "the slow burst's last file is in the merged card");
+        check(sw.maxGapMs() < 3000L, "max gap stays under the stable time (" + sw.maxGapMs() + " ms)");
     }
 
     private static void testAppLoggerAtomicAndRecovery(File dir) throws Exception {
