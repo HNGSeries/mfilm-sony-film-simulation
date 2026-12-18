@@ -6,11 +6,12 @@
 
 **เปลี่ยนกล้อง Sony ให้ถ่ายเหมือนกล้องฟิล์ม**
 
-แอปที่เปลี่ยนหน้าจอกล้อง Sony (รุ่นที่ลง PlayMemories Camera Apps ได้) ให้เป็นกล้องฟิล์ม<br>
+แอปที่เปลี่ยนหน้าจอกล้อง Sony a5000, a5100, a6000, a6300 และ a6500 (รุ่นที่ลง PlayMemories Camera Apps ได้) ให้เป็นกล้องฟิล์ม<br>
 เลือกฟิล์มจากชั้น 79 แบบ ถ่ายจนหมดม้วน แล้วล้างฟิล์ม: ล้างในกล้องเลย หรือล้างในคอมด้วย **Darkrooms**<br>
 ฟรีและเปิดซอร์ส สำหรับทุกคน
 
 [![ดาวน์โหลด](https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94-eca834?style=for-the-badge)](../../releases)
+[![ลองในเบราว์เซอร์](https://img.shields.io/badge/%E0%B8%A5%E0%B8%AD%E0%B8%87%E0%B9%83%E0%B8%99%E0%B9%80%E0%B8%9A%E0%B8%A3%E0%B8%B2%E0%B8%A7%E0%B9%8C%E0%B9%80%E0%B8%8B%E0%B8%AD%E0%B8%A3%E0%B9%8C-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
 [![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-3b352f)](../../releases)
@@ -22,7 +23,7 @@
 [![Threads](https://img.shields.io/badge/Threads-%40mfilm.official-3b352f?logo=threads&logoColor=white)](https://www.threads.com/@mfilm.official)
 [![X](https://img.shields.io/badge/X-%40mfilm__official-3b352f?logo=x&logoColor=white)](https://x.com/mfilm_official)
 
-[English](README.md) · **ภาษาไทย** · [กล้อง](#กล้องที่รองรับ) · [ติดตั้ง](#ลงแอปในกล้อง) · [ฟิล์ม](#ฟิล์ม-79-แบบ) · [Darkrooms](#ล้างในคอม-darkrooms) · [สำหรับนักพัฒนา](docs/DEVELOPING.md)
+[English](README.md) · **ภาษาไทย** · [กล้อง](#กล้องที่รองรับ) · [ติดตั้ง](#ลงแอปในกล้อง) · [ฟิล์ม](#ฟิล์ม-79-แบบ) · [Darkrooms](#ล้างในคอม-darkrooms) · [คำถามที่พบบ่อย](#คำถามที่พบบ่อย) · [เว็บไซต์](https://mfilm.app)
 
 <br>
 
@@ -141,11 +142,14 @@ a9, a9 II, ZV-1, ZV-E10, RX100 VA, RX10 IV, NEX-7, NEX-5N, RX100 และ RX100
 
 มี a5100, a6000, a6300 หรือ a6500? ลองตาม[คู่มือทดสอบ](docs/group1-test-th.md) (ราว 15 นาที) แล้วส่งไฟล์ `MFILM\MFILM.LOG` จากการ์ดกลับมา
 กล้องรุ่นนั้นจะได้ขึ้นเป็น ✅ [เปิด issue](../../issues/new) เล่าว่าอะไรใช้ได้ อะไรยังไม่ได้
+
 ---
 
 ## ลงแอปในกล้อง
 
 ### แบบง่าย: ตัวติดตั้งคลิกเดียว
+
+ขั้นตอนเดียวกันแบบมีภาพ: [mfilm.app › ติดตั้ง › Sony](https://mfilm.app/install.html?cam=sony)
 
 1. ที่กล้อง: **MENU › Setup › USB Connection › MTP**
 2. ดาวน์โหลดตัวติดตั้งสำหรับคอมของคุณจาก[หน้า releases](../../releases) แล้วเปิด
@@ -175,6 +179,13 @@ pmca-console install -f mfilm-a5000-0.1.3.apk
 
 - ตั้ง **File Format** เป็น **RAW** หรือ **RAW+JPEG** เพราะห้องมืดล้างจากไฟล์ RAW รูปที่ถ่ายเป็น JPEG อย่างเดียวล้างไม่ได้
 - ถ้ากล้องมีตัวเลือก **RAW file type** ให้ตั้งเป็น **Compressed**
+
+### อัปเดตหรือลบแอป
+
+- **อัปเดต:** เปิดตัวติดตั้งของเวอร์ชันใหม่ ทำแบบเดิม ม้วนที่ถ่ายไว้อยู่บนการ์ด จึงไม่หาย
+- **ลบ:** ที่กล้อง **MENU › Application List › Application Management › Manage and Remove** แล้วเลือก M-Film
+  ลบเฉพาะ M-Film ห้ามใช้ factory reset หรือ reset ส่วน *Application* แทน เพราะจะลบแอปของ Sony เองไปด้วย
+  และอาจโหลดคืนไม่ได้
 
 ---
 
@@ -211,11 +222,35 @@ Darkrooms เป็นโปรแกรมแยกสำหรับ Windows �
 
 ---
 
+## คำถามที่พบบ่อย
+
+**ปลอดภัยกับกล้องไหม?**
+M-Film เป็นแอปกล้อง ลงแบบเดียวกับแอป PlayMemories Camera Apps ของ Sony เอง ไม่แก้เฟิร์มแวร์ของกล้อง
+และ[ลบออก](#อัปเดตหรือลบแอป)ได้เหมือนแอปอื่น แต่ก็เป็นซอฟต์แวร์ที่ลงในกล้อง ใช้ด้วยความเสี่ยงของคุณเอง
+มีแบตสำรองไว้ และอย่าลองเวอร์ชันใหม่ระหว่างงานถ่ายจริง
+
+**ต้องมีบัญชี Sony หรือใช้ร้าน PlayMemories ไหม?**
+ไม่ต้อง ตัวติดตั้งคุยกับกล้องผ่าน USB เอง ไม่ต้องมีบัญชี (สร้างบน [Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE))
+
+**ใช้กับ a6400, a6600, a7 III หรือ ZV-E10 ได้ไหม?**
+ไม่ได้ กล้องรุ่นเหล่านั้นไม่มีระบบแอปของ Sony จึงลงแอปไม่ได้
+ดูทุกรุ่นได้ในตาราง[กล้องที่รองรับ](#กล้องที่รองรับ)
+
+**รูปของฉันจะถูกแก้ไหม?**
+ไม่ ทุกเฟรมบันทึกเป็น RAW ของ Sony ตามปกติ การล้างจะสร้างภาพ JPEG ใหม่ในโฟลเดอร์ `MFILM` บนการ์ด
+ไฟล์ RAW ยังอยู่เหมือนเดิม จะล้างม้วนเดิมใหม่ทีหลังก็ได้
+
+**ดูก่อนลงได้ไหม?**
+ได้ [ลองในเบราว์เซอร์](https://mfilm.app/try.html?cam=sony) เป็นกล้องฟิล์มตัวเดียวกัน วิ่งบนหลังกล้อง Sony ที่วาดไว้ในหน้าเว็บ
+
+---
+
 ## ไปต่อ
 
 - **มีกล้องรุ่น Beta?** ลองแล้วเล่าให้ฟัง กล้องรุ่นนั้นจะได้เป็น ✅
 - **เจอปัญหา?** [เปิด issue](../../issues/new) แล้วแนบ `MFILM\MFILM.LOG` จากการ์ด
 - **build เอง อ่านโค้ด หรือพอร์ตไปกล้อง Sony รุ่นอื่น:** [docs/DEVELOPING.md](docs/DEVELOPING.md)
+- **เว็บไซต์:** [mfilm.app](https://mfilm.app) รวมทุกกล้องที่ M-Film รองรับ
 - **M-Film for Canon** (Magic Lantern): [mfilm-canon-film-simulation](https://github.com/HNGSeries/mfilm-canon-film-simulation)
 
 ## สนับสนุน

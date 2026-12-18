@@ -6,11 +6,12 @@
 
 **Your Sony, shot like film.**
 
-A film camera's interface for Sony cameras that run PlayMemories Camera Apps.<br>
+A film camera's interface for the Sony a5000, a5100, a6000, a6300 and a6500 (cameras that run PlayMemories Camera Apps).<br>
 Load a roll from a shelf of 79 film stocks, shoot without looking back at every frame, then develop the roll: in the camera, or on your computer with **Darkrooms**.<br>
 Free and open source, for everyone.
 
 [![Download](https://img.shields.io/badge/Download-eca834?style=for-the-badge)](../../releases)
+[![Try it in your browser](https://img.shields.io/badge/Try%20it%20in%20your%20browser-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
 [![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-3b352f)](../../releases)
@@ -22,7 +23,7 @@ Free and open source, for everyone.
 [![Threads](https://img.shields.io/badge/Threads-%40mfilm.official-3b352f?logo=threads&logoColor=white)](https://www.threads.com/@mfilm.official)
 [![X](https://img.shields.io/badge/X-%40mfilm__official-3b352f?logo=x&logoColor=white)](https://x.com/mfilm_official)
 
-**English** · [ภาษาไทย](README.th.md) · [Cameras](#cameras) · [Install](#put-it-on-the-camera) · [Films](#79-films) · [Darkrooms](#develop-on-your-computer-darkrooms) · [For developers](docs/DEVELOPING.md)
+**English** · [ภาษาไทย](README.th.md) · [Cameras](#cameras) · [Install](#put-it-on-the-camera) · [Films](#79-films) · [Darkrooms](#develop-on-your-computer-darkrooms) · [FAQ](#faq) · [Website](https://mfilm.app)
 
 <br>
 
@@ -151,6 +152,8 @@ Have an a5100, a6000, a6300 or a6500? Try it with the [test guide](docs/group1-t
 
 ### The easy way: one-click installer
 
+The same steps with pictures: [mfilm.app › Install › Sony](https://mfilm.app/install.html?cam=sony).
+
 1. On the camera: **MENU › Setup › USB Connection › MTP**.
 2. Download the installer for your computer from the [releases page](../../releases) and open it.
 3. Plug the camera in with a USB cable and wait about a minute, until it says **Done!** in green.
@@ -180,6 +183,13 @@ pmca-console install -f mfilm-a5000-0.1.3.apk
 - Set **File Format** to **RAW** or **RAW+JPEG**: the darkroom develops the RAWs, and a frame shot as JPEG only
   can't be developed.
 - If your camera offers a **RAW file type**, keep it on **Compressed**.
+
+### Update or remove it
+
+- **Update:** run the installer of the new version the same way. Your rolls are on the card, so they stay.
+- **Remove:** on the camera, **MENU › Application List › Application Management › Manage and Remove**, then pick M-Film.
+  Only M-Film goes. Don't use a factory reset or *Application* reset for this: it removes Sony's own apps too,
+  and you may not be able to get them back.
 
 ---
 
@@ -217,11 +227,37 @@ Darkrooms is a separate program for Windows and Mac: **[download it from its own
 
 ---
 
+## FAQ
+
+**Is it safe for my camera?**
+M-Film is a camera app, installed the same way as Sony's own PlayMemories Camera Apps. It doesn't change the
+camera's firmware, and you can [remove it](#update-or-remove-it) like any other app. Still, it's software on your
+camera at your own risk: keep a charged battery, and don't try a new version in the middle of a shoot.
+
+**Do I need a Sony account or the PlayMemories store?**
+No. The installer talks to the camera over USB by itself, with no account (it's built on
+[Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)).
+
+**Does it work on the a6400, a6600, a7 III or ZV-E10?**
+No. Those cameras don't have Sony's app system, so no app can be installed on them.
+The [Cameras](#cameras) table has every model.
+
+**Does it change my photos?**
+No. Every frame is saved as Sony's own RAW, as always. Developing makes new JPEG prints in the `MFILM` folder on
+the card, and the RAWs stay as they were, so you can develop the roll again later.
+
+**Can I see it before installing?**
+Yes: [try it in your browser](https://mfilm.app/try.html?cam=sony). It's the same film camera, running on a
+Sony back drawn on the page.
+
+---
+
 ## Take it further
 
 - **Have a beta camera?** Try it and tell us, so it can move to ✅.
 - **Something broken?** [Open an issue](../../issues/new) and attach `MFILM\MFILM.LOG` from the card.
 - **Build it, read the code, or port it to another Sony:** [docs/DEVELOPING.md](docs/DEVELOPING.md).
+- **Website:** [mfilm.app](https://mfilm.app), with every camera M-Film runs on.
 - **M-Film for Canon** (Magic Lantern): [mfilm-canon-film-simulation](https://github.com/HNGSeries/mfilm-canon-film-simulation).
 
 ## Support
