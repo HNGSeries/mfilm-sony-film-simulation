@@ -201,6 +201,32 @@ public final class DcimScanner {
         return added.isEmpty() ? null : added.get(added.size() - 1);
     }
 
+    /**
+     * Picks the file a shot made from the new files of findNewPhotosAfter: the highest one numbered above
+     * floor (the newest file on the card before the press). A new file numbered below floor is left over
+     * from an earlier press that made more than one photo (drive mode set to continuous, issue #285 on the
+     * a6000) and never becomes this frame. With allowBelow (the 15 s timeout, e.g. a lower REC folder chosen
+     * on the camera) the highest new file is used, as before. Returns null when nothing fits.
+     */
+    public static DcfNumber pickShotFile(List<DcfNumber> added, DcfNumber floor, boolean allowBelow) {
+        if (added == null || added.isEmpty()) return null;
+        DcfNumber highest = added.get(added.size() - 1);
+        if (floor == null || allowBelow) return highest;
+        return highest.packed() > floor.packed() ? highest : null;
+    }
+
+    /** How many of the new files are numbered above floor: more than one means one press made several photos. */
+    public static int countAbove(List<DcfNumber> added, DcfNumber floor) {
+        if (added == null) return 0;
+        if (floor == null) return added.size();
+        int n = 0;
+        long f = floor.packed();
+        for (int i = 0; i < added.size(); i++) {
+            if (added.get(i).packed() > f) n++;
+        }
+        return n;
+    }
+
     /** Returns all DCF photos with packed (dirNo, fileNo) strictly greater than (minDirNo, minFileNo). */
     public static List<DcfNumber> findPhotosNewerThan(File dcimRoot, int minDirNo, int minFileNo) {
         Snapshot now = takeSnapshot(dcimRoot);

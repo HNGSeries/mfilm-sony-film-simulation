@@ -442,6 +442,49 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     /**
+     * Issue #285: after a press that made several photos, rescan DCIM 3 s and 10 s later so the burst's
+     * remaining files join the baseline and are never taken as a later frame. The snapshot is applied on the
+     * UI thread together with every frame already in the roll, so a frame recorded meanwhile stays in it.
+     */
+    private void scheduleBaselineRescan() {
+        ui.postDelayed(baselineRescanTask, 3000L);
+        ui.postDelayed(baselineRescanTask, 10000L);
+    }
+
+    private final Runnable baselineRescanTask = new Runnable() {
+        public void run() {
+            if (paused || dcimDir == null) return;
+            final File dir = dcimDir;
+            Thread t = new Thread(new Runnable() {
+                public void run() {
+                    final DcimScanner.Snapshot snap = DcimScanner.takeSnapshot(dir);
+                    ui.post(new Runnable() {
+                        public void run() {
+                            if (paused) return;
+                            DcimScanner.Snapshot merged = snap;
+                            RollLog roll = storeState != null ? storeState.activeRoll : null;
+                            if (roll != null) {
+                                for (int i = 0; i < roll.frames.size(); i++) {
+                                    RollLog.Frame f = roll.frames.get(i);
+                                    merged = merged.withAdded(f.dirNo, f.fileNo);
+                                }
+                            }
+                            if (dcimBaseline != null) {
+                                DcimScanner.DcfNumber n = dcimBaseline.newest;
+                                if (n != null) merged = merged.withAdded(n.dirNo, n.fileNo);
+                            }
+                            dcimBaseline = merged;
+                            logger.info("dcim rescan after burst: " + merged.size() + " photos, newest "
+                                    + (merged.newest != null ? merged.newest.dirNo + "/" + merged.newest.fileNo : "none"));
+                        }
+                    });
+                }
+            }, "mfilm-dcim-rescan");
+            t.start();
+        }
+    };
+
+    /**
      * Interrupted-shot check (N1/N2/N3/N6). All roll data is copied here on the UI thread; the worker only
      * touches DCIM (read-only). pendingShot stays set in STATE.TXT until the result is applied, and the shutter
      * is blocked while the check runs.
@@ -556,6 +599,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         refreshSystemTelemetry();
         if (uiModel.jpegOnly) {
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
+        }
+        // Issue #285: a film camera makes one frame per press; continuous drive makes several files.
+        String drive = (!demoMode && camera != null) ? camera.getDriveMode() : null;
+        if (drive != null && !"single".equalsIgnoreCase(drive)) {
+            logger.info("WARN camera drive mode is " + drive + ", not single: one press can make several photos");
+            showBanner("DRIVE MODE: " + drive.toUpperCase(Locale.US) + " - SET SINGLE SHOOTING",
+                    MFilmOverlayView.BANNER_WARN, 5000);
         }
         if (!demoMode && camera != null && camera.canControlExposure()) {
             int iso = storeState.iso;
@@ -1588,10 +1638,16 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         completeShotRecord(seq, fname, 100, 9000 + num, "f/4.0", jpegOnly, 350L, null, null);
     }
 
+    /**
+     * A new file for this shot when ReviewInfo gave none. Issue #285 (a6000, drive mode continuous): one
+     * press made two files and the lower one was later taken as the next frame, so only files numbered above
+     * the newest file before the press count, unless allowBelow (the 15 s timeout).
+     */
     private DcimScanner.DcfNumber findFallbackNewPhoto(DcimScanner.Snapshot preShotBaseline,
-                                                       int lastDirNo, int lastFileNo) {
+                                                       int lastDirNo, int lastFileNo, boolean allowBelow) {
         if (preShotBaseline != null) {
-            return DcimScanner.findNewPhotoAfter(dcimDir, preShotBaseline);
+            return DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline),
+                    preShotBaseline.newest, allowBelow);
         }
         if (lastDirNo >= 100 && lastFileNo >= 0) {
             List<DcimScanner.DcfNumber> newer = DcimScanner.findPhotosNewerThan(dcimDir, lastDirNo, lastFileNo);
@@ -1675,7 +1731,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             if (shutterReady && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
                     && (now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS)) {
                 lastFallbackScan = now;
-                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo);
+                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, false);
                 if (found != null) {
                     targetDir = found.dirNo;
                     targetFile = found.fileNo;
@@ -1699,14 +1755,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 if (probe.allExpectedPresent && now - stableSince >= FILE_STABLE_MS) {
                     String when = frameTimeFor(recTime, targetDir, resolvedName, pressWallMs);
                     completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
-                            jpegOnly || !resolvedHasArw, el, null, when);
+                            jpegOnly || !resolvedHasArw, el, null, when, photosThisPress(preShotBaseline));
                     return;
                 }
             }
 
             if (el > FILE_TIMEOUT_MS) {
                 if (resolvedName == null && shutterReady) {
-                    DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo);
+                    DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, true);
                     if (found != null) {
                         DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, found.dirNo, found.fileNo, expectedExts);
                         if (probe.primaryFilename != null) {
@@ -1720,7 +1776,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 if (resolvedName != null) {
                     String when = frameTimeFor(recTime, targetDir, resolvedName, pressWallMs);
                     completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
-                            jpegOnly || !resolvedHasArw, el, null, when);
+                            jpegOnly || !resolvedHasArw, el, null, when, photosThisPress(preShotBaseline));
                 } else {
                     completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Photo file not seen in 15 s", null);
                 }
@@ -1773,9 +1829,21 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         return best != null ? best : RollLog.nowTimestamp();
     }
 
+    /** Worker thread: new files above the newest file before the press (more than 1 = one press, several photos). */
+    private int photosThisPress(DcimScanner.Snapshot preShotBaseline) {
+        if (preShotBaseline == null) return 1;
+        return DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline), preShotBaseline.newest);
+    }
+
     private void completeShotRecord(final long seq, final String filename, final int dirNo, final int fileNo,
                                     final String fstop, final boolean jpegOnly, final long elapsedMs,
                                     final String error, final String when) {
+        completeShotRecord(seq, filename, dirNo, fileNo, fstop, jpegOnly, elapsedMs, error, when, 1);
+    }
+
+    private void completeShotRecord(final long seq, final String filename, final int dirNo, final int fileNo,
+                                    final String fstop, final boolean jpegOnly, final long elapsedMs,
+                                    final String error, final String when, final int pressPhotos) {
         ui.post(new Runnable() {
             public void run() {
                 synchronized (shotLock) {
@@ -1798,6 +1866,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
                 try {
                     String ts = when != null ? when : nowTimestamp();
+                    String loadedBefore = storeState.activeRoll.loaded;
                     RollLog.Frame frame = rollStore.recordFrame(
                             storeState, filename, dirNo, fileNo, fstop, jpegOnly, ts);
                     if (dcimBaseline != null && dirNo >= 100 && fileNo >= 0) {
@@ -1808,6 +1877,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                             + " " + frame.filename + " dir=" + dirNo + " at " + frame.when + " " + elapsedMs + "ms"
                             + " heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB"
                             + (jpegOnly ? " [JPEG-ONLY]" : ""));
+                    if (storeState.activeRoll.loaded != null && !storeState.activeRoll.loaded.equals(loadedBefore)) {
+                        logger.info("roll " + storeState.activeRoll.rollId() + " loaded= set from the camera clock: "
+                                + storeState.activeRoll.loaded + " (was " + loadedBefore + ")");
+                    }
+                    if (pressPhotos > 1) {
+                        // Issue #285: drive mode continuous. The frame keeps the newest file; the rest stay on
+                        // the card but are not frames. Rescan DCIM once the camera has written the burst.
+                        logger.info("WARN one press made " + pressPhotos + " photos (drive mode not single?);"
+                                + " frame " + frame.no + " = " + frame.filename);
+                        scheduleBaselineRescan();
+                    }
                     if (storeState.lastStateWarning != null) {
                         logger.info("WARN " + storeState.lastStateWarning);
                     }
@@ -1818,6 +1898,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                         showBanner("ROLL COMPLETE (" + storeState.activeRoll.shotCount()
                                 + "/" + storeState.activeRoll.exposures + ") - PRESS ENTER",
                                 MFilmOverlayView.BANNER_AMBER, 5000);
+                    } else if (pressPhotos > 1) {
+                        showBanner(pressPhotos + " PHOTOS IN ONE PRESS - SET DRIVE MODE TO SINGLE",
+                                MFilmOverlayView.BANNER_WARN, 4500);
                     } else if (CameraTime.cameraClockUnset() && !clockWarned) {
                         clockWarned = true;
                         showBanner("CAMERA CLOCK NOT SET - CHECK DATE/TIME", MFilmOverlayView.BANNER_WARN, 5000);

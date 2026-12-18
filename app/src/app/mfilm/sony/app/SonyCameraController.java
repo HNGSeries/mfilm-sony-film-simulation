@@ -89,6 +89,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     private boolean demoMode;
     private boolean pictureCalledSinceS2;
     private String storageFmt = "rawjpeg";
+    private String driveMode;
     private String initialColorState;
 
     SonyCameraController(SurfaceView surfaceView, AppLogger log, Listener listener) {
@@ -155,6 +156,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         initialColorState = readColorState();
         storageFmt = getStorageFormat();
         log.info("camera settings at open: " + initialColorState);
+        driveMode = readDriveMode();
+        log.info("camera drive-mode at open: " + (driveMode != null ? driveMode : "unreadable"));
         snapshotExposure();
         startPreviewIfReady();
         if (listener != null) listener.onCameraReady(false, storageFmt);
@@ -779,6 +782,25 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         }
     }
 
+    /** Drive mode read at open, e.g. "single" on the A5000 1.10 (probe 0.2.0); null when unreadable. */
+    String getDriveMode() {
+        return driveMode;
+    }
+
+    /** ParametersModifier.getDriveMode() (DRIVE_MODE_SINGLE / BURST / SPEED_PRIOR_BURST / BRACKET); read only. */
+    private String readDriveMode() {
+        if (camEx == null || cam == null) return null;
+        try {
+            Method cm = findSingleArgMethod(camEx.getClass(), "createParametersModifier");
+            if (cm == null) return null;
+            Object mod = cm.invoke(camEx, cam.getParameters());
+            if (mod == null) return null;
+            Object v = mod.getClass().getMethod("getDriveMode").invoke(mod);
+            return v != null ? v.toString() : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
     String readColorState() {
         if (cam == null) return "camera closed";
         try {

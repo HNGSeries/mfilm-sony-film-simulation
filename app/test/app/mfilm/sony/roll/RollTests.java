@@ -98,6 +98,9 @@ public final class RollTests {
             run("0.1.3 KeyMap: custom dials follow the mode, buttons select values, choices stay in step", new TestBody() {
                 public void run() throws Exception { testKeyMap(); }
             });
+            run("#285 a6000 continuous drive: a burst's leftover file never becomes a later frame", new TestBody() {
+                public void run() throws Exception { testBurstLeftoverNotNextFrame(sub(tmpRoot, "t16")); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -586,6 +589,57 @@ public final class RollTests {
         DcimScanner.DcfNumber found3 = DcimScanner.findNewPhotoAfter(dcim, after2);
         check(found3 != null && found3.dirNo == 101 && found3.fileNo == 1,
                 "finds rollover photo in second folder 101MSDCF/DSC00001.ARW");
+    }
+
+    /** Replays issue #285 (ILCE-6000 MFILM.LOG): frame 4 made DSC02326+DSC02327, frame 8 then took DSC02326. */
+    private static void testBurstLeftoverNotNextFrame(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 2323; n <= 2325; n++) writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+
+        // frame 4: one press, two files
+        writeRaw(new File(d100, "DSC02326.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC02327.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f4 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f4 != null && f4.fileNo == 2327, "frame 4 takes the newest file of the burst (2327)");
+        check(DcimScanner.countAbove(added, base.newest) == 2, "the burst is seen: 2 photos for one press");
+        base = base.withAdded(100, 2327);
+
+        // frames 5-7: one file each
+        for (int n = 2328; n <= 2330; n++) {
+            writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+            added = DcimScanner.findNewPhotosAfter(dcim, base);
+            DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, base.newest, false);
+            check(f != null && f.fileNo == n, "frame takes " + n);
+            check(DcimScanner.countAbove(added, base.newest) == 1, "single shot counts 1 for " + n);
+            base = base.withAdded(100, n);
+        }
+
+        // frame 8: pressed, its file not on the card yet; 2326 is still new against the baseline
+        added = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(added.size() == 1 && added.get(0).fileNo == 2326, "leftover 2326 is still new against the baseline");
+        check(DcimScanner.pickShotFile(added, base.newest, false) == null,
+                "before the 15 s timeout the leftover 2326 is not taken as frame 8 (0.1.3 Beta took it)");
+        writeRaw(new File(d100, "DSC02331.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber f8 = DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, base), base.newest, false);
+        check(f8 != null && f8.fileNo == 2331, "frame 8 waits for its own file 2331");
+
+        // timeout path keeps the old rule (e.g. a lower REC folder chosen on the camera)
+        DcimScanner.Snapshot only = DcimScanner.Snapshot.EMPTY.withAdded(100, 2330);
+        List<DcimScanner.DcfNumber> lower = new java.util.ArrayList<DcimScanner.DcfNumber>();
+        lower.add(new DcimScanner.DcfNumber(100, 2326));
+        check(DcimScanner.pickShotFile(lower, only.newest, true).fileNo == 2326, "timeout accepts a lower new file");
+        check(DcimScanner.pickShotFile(lower, null, false).fileNo == 2326, "no floor (empty card) keeps the highest new file");
+        check(DcimScanner.pickShotFile(new java.util.ArrayList<DcimScanner.DcfNumber>(), only.newest, true) == null,
+                "nothing new gives null");
+
+        // a new folder above the floor still counts (101MSDCF/DSC00001 after 100/2331)
+        DcimScanner.Snapshot b2 = base.withAdded(100, 2331);
+        writeRaw(new File(sub(dcim, "101MSDCF"), "DSC00001.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber roll = DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, b2), b2.newest, false);
+        check(roll != null && roll.dirNo == 101 && roll.fileNo == 1, "folder rollover 101/0001 is above the floor");
     }
 
     private static void testAppLoggerAtomicAndRecovery(File dir) throws Exception {
