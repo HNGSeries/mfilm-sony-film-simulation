@@ -796,6 +796,7 @@ final class MFilmOverlayView extends View {
         cBg = mode == Settings.SCREEN_12BIT ? C_BG_EXACT : C_BG;
         boolean skia = mode == Settings.SCREEN_16BIT;
         bmpPaint.setDither(skia);
+        fixPaint.setDither(skia);
         spPaint.setDither(skia);
         glow.setDither(skia);
         previewSky.setDither(skia);

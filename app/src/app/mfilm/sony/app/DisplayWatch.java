@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.HashSet;
 import java.util.Locale;
 
 import app.mfilm.sony.roll.AppLogger;
@@ -47,8 +48,10 @@ final class DisplayWatch {
     private boolean unavailable;
     private long lastPollMs;
     private String lastLine;
-    /** Display lines written to MFILM.LOG, so an eye sensor going back and forth cannot fill it. */
-    private int logged;
+    private boolean finderLogged;
+    /** Display lines written to MFILM.LOG (each once), so an eye sensor going back and forth cannot fill it. */
+    private final HashSet<String> seen = new HashSet<String>();
+    private static final int MAX_LINES = 40;
     private float fixX = 1f;
     private float fixY = 1f;
 
@@ -87,6 +90,7 @@ final class DisplayWatch {
         } catch (Throwable t) {
             unavailable = true;
             log.info("WARN display watch: unavailable: " + t);
+            setFix(1f, 1f);
             return;
         }
         listening = false;
@@ -98,16 +102,37 @@ final class DisplayWatch {
                     if ("hashCode".equals(n)) return Integer.valueOf(System.identityHashCode(p));
                     if ("equals".equals(n)) return Boolean.valueOf(args != null && args.length == 1 && args[0] == p);
                     if ("toString".equals(n)) return "MFilmDisplayWatch";
+                    ui.removeCallbacks(checkTask);
                     ui.post(checkTask);     // any display event: look again (on the UI thread)
-                    return null;
+                    return zero(m.getReturnType());
                 }
             });
             cls.getMethod("setDisplayStatusListener", lc).invoke(manager, proxy);
             listening = true;
         } catch (Throwable t) {
-            log.info("WARN display watch: no switch events, looked at on keys: " + t);
+            log.info("WARN display watch: no switch events: " + t);
+        }
+        if (idFinder != null && !finderLogged) {
+            // what the finder reports, even if the eye sensor never switches while the app runs
+            finderLogged = true;
+            int[] fi = info(idFinder);
+            log.info("display: FINDER reports aspect=" + fi[0] + " (" + name(fi[0]) + ") res=" + fi[1] + "x" + fi[2]
+                    + (listening ? " (switch events on)" : " (no switch events)"));
         }
         check("start");
+    }
+
+    /** What a proxy method that is not hashCode/equals/toString gives back: nothing, or a primitive's zero. */
+    private static Object zero(Class<?> t) {
+        if (t == null || !t.isPrimitive() || t == Void.TYPE) return null;
+        if (t == Boolean.TYPE) return Boolean.FALSE;
+        if (t == Character.TYPE) return Character.valueOf((char) 0);
+        if (t == Byte.TYPE) return Byte.valueOf((byte) 0);
+        if (t == Short.TYPE) return Short.valueOf((short) 0);
+        if (t == Integer.TYPE) return Integer.valueOf(0);
+        if (t == Long.TYPE) return Long.valueOf(0L);
+        if (t == Float.TYPE) return Float.valueOf(0f);
+        return Double.valueOf(0d);
     }
 
     /** Gives the display manager back. Safe to call at any time. */
@@ -130,9 +155,9 @@ final class DisplayWatch {
         listening = false;
     }
 
-    /** A key was pressed: without switch events, the display is looked at again now and then. */
+    /** A key was pressed: the display is looked at again now and then, also in case a switch event is missed. */
     void poll() {
-        if (manager == null || listening) return;
+        if (manager == null) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastPollMs < POLL_MS) return;
         lastPollMs = now;
@@ -159,16 +184,19 @@ final class DisplayWatch {
                 + ") -> screens x" + fmt(f[0]) + " y" + fmt(f[1]);
         if (!line.equals(lastLine)) {
             lastLine = line;
-            if (logged < 40) {
-                logged++;
-                log.info(line + " (" + why + ")" + (logged == 40 ? " (no more display lines)" : ""));
+            // each different line once: an eye sensor going back and forth adds nothing new
+            if (seen.size() < MAX_LINES && seen.add(line)) {
+                log.info(line + " (" + why + ")" + (seen.size() == MAX_LINES ? " (no more display lines)" : ""));
             }
         }
-        if (f[0] != fixX || f[1] != fixY) {
-            fixX = f[0];
-            fixY = f[1];
-            listener.displayFix(fixX, fixY);
-        }
+        setFix(f[0], f[1]);
+    }
+
+    private void setFix(float x, float y) {
+        if (x == fixX && y == fixY) return;
+        fixX = x;
+        fixY = y;
+        listener.displayFix(fixX, fixY);
     }
 
     /** {aspect code, res_w, res_h} of a device, -1 where the firmware does not say. */

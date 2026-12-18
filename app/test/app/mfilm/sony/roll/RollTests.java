@@ -657,11 +657,6 @@ public final class RollTests {
     }
 
     /**
-     * Coco review R2 of #285: frame 8's burst 2331-2336 is still being written when frame 8 is recorded (only
-     * 2331+2332 on the card). Without waiting, the next press took 2336 as frame 9. The shutter now waits until
-     * the card stops changing (BurstSettle), then the whole card joins the baseline.
-     */
-    /**
      * #285: on the a6000 the menus and the darkroom looked squeezed in the EVF. The layout is drawn for the
      * rear panel; DisplayShape squeezes the screen to the active display's reported aspect.
      */
@@ -694,6 +689,11 @@ public final class RollTests {
         check(DisplayShape.aspectOf(1, null, values) == 0f, "no constants: unknown");
     }
 
+    /**
+     * Coco review R2 of #285: frame 8's burst 2331-2336 is still being written when frame 8 is recorded (only
+     * 2331+2332 on the card). Without waiting, the next press took 2336 as frame 9. The shutter now waits until
+     * the card stops changing (BurstSettle), then the whole card joins the baseline.
+     */
     private static void testBurstStillWritingNotNextFrame(File root) throws Exception {
         // BurstSettle timing (no card)
         DcimScanner.BurstSettle w = new DcimScanner.BurstSettle(0L, 2000L, 20000L);
