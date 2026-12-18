@@ -3,13 +3,13 @@ name: M-Film Sony Installer
 # Builds the one-click installer for Windows and macOS with the M-Film APK inside,
 # checks it with --selftest, takes a screenshot of the window, and puts the files on the
 # draft test release. Run it again (Actions > M-Film Sony Installer > Run workflow) only when
-# you want a new APK built in; a newer M-Film APK placed next to the program is used anyway.
+# you want a new APK built in; a newer mfilm-sony-*.apk placed next to the program is used anyway.
 
 on:
   workflow_dispatch:
     inputs:
       apk:
-        description: 'APK file name on the draft test release (empty = the newest mfilm-<camera>-<version>.apk there)'
+        description: 'APK file name on the draft test release (empty = the newest mfilm-sony-*.apk there)'
         required: false
         default: ''
   push:
@@ -21,14 +21,37 @@ permissions:
 
 env:
   PMCA_COMMIT: a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0   # ma1co/Sony-PMCA-RE master, 2022-08-18 (v0.18+)
-  RELEASE_ID: '479134899'                                   # draft "M-Film Sony test build"
+  RELEASE_NAME: 'M-Film Sony test build'                   # the draft release for test files (made here if missing)
   LIBUSB_VERSION: '1.0.27'
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  release:
+    name: Draft release
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.find.outputs.id }}
+    steps:
+      - name: Find or make the draft test release (once, before the three builds)
+        id: find
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .name == \"$RELEASE_NAME\")][0].id // empty")
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/${{ github.repository }}/releases" -f tag_name=sony-test-build \
+              -f target_commitish="${{ github.sha }}" -f name="$RELEASE_NAME" -F draft=true -F prerelease=true \
+              -f body='Private test files for M-Film Sony (APKs, installer). A draft: only people with access to this repo see it.' \
+              --jq .id)
+            echo "Made draft release $id"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.label }}
+    needs: release
     runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_ID: ${{ needs.release.outputs.id }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,19 +78,31 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Get the APK from the draft release
+      - name: Get the APK (installer/apk/ in the repo, else the draft release)
         env:
           WANT: ${{ github.event.inputs.apk }}
         run: |
           mkdir -p installer/apk
+          if [ -z "$WANT" ] && ls installer/apk/mfilm-*.apk >/dev/null 2>&1; then
+            name=$(ls installer/apk/mfilm-*.apk | sort | tail -1 | xargs basename)
+            echo "Using $name from the repo"
+            # keep a copy on the draft release, so later runs (and people) can get it there
+            old=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq ".assets[] | select(.name == \"$name\") | .id")
+            [ -n "$old" ] || gh api -X POST -H 'Content-Type: application/octet-stream' \
+              "https://uploads.github.com/repos/${{ github.repository }}/releases/$RELEASE_ID/assets?name=$name" \
+              --input "installer/apk/$name" --jq '"\(.name) \(.size) \(.id)"'
+            echo "APK_NAME=$name" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -f installer/apk/*.apk
           assets=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq '.assets[] | "\(.created_at) \(.id) \(.name)"')
           if [ -n "$WANT" ]; then
             line=$(echo "$assets" | awk -v n="$WANT" '$3 == n' | head -1)
           else
             # mfilm-<camera>-<version>[_BETA].apk (all cameras get the same APK), or the older mfilm-sony-<version>.apk
-            line=$(echo "$assets" | grep -E ' mfilm-[a-z0-9]+-[0-9][^ ]*\.apk$' | sort | tail -1)
+            line=$(echo "$assets" | grep -E ' mfilm-[a-z0-9]+-[0-9][^ ]*\.apk$' | sort | tail -1 || true)
           fi
-          [ -n "$line" ] || { echo "APK not found on the release"; echo "$assets"; exit 1; }
+          [ -n "$line" ] || { echo "No APK: commit one to installer/apk/ or put one on the draft release '$RELEASE_NAME'"; echo "$assets"; exit 1; }
           id=$(echo "$line" | awk '{print $2}'); name=$(echo "$line" | awk '{print $3}')
           echo "Using $name (asset $id)"
           gh api -H 'Accept: application/octet-stream' "repos/${{ github.repository }}/releases/assets/$id" > "installer/apk/$name"
@@ -99,7 +134,7 @@ jobs:
         run: |
           python installer/make_icons.py installer/build/icons
           export PMCA_RE="$PWD/installer/pmca-re"
-          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-[a-z0-9]+-(.*)\.apk$/\1/')"
+          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-[a-z0-9]+-([0-9.]*[0-9]).*\.apk$/\1/')"
           python -m PyInstaller --noconfirm --distpath installer/dist --workpath installer/build/work installer/mfilm-installer.spec
 
       - name: Self test (no camera)

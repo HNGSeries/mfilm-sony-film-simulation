@@ -6,13 +6,13 @@ param(
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.1.3-beta",
-    [int]$VersionCode = 111,
+    [string]$Version = "0.1.3",
+    [int]$VersionCode = 112,
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
     # on a beta version and on cameras not yet tried with this version (all the same APK inside).
     # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.
     [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500"),
-    [string[]]$Tested = @()
+    [string[]]$Tested = @("a5000")   # same list as CameraBody.TESTED in the app
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot

@@ -9,6 +9,19 @@ itself. The newest M-Film app is built in.
 | Mac with Apple chip (M1, M2, M3, M4) | `MFilm-Sony-Installer-Mac-Apple-Silicon.zip` |
 | Mac with Intel chip | `MFilm-Sony-Installer-Mac-Intel.zip` |
 
+## Cameras
+
+One installer for every camera: there is no separate download per model. When the camera is plugged in,
+the installer says which one it is.
+
+| Camera | What the installer does |
+|---|---|
+| a5000 | Installs (tested on a real camera). |
+| a5100, a6000, a6300, a6500 | Installs, and says M-Film is made for it but not yet tested on one. Please send us `MFILM/MFILM.LOG`. |
+| Other PlayMemories cameras (a7 II, RX100 IV, …) | Stops and shows **"Install anyway"**: M-Film isn't made for them yet and darkroom colours will be off. |
+
+An older app file that only knows the a5000 is not installed on the a5100 to a6500; the installer says to use a newer one.
+
 ## How to use it
 
 1. On the camera: **MENU › Setup › USB Connection › MTP**

@@ -198,6 +198,55 @@ def best_apk(apks):
     return sorted(apks, key=lambda a: (a.code, a.source != 'built-in'))[-1]
 
 
+# ---------------------------------------------------------------- cameras
+
+# Bodies M-Film is made for (same list as app/.../CameraBody.SUPPORTED). Tested = run on a real body.
+CAMERAS = (
+    ('ILCE-5000', 'Sony a5000', True),
+    ('ILCE-5100', 'Sony a5100', False),
+    ('ILCE-6000', 'Sony a6000', False),
+    ('ILCE-6300', 'Sony a6300', False),
+    ('ILCE-6500', 'Sony a6500', False),
+)
+# Other PlayMemories bodies, only so the window can name them (M-Film isn't made for these yet).
+OTHER_NAMES = {
+    'NEX-5R': 'Sony NEX-5R', 'NEX-5T': 'Sony NEX-5T', 'NEX-6': 'Sony NEX-6', 'ILCE-QX1': 'Sony QX1',
+    'ILCE-7': 'Sony a7', 'ILCE-7R': 'Sony a7R', 'ILCE-7S': 'Sony a7S',
+    'ILCE-7M2': 'Sony a7 II', 'ILCE-7RM2': 'Sony a7R II', 'ILCE-7SM2': 'Sony a7S II',
+    'DSC-RX100M3': 'Sony RX100 III', 'DSC-RX100M4': 'Sony RX100 IV', 'DSC-RX100M5': 'Sony RX100 V',
+    'DSC-RX10M2': 'Sony RX10 II', 'DSC-RX10M3': 'Sony RX10 III',
+}
+# The first app build that knows the group 1 bodies (a5100, a6000, a6300, a6500): 1.0.0 rc1 = 110.
+GROUP1_VERSION_CODE = 110
+
+
+def camera_info(model):
+    """(display name, kind) for a model name such as 'ILCE-6000'. kind: tested, untested, other."""
+    m = (model or '').strip().strip('\0').upper()
+    for code, name, tested in CAMERAS:
+        if m == code:
+            return name, 'tested' if tested else 'untested'
+    return OTHER_NAMES.get(m) or (model or '').strip().strip('\0') or 'Unknown camera', 'other'
+
+
+def camera_note(model, apk):
+    """One line for the window about this camera and this app file; None if there is nothing to say."""
+    name, kind = camera_info(model)
+    if kind == 'other':
+        return 'other', ('%s: M-Film isn\'t made for this camera yet. It may not work, and darkroom colours will be '
+                         'off. Press "Install anyway" only if you want to try.' % name)
+    if kind == 'untested' and apk is not None and apk.code < GROUP1_VERSION_CODE:
+        return 'old', ('%s: this app file (%s) is only for the a5000. Get the newer installer, or put a newer '
+                       'mfilm-*.apk next to it.' % (name, apk.label))
+    if kind == 'untested':
+        return 'untested', '%s found. Made for this camera, not yet tested on one: please send us MFILM.LOG.' % name
+    return 'tested', '%s found.' % name
+
+
+def supported_line():
+    return 'Works with: ' + ', '.join(n.replace('Sony ', '') for _, n, _ in CAMERAS)
+
+
 # ---------------------------------------------------------------- camera work
 
 MSG = {
@@ -207,6 +256,8 @@ MSG = {
     'mode': 'The camera is in a USB mode that can\'t be used. Set USB Connection to MTP or Mass Storage.',
     'switch': 'Camera found. Switching it to app install mode…',
     'noapps': 'This camera can\'t install apps (it isn\'t a PlayMemories camera).',
+    'ask': 'M-Film isn\'t made for this camera yet.',
+    'old': 'This app file is only for the a5000.',
     'timeout': 'The camera didn\'t switch to install mode. Unplug and plug it back in; the installer keeps trying.',
     'install': 'Installing… Don\'t unplug the camera.',
     'done': 'Done! M-Film is installed. Unplug the camera and find it in MENU › Application List.',
@@ -256,8 +307,11 @@ def _install(device, apk):
         return server.getResult()
 
 
-def run(apk, stop):
-    """Wait for one camera, install, return True on success. Runs on a worker thread."""
+def run(apk, stop, allow_other=None):
+    """Wait for one camera, install, return True on success. Runs on a worker thread.
+
+    allow_other: an Event the window sets when the person presses "Install anyway" for a camera that is not in
+    CAMERAS. None (command line) means install anyway."""
     print('Installing %s (%s, versionCode %s) from %s' % (apk.label, apk.package, apk.code, apk.source))
     with _driver() as driver:
         last = None
@@ -280,6 +334,24 @@ def run(apk, stop):
             device = devices[0]
 
             if isinstance(device, SonyExtCmdDevice):
+                try:
+                    model = SonyExtCmdCamera(device).getCameraInfo().modelName
+                except Exception as e:
+                    model = None
+                    print('Could not read the camera model: %s' % e)
+                if model is not None:
+                    print('Camera model: %s' % model)
+                    kind, note = camera_note(model, apk)
+                    _log_queue.put(('camera', (kind, note)))
+                    if kind == 'old':
+                        _say('old', note, 0)
+                        return False
+                    if kind == 'other' and allow_other is not None and not allow_other.is_set():
+                        _say('ask', note, 0)
+                        while not allow_other.is_set():
+                            if stop.wait(.3):
+                                return False
+                        print('Installing on %s at the person\'s request' % model)
                 _say('switch')
                 print('Switching to app install mode')
                 try:
@@ -393,6 +465,9 @@ def selftest(report_path):
     step('TLS handshake, AES-CBC', handshake('AES128-SHA:@SECLEVEL=0'))
     step('TLS handshake, AES-GCM', handshake('AES128-GCM-SHA256:@SECLEVEL=0'))
 
+    step('camera list', lambda: '%s; ILCE-6000 -> %s; ILCE-7M2 -> %s' % (
+        supported_line(), camera_note('ILCE-6000', apk)[0], camera_note('ILCE-7M2', apk)[0]))
+
     def usb():
         with _driver() as d:
             return '%d Sony camera(s) connected' % len(_scan(d))
@@ -454,6 +529,7 @@ def gui():
     tk.Label(titles, text='Install M-Film on your Sony camera', font=F(big, 'bold'), fg=FG, bg=BG, anchor='w').pack(fill='x')
     apk_label = tk.Label(titles, text='', font=F(base), fg=DIM, bg=BG, anchor='w', justify='left')
     apk_label.pack(fill='x')
+    tk.Label(titles, text=supported_line(), font=F(base), fg=DIM, bg=BG, anchor='w', justify='left').pack(fill='x')
 
     steps = tk.Frame(wrap, bg=PANEL, padx=16, pady=12)
     steps.pack(fill='x', pady=(18, 14))
@@ -481,7 +557,10 @@ def gui():
                      wrap='word', padx=8, pady=6, highlightthickness=0, bd=0)
     logbox.pack(fill='both', expand=True, pady=(12, 0))
 
-    state = {'apk': None, 'stop': threading.Event(), 'thread': None}
+    camera_line = tk.Label(wrap, text='', font=F(base), fg=DIM, bg=BG, anchor='w', justify='left', wraplength=500)
+    camera_line.pack(fill='x', before=status)
+
+    state = {'apk': None, 'stop': threading.Event(), 'thread': None, 'allow': threading.Event()}
 
     def show_apk():
         a = state['apk']
@@ -493,7 +572,11 @@ def gui():
             apk_label.config(text='Will install %s  (%s)' % (a.label, where), fg=DIM)
 
     def set_status(kind, text, percent):
-        color = {'done': GREEN, 'fail': RED, 'noapps': RED}.get(kind, AMBER)
+        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED}.get(kind, AMBER)
+        if kind == 'ask':
+            anyway.pack(side='left', padx=(0, 8), after=retry)
+        else:
+            anyway.pack_forget()
         status.config(text=text, fg=color)
         if percent is None:
             if str(bar.cget('mode')) != 'indeterminate':
@@ -505,7 +588,7 @@ def gui():
 
     def worker(apk, stop):
         try:
-            ok = run(apk, stop)
+            ok = run(apk, stop, state['allow'])
             if not ok and not stop.is_set():
                 _log_queue.put(('end', False))
             elif ok:
@@ -523,6 +606,8 @@ def gui():
             return
         retry.config(state='disabled')
         state['stop'] = threading.Event()
+        state['allow'] = threading.Event()
+        camera_line.config(text='')
         _say('search')
         t = threading.Thread(target=worker, args=(state['apk'], state['stop']), daemon=True)
         state['thread'] = t
@@ -555,6 +640,8 @@ def gui():
         return b
 
     retry = mkbtn('Try again', start, primary=True)
+    anyway = mkbtn('Install anyway', lambda: state['allow'].set(), primary=True)
+    anyway.pack_forget()
     mkbtn('Choose APK…', pick)
     mkbtn('Copy log', copy_log)
 
@@ -567,6 +654,12 @@ def gui():
                     logbox.see('end')
                 elif kind == 'status':
                     set_status(*payload)
+                elif kind == 'camera':
+                    ckind, note = payload
+                    if ckind in ('tested', 'untested'):
+                        camera_line.config(text=note, fg=GREEN if ckind == 'tested' else AMBER)
+                    else:
+                        camera_line.config(text='')
                 elif kind == 'end':
                     retry.config(state='normal')
                     if payload is False and "didn't finish" not in status.cget('text') \

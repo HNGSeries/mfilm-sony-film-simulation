@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.3 Beta";
+    static final String VERSION = "0.1.3";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -214,8 +214,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();
         uiModel.storeState = storeState;
-        uiModel.versionText = VERSION;
-        uiModel.dBootLine = "SONY · FULL " + VERSION.toUpperCase(Locale.US);
+        // The full version on bodies already run with this build (CameraBody.TESTED), Beta on the others.
+        String shown = body.tested() ? VERSION : VERSION + " Beta";
+        uiModel.versionText = shown;
+        uiModel.dBootLine = "SONY · FULL " + shown.toUpperCase(Locale.US);
         sounds = new SoundBox(this, logger);
         panel = new PanelPower(this, logger);
         dark = new DarkroomController(this, uiModel);
