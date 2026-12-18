@@ -104,6 +104,9 @@ public final class RollTests {
             run("#285 review R2: a burst still being written waits, then never becomes the next frame", new TestBody() {
                 public void run() throws Exception { testBurstStillWritingNotNextFrame(sub(tmpRoot, "t17")); }
             });
+            run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
+                public void run() { testDisplayShapeFix(); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -658,6 +661,39 @@ public final class RollTests {
      * 2331+2332 on the card). Without waiting, the next press took 2336 as frame 9. The shutter now waits until
      * the card stops changing (BurstSettle), then the whole card joins the baseline.
      */
+    /**
+     * #285: on the a6000 the menus and the darkroom looked squeezed in the EVF. The layout is drawn for the
+     * rear panel; DisplayShape squeezes the screen to the active display's reported aspect.
+     */
+    private static void testDisplayShapeFix() {
+        float panel = 16f / 9f;
+        float[] same = DisplayShape.fix(16f / 9f, panel);
+        check(same[0] == 1f && same[1] == 1f, "a display shaped like the panel is left as it is");
+        float[] unknownA = DisplayShape.fix(0f, panel);
+        float[] unknownP = DisplayShape.fix(4f / 3f, 0f);
+        check(unknownA[0] == 1f && unknownA[1] == 1f && unknownP[0] == 1f && unknownP[1] == 1f,
+                "an unknown aspect changes nothing");
+        float[] near = DisplayShape.fix(16f / 9f * 1.02f, panel);
+        check(near[0] == 1f && near[1] == 1f, "a 2% difference is left as it is");
+        float[] four3 = DisplayShape.fix(4f / 3f, panel);
+        check(four3[0] == 1f && Math.abs(four3[1] - 0.75f) < 1e-4f, "4:3 finder: squeezed top to bottom to 3/4");
+        float[] three2 = DisplayShape.fix(3f / 2f, panel);
+        check(three2[0] == 1f && Math.abs(three2[1] - 0.84375f) < 1e-4f, "3:2 finder: squeezed top to bottom to 27/32");
+        float[] wide = DisplayShape.fix(2f, panel);
+        check(Math.abs(wide[0] - 0.888889f) < 1e-4f && wide[1] == 1f, "a wider display: squeezed side to side");
+        // shapes come out as on the panel: width ratio times the display's stretch equals the height ratio
+        float shown = four3[0] * (4f / 3f) / panel;
+        check(Math.abs(shown - four3[1]) < 1e-4f, "squeezed shapes keep the panel's proportions");
+
+        int[] codes = {1, 3, Integer.MIN_VALUE, 7, 2};
+        float[] values = {1.5f, 4f / 3f, 5f / 3f, 11f / 9f, 16f / 9f};
+        check(DisplayShape.aspectOf(2, codes, values) == 16f / 9f, "aspect code from the firmware's own constants");
+        check(DisplayShape.aspectOf(3, codes, values) == 4f / 3f, "4:3 code read");
+        check(DisplayShape.aspectOf(9, codes, values) == 0f, "an unnamed code is unknown");
+        check(DisplayShape.aspectOf(Integer.MIN_VALUE, codes, values) == 0f, "a constant the firmware lacks matches nothing");
+        check(DisplayShape.aspectOf(1, null, values) == 0f, "no constants: unknown");
+    }
+
     private static void testBurstStillWritingNotNextFrame(File root) throws Exception {
         // BurstSettle timing (no card)
         DcimScanner.BurstSettle w = new DcimScanner.BurstSettle(0L, 2000L, 20000L);

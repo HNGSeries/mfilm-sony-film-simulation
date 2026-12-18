@@ -80,6 +80,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private DarkroomController dark;
     SoundBox sounds;
     PanelPower panel;
+    /** #285: rear panel or EVF, and the squeeze M-Film's own screens need on it. */
+    private DisplayWatch displayWatch;
 
     volatile boolean paused;
     private volatile boolean saving;
@@ -234,6 +236,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.dBootLine = "SONY · FULL " + shown.toUpperCase(Locale.US);
         sounds = new SoundBox(this, logger);
         panel = new PanelPower(this, logger);
+        displayWatch = new DisplayWatch(logger, ui, new DisplayWatch.Listener() {
+            public void displayFix(float x, float y) {
+                overlay.setDisplayFix(x, y);
+            }
+        });
         dark = new DarkroomController(this, uiModel);
         for (int i = 0; i < storeState.recoveryNotes.size(); i++) {
             logger.info("recovery: " + storeState.recoveryNotes.get(i));
@@ -326,6 +333,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.saving = false;
 
         notifyAppInfo();
+        if (displayWatch != null) displayWatch.start();
         if (camera != null) {
             if (!camera.isOpen()) {
                 camera.open();
@@ -380,6 +388,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (dark != null) dark.onPause();
         if (sounds != null) sounds.release();
         if (panel != null) panel.on();
+        if (displayWatch != null) displayWatch.stop();
         uiModel.devRest = 0;
         redraw();
 
@@ -433,6 +442,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (dark != null) dark.onPause();
         if (sounds != null) sounds.release();
         if (panel != null) panel.on();
+        if (displayWatch != null) displayWatch.stop();
         if (camera != null) {
             camera.release("onDestroy");
         }
@@ -755,6 +765,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (rep == 0 && sc != 0 && !SonyKeys.isUsed(sc) && loggedKeys.size() < 32 && loggedKeys.add(sc)) {
             logger.info("key: extra scanCode=" + sc + " keyCode=" + keyCode);
         }
+        if (rep == 0 && displayWatch != null) displayWatch.poll();
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
         }
