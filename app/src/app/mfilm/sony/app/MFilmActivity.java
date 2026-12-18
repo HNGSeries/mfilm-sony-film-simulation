@@ -95,6 +95,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private volatile boolean baselineScanRunning;
     private int demoCounter = 1;
     private boolean reconciling;
+    /** Issue #285: the shutter waits while a burst is still being written to the card. */
+    private boolean burstSettling;
+    private volatile int burstSettleGen;
+    /** Worker thread: time of the last photosThisPress card scan, for the frame log line. */
+    private volatile long lastPressScanMs = -1L;
+    private static final long BURST_SCAN_MS = 1000L;
+    private static final long BURST_STABLE_MS = 2000L;
+    private static final long BURST_MAX_MS = 20000L;
     private boolean clockWarned;
 
     // Interruption recovery state (same process). Cold relaunch uses STATE.TXT pendingShot/pendingAfter.
@@ -348,6 +356,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         saving = false;
         uiModel.saving = false;
         reconciling = false;
+        burstSettling = false;
+        burstSettleGen++;
         // a rewind that was playing is dropped (the roll stays as it was); the darkroom stops after its band
         ui.removeCallbacks(rewindDoneTask);
         uiModel.rewinding = false;
@@ -400,6 +410,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     protected void onDestroy() {
         paused = true;
+        burstSettleGen++;
         synchronized (shotLock) {
             activeShotSeq++;
             shotLock.notifyAll();
@@ -442,47 +453,78 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     /**
-     * Issue #285: after a press that made several photos, rescan DCIM 3 s and 10 s later so the burst's
-     * remaining files join the baseline and are never taken as a later frame. The snapshot is applied on the
-     * UI thread together with every frame already in the roll, so a frame recorded meanwhile stays in it.
+     * Issue #285: after one press made several photos the camera can still be writing the burst, and the next
+     * press keeps the baseline it had when pressed. So the shutter waits ("WRITING BURST - WAIT") until the
+     * card's photo set has stayed the same for BURST_STABLE_MS (BURST_MAX_MS at most); then every photo on the
+     * card joins the baseline and no burst file can become a later frame. The worker only reads DCIM; the
+     * merge runs on the UI thread with every frame already in the roll. Never runs in single drive.
      */
-    private void scheduleBaselineRescan() {
-        ui.postDelayed(baselineRescanTask, 3000L);
-        ui.postDelayed(baselineRescanTask, 10000L);
+    private void startBurstSettle() {
+        if (dcimDir == null) return;
+        final int gen = ++burstSettleGen;
+        burstSettling = true;
+        final File dir = dcimDir;
+        final long t0 = SystemClock.uptimeMillis();
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                DcimScanner.BurstSettle watch = new DcimScanner.BurstSettle(t0, BURST_STABLE_MS, BURST_MAX_MS);
+                DcimScanner.Snapshot snap = DcimScanner.Snapshot.EMPTY;
+                boolean timedOut = false;
+                while (!paused && gen == burstSettleGen) {
+                    snap = DcimScanner.takeSnapshot(dir);
+                    long now = SystemClock.uptimeMillis();
+                    if (watch.update(DcimScanner.signature(snap), now)) {
+                        timedOut = watch.timedOut(now);
+                        break;
+                    }
+                    try {
+                        Thread.sleep(BURST_SCAN_MS);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+                final DcimScanner.Snapshot fin = snap;
+                final long took = SystemClock.uptimeMillis() - t0;
+                final boolean late = timedOut;
+                ui.post(new Runnable() {
+                    public void run() {
+                        finishBurstSettle(gen, fin, took, late);
+                    }
+                });
+            }
+        }, "mfilm-burst-settle");
+        t.start();
     }
 
-    private final Runnable baselineRescanTask = new Runnable() {
-        public void run() {
-            if (paused || dcimDir == null) return;
-            final File dir = dcimDir;
-            Thread t = new Thread(new Runnable() {
-                public void run() {
-                    final DcimScanner.Snapshot snap = DcimScanner.takeSnapshot(dir);
-                    ui.post(new Runnable() {
-                        public void run() {
-                            if (paused) return;
-                            DcimScanner.Snapshot merged = snap;
-                            RollLog roll = storeState != null ? storeState.activeRoll : null;
-                            if (roll != null) {
-                                for (int i = 0; i < roll.frames.size(); i++) {
-                                    RollLog.Frame f = roll.frames.get(i);
-                                    merged = merged.withAdded(f.dirNo, f.fileNo);
-                                }
-                            }
-                            if (dcimBaseline != null) {
-                                DcimScanner.DcfNumber n = dcimBaseline.newest;
-                                if (n != null) merged = merged.withAdded(n.dirNo, n.fileNo);
-                            }
-                            dcimBaseline = merged;
-                            logger.info("dcim rescan after burst: " + merged.size() + " photos, newest "
-                                    + (merged.newest != null ? merged.newest.dirNo + "/" + merged.newest.fileNo : "none"));
-                        }
-                    });
+    private void finishBurstSettle(int gen, DcimScanner.Snapshot snap, long tookMs, boolean timedOut) {
+        if (gen != burstSettleGen) return;   // paused meanwhile: onResume takes a fresh baseline
+        burstSettling = false;
+        if (paused) return;
+        if (snap.size() == 0 && dcimBaseline != null && dcimBaseline.size() > 0) {
+            logger.info("WARN dcim scan after burst read no photos; baseline kept");
+        } else {
+            DcimScanner.Snapshot merged = snap;
+            RollLog roll = storeState != null ? storeState.activeRoll : null;
+            if (roll != null) {
+                for (int i = 0; i < roll.frames.size(); i++) {
+                    RollLog.Frame f = roll.frames.get(i);
+                    merged = merged.withAdded(f.dirNo, f.fileNo);
                 }
-            }, "mfilm-dcim-rescan");
-            t.start();
+            }
+            if (dcimBaseline != null && dcimBaseline.newest != null) {
+                merged = merged.withAdded(dcimBaseline.newest.dirNo, dcimBaseline.newest.fileNo);
+            }
+            dcimBaseline = merged;
+            logger.info("dcim settled after burst in " + tookMs + " ms" + (timedOut ? " (timeout)" : "")
+                    + ": " + merged.size() + " photos, newest "
+                    + (merged.newest != null ? merged.newest.dirNo + "/" + merged.newest.fileNo : "none"));
         }
-    };
+        if (uiModel.bannerText != null && uiModel.bannerText.startsWith("WRITING BURST")) {
+            ui.removeCallbacks(clearBannerTask);
+            uiModel.bannerText = null;
+        }
+        redraw();
+    }
 
     /**
      * Interrupted-shot check (N1/N2/N3/N6). All roll data is copied here on the UI thread; the worker only
@@ -600,12 +642,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.jpegOnly) {
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
         }
-        // Issue #285: a film camera makes one frame per press; continuous drive makes several files.
+        // Issue #285: a film camera makes one frame per press; continuous drive makes several files. A standing
+        // alert (like JPEG ONLY) so it is seen after the start-up mark and the RESUMED ROLL banner too.
         String drive = (!demoMode && camera != null) ? camera.getDriveMode() : null;
-        if (drive != null && !"single".equalsIgnoreCase(drive)) {
+        uiModel.driveNotSingle = drive != null && !"single".equalsIgnoreCase(drive);
+        if (uiModel.driveNotSingle) {
             logger.info("WARN camera drive mode is " + drive + ", not single: one press can make several photos");
-            showBanner("DRIVE MODE: " + drive.toUpperCase(Locale.US) + " - SET SINGLE SHOOTING",
-                    MFilmOverlayView.BANNER_WARN, 5000);
         }
         if (!demoMode && camera != null && camera.canControlExposure()) {
             int iso = storeState.iso;
@@ -1524,13 +1566,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleShutterHalfDown() {
         if (!bringToShooting()) return;
-        if (saving || reconciling || storeState.activeRoll.isFull()) return;
+        if (saving || reconciling || burstSettling || storeState.activeRoll.isFull()) return;
         if (camera != null) camera.startAutoFocus();
     }
 
     private void handleShutterFullDown() {
         if (!bringToShooting()) return;
         if (saving) return;
+        if (burstSettling) {
+            showBanner("WRITING BURST - WAIT", MFilmOverlayView.BANNER_WARN, 1500);
+            return;
+        }
         if (reconciling) {
             showBanner("CHECKING LAST SHOT - WAIT", MFilmOverlayView.BANNER_WARN, 1500);
             return;
@@ -1832,7 +1878,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     /** Worker thread: new files above the newest file before the press (more than 1 = one press, several photos). */
     private int photosThisPress(DcimScanner.Snapshot preShotBaseline) {
         if (preShotBaseline == null) return 1;
-        return DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline), preShotBaseline.newest);
+        long t0 = SystemClock.uptimeMillis();
+        int n = DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline), preShotBaseline.newest);
+        lastPressScanMs = SystemClock.uptimeMillis() - t0;
+        return n;
     }
 
     private void completeShotRecord(final long seq, final String filename, final int dirNo, final int fileNo,
@@ -1876,17 +1925,21 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     logger.info("frame " + frame.no + "/" + storeState.activeRoll.exposures
                             + " " + frame.filename + " dir=" + dirNo + " at " + frame.when + " " + elapsedMs + "ms"
                             + " heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB"
-                            + (jpegOnly ? " [JPEG-ONLY]" : ""));
+                            + (jpegOnly ? " [JPEG-ONLY]" : "")
+                            + (lastPressScanMs >= 0 ? " scan=" + lastPressScanMs + "ms" : ""));
+                    lastPressScanMs = -1L;
                     if (storeState.activeRoll.loaded != null && !storeState.activeRoll.loaded.equals(loadedBefore)) {
                         logger.info("roll " + storeState.activeRoll.rollId() + " loaded= set from the camera clock: "
                                 + storeState.activeRoll.loaded + " (was " + loadedBefore + ")");
                     }
                     if (pressPhotos > 1) {
-                        // Issue #285: drive mode continuous. The frame keeps the newest file; the rest stay on
-                        // the card but are not frames. Rescan DCIM once the camera has written the burst.
+                        // Issue #285: drive mode continuous. The frame keeps the file ReviewInfo or the fallback
+                        // chose (not always the burst's last); the others stay on the card but are not frames.
+                        // The shutter waits until the camera has written the whole burst.
                         logger.info("WARN one press made " + pressPhotos + " photos (drive mode not single?);"
                                 + " frame " + frame.no + " = " + frame.filename);
-                        scheduleBaselineRescan();
+                        uiModel.driveNotSingle = true;
+                        startBurstSettle();
                     }
                     if (storeState.lastStateWarning != null) {
                         logger.info("WARN " + storeState.lastStateWarning);

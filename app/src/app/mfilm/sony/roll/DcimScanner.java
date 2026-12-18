@@ -206,13 +206,58 @@ public final class DcimScanner {
      * floor (the newest file on the card before the press). A new file numbered below floor is left over
      * from an earlier press that made more than one photo (drive mode set to continuous, issue #285 on the
      * a6000) and never becomes this frame. With allowBelow (the 15 s timeout, e.g. a lower REC folder chosen
-     * on the camera) the highest new file is used, as before. Returns null when nothing fits.
+     * on the camera) a file below floor is used only from another folder than floor's: a same-folder file
+     * below floor is always a leftover. Returns null when nothing fits.
      */
     public static DcfNumber pickShotFile(List<DcfNumber> added, DcfNumber floor, boolean allowBelow) {
         if (added == null || added.isEmpty()) return null;
         DcfNumber highest = added.get(added.size() - 1);
-        if (floor == null || allowBelow) return highest;
-        return highest.packed() > floor.packed() ? highest : null;
+        if (floor == null || highest.packed() > floor.packed()) return highest;
+        if (!allowBelow) return null;
+        for (int i = added.size() - 1; i >= 0; i--) {
+            DcfNumber f = added.get(i);
+            if (f.dirNo != floor.dirNo) return f;
+        }
+        return null;
+    }
+
+    /** Changes whenever a photo is added to or removed from the card (count and newest number). */
+    public static long signature(Snapshot s) {
+        if (s == null) return -1L;
+        return (long) s.size() * 10000000L + (s.newest != null ? s.newest.packed() : 0L);
+    }
+
+    /**
+     * Issue #285: after one press made several photos the camera can still be writing the burst. The shutter
+     * waits until the card's photo set has stayed the same for stableMs (or maxMs has passed), so no burst
+     * file is left to become a later frame. Feed one card scan at a time; not thread-safe, one owner.
+     */
+    public static final class BurstSettle {
+        private final long startMs;
+        private final long stableMs;
+        private final long maxMs;
+        private long lastSig = Long.MIN_VALUE;
+        private long since;
+
+        public BurstSettle(long startMs, long stableMs, long maxMs) {
+            this.startMs = startMs;
+            this.stableMs = stableMs;
+            this.maxMs = maxMs;
+            this.since = startMs;
+        }
+
+        /** One scan's signature at nowMs; true once settled or timed out. */
+        public boolean update(long sig, long nowMs) {
+            if (sig != lastSig) {
+                lastSig = sig;
+                since = nowMs;
+            }
+            return nowMs - since >= stableMs || timedOut(nowMs);
+        }
+
+        public boolean timedOut(long nowMs) {
+            return nowMs - startMs >= maxMs;
+        }
     }
 
     /** How many of the new files are numbered above floor: more than one means one press made several photos. */

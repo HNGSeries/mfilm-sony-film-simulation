@@ -88,7 +88,7 @@ in Darkrooms.
 - **Your own buttons** (a5100, a6000, a6300, a6500). Choose what the extra dials and the C1, C2, C3, AEL and Fn
   buttons do while you shoot: change shutter, aperture, ISO or exposure comp, switch P/A/S/M, change the
   viewfinder, or open the roll. On the a5000 these rows are hidden, as it has no such buttons.
-- **Two print sizes** in the camera: Small (1/4 of the RAW) or Medium (1/2, twice as long to develop): 1364 × 908 / 2728 × 1816 on the A5000, 1500 × 1000 / 3000 × 2000 on the a6000.
+- **Two print sizes** in the camera: Small (1/4 of the RAW each way) or Medium (1/2, twice as long to develop): 1364 × 908 / 2728 × 1816 on the a5000, 1500 × 1000 / 3000 × 2000 on the a6000.
 - **Date stamp**, film grain, and sounds when the roll rewinds.
 
 ---

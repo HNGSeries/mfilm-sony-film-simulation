@@ -282,6 +282,8 @@ final class MFilmOverlayView extends View {
         boolean demoMode;
         boolean saving;
         boolean jpegOnly;
+        /** Issue #285: the camera drive mode is not single (read at open, or one press made several photos). */
+        boolean driveNotSingle;
         boolean clockUnset;
         String storageFmt = "rawjpeg";
         int batteryPct = -1;
@@ -485,6 +487,9 @@ final class MFilmOverlayView extends View {
             } else if (jpegOnly) {
                 dAlertLong = "JPEG ONLY! SET RAW+JPG";
                 dAlertShort = "JPEG ONLY!";
+            } else if (driveNotSingle) {
+                dAlertLong = "DRIVE MODE NOT SINGLE - SET SINGLE";
+                dAlertShort = "DRIVE: SINGLE!";
             } else if (cardLow) {
                 dAlertLong = "CARD LOW (<100 MB)";
                 dAlertShort = "CARD LOW!";
@@ -1540,6 +1545,7 @@ final class MFilmOverlayView extends View {
 
         // Warning pill
         String warn = m.jpegOnly ? "JPEG ONLY! SET RAW+JPG"
+                : m.driveNotSingle ? "DRIVE MODE NOT SINGLE - SET SINGLE"
                 : ((m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? "CARD LOW (<100 MB)" : null);
         if (warn != null) {
             text(18f, C_TEXT, true);
