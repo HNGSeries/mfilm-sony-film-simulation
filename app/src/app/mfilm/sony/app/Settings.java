@@ -1,5 +1,6 @@
 package app.mfilm.sony.app;
 
+import app.mfilm.sony.roll.KeyMap;
 import app.mfilm.sony.roll.RollStore;
 
 /**
@@ -22,11 +23,18 @@ final class Settings {
     static final int BOOT = 11;
     static final int MOTION = 12;
     static final int SCREEN = 13;
-    static final int STORAGE = 14;      // information rows from here
-    static final int MEMORY = 15;
-    static final int ABOUT = 16;
-    static final int SUPPORT = 17;      // ENTER on it (or on About) opens the donation code
-    static final int ROWS = 18;
+    static final int DIAL2 = 14;        // custom controls from here to KEY_FN: bodies with extra dials and buttons
+    static final int DIAL3 = 15;
+    static final int KEY_C1 = 16;
+    static final int KEY_C2 = 17;
+    static final int KEY_C3 = 18;
+    static final int KEY_AEL = 19;
+    static final int KEY_FN = 20;
+    static final int STORAGE = 21;      // information rows from here
+    static final int MEMORY = 22;
+    static final int ABOUT = 23;
+    static final int SUPPORT = 24;      // ENTER on it (or on About) opens the donation code
+    static final int ROWS = 25;
 
     static final int HUD_CLASSIC = 0;
     static final int HUD_MINIMAL = 1;
@@ -41,14 +49,23 @@ final class Settings {
     static final String[] LABELS = {
         "Viewfinder", "Focusing screen", "Battery in viewfinder", "Shooting mode", "Film ISO", "Film mode",
         "Sounds", "Print size", "Date stamp", "Grain", "Start screen", "Boot animation", "Motion",
-        "Screen colour", "Storage quality", "Memory & card", "About", "Support M-Film"
+        "Screen colour", "Second dial", "Third dial", "C1 button", "C2 button", "C3 button", "AEL button",
+        "Fn button", "Storage quality", "Memory & card", "About", "Support M-Film"
     };
     private static final String[] NAMES = {
         "hud", "focus", "batt", null, "isoLock", "filmMode", "sound", "printSize", "stamp", "grain", "start",
-        "boot", "motion", "screen", null, null, null, null
+        "boot", "motion", "screen", "dial2", "dial3", "keyC1", "keyC2", "keyC3", "keyAel", "keyFn",
+        null, null, null, null
     };
-    // Film mode is Basic and the print size Small unless the photographer says otherwise
-    private static final int[] DEFAULTS = {0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0};
+    // Film mode is Basic and the print size Small unless the photographer says otherwise.
+    // Both extra dials turn the selected value (what every dial did before); C1 selects ISO, C2 exposure
+    // compensation, C3 steps the shooting mode, AEL does nothing and Fn moves to the next value.
+    private static final int[] DEFAULTS = {
+        0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0,
+        KeyMap.DIAL_SELECTED, KeyMap.DIAL_SELECTED, KeyMap.BTN_ISO, KeyMap.BTN_EV, KeyMap.BTN_MODE,
+        KeyMap.BTN_OFF, KeyMap.BTN_NEXT,
+        0, 0, 0, 0
+    };
     private static final String[] ON_OFF = {"Off", "On"};
     static final String[][] CHOICES = {
         {"Classic", "Minimal", "Rangefinder", "Clean", "Off"},
@@ -65,6 +82,9 @@ final class Settings {
         ON_OFF,
         ON_OFF,
         {"12-bit", "16-bit", "24-bit"},
+        KeyMap.DIAL_CHOICES, KeyMap.DIAL_CHOICES,
+        KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES,
+        KeyMap.BUTTON_CHOICES,
         null, null, null, null
     };
     /** Two lines of help for the panel beside the list. */
@@ -83,13 +103,53 @@ final class Settings {
         {"The M-Film mark when the app", "starts. Any key skips it."},
         {"Sliding and fading between screens.", "Off is quicker on a slow camera."},
         {"How gradients are dithered. Pick the", "one that shows no rings on your LCD."},
+        {"While shooting: turn the selected", "value, always one value, or nothing."},
+        {"While shooting: turn the selected", "value, always one value, or nothing."},
+        {"While shooting: select a value for", "the dials, or a shooting job."},
+        {"While shooting: select a value for", "the dials, or a shooting job."},
+        {"While shooting: select a value for", "the dials, or a shooting job."},
+        {"While shooting: select a value for", "the dials, or a shooting job."},
+        {"While shooting: select a value for", "the dials. The camera may keep Fn."},
         {"Set by the camera. M-Film needs", "RAW or RAW+JPEG to develop a roll."},
         {"Java heap in use and free space", "on the memory card."},
         {"M-Film for Sony cameras, free and", "open source. ENTER: coffee, socials."},
         {"ENTER: a code to scan for a coffee,", "and where to follow M-Film."},
     };
 
+    /** The rows the list shows, in order: the custom control rows are left out on a body without those controls. */
+    private static int[] shown = allRows(true);
+
     private Settings() {
+    }
+
+    private static int[] allRows(boolean customControls) {
+        int n = customControls ? ROWS : ROWS - (KEY_FN - DIAL2 + 1);
+        int[] r = new int[n];
+        int k = 0;
+        for (int row = 0; row < ROWS; row++) {
+            if (customControls || !isCustomControl(row)) r[k++] = row;
+        }
+        return r;
+    }
+
+    /** Show or hide the custom control rows (hidden on the A5000, which has one wheel and none of the buttons). */
+    static void showCustomControls(boolean show) {
+        shown = allRows(show);
+    }
+
+    static boolean isCustomControl(int row) {
+        return row >= DIAL2 && row <= KEY_FN;
+    }
+
+    /** How many rows the list shows. */
+    static int count() {
+        return shown.length;
+    }
+
+    /** The row at a place in the list (clamped). */
+    static int rowAt(int pos) {
+        int[] s = shown;
+        return s[pos < 0 ? 0 : (pos >= s.length ? s.length - 1 : pos)];
     }
 
     static boolean isInfo(int row) {

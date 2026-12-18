@@ -1,0 +1,236 @@
+<div align="center">
+
+<img src="docs/images/icon.png" width="112" alt="M-Film">
+
+# M-Film for Sony
+
+**เปลี่ยนกล้อง Sony ให้ถ่ายเหมือนกล้องฟิล์ม**
+
+แอปที่เปลี่ยนหน้าจอกล้อง Sony (รุ่นที่ลง PlayMemories Camera Apps ได้) ให้เป็นกล้องฟิล์ม<br>
+เลือกฟิล์มจากชั้น 79 แบบ ถ่ายจนหมดม้วน แล้วล้างฟิล์ม: ล้างในกล้องเลย หรือล้างในคอมด้วย **Darkrooms**<br>
+ฟรีและเปิดซอร์ส สำหรับทุกคน
+
+[![ดาวน์โหลด](https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B9%82%E0%B8%AB%E0%B8%A5%E0%B8%94-eca834?style=for-the-badge)](../../releases)
+[![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
+
+[![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-3b352f)](../../releases)
+[![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
+[![Cameras](https://img.shields.io/badge/cameras-1%20ready%20%C2%B7%204%20beta-3b352f)](#กล้องที่รองรับ)
+[![Films](https://img.shields.io/badge/films-79-3b352f)](#ฟิล์ม-79-แบบ)
+
+[![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
+[![Threads](https://img.shields.io/badge/Threads-%40mfilm.official-3b352f?logo=threads&logoColor=white)](https://www.threads.com/@mfilm.official)
+[![X](https://img.shields.io/badge/X-%40mfilm__official-3b352f?logo=x&logoColor=white)](https://x.com/mfilm_official)
+
+[English](README.md) · **ภาษาไทย** · [กล้อง](#กล้องที่รองรับ) · [ติดตั้ง](#ลงแอปในกล้อง) · [ฟิล์ม](#ฟิล์ม-79-แบบ) · [Darkrooms](#ล้างในคอม-darkrooms) · [สำหรับนักพัฒนา](docs/DEVELOPING.md)
+
+<br>
+
+<img src="docs/images/shelf.jpg" alt="ชั้นฟิล์มในกล้อง" width="720">
+
+</div>
+
+---
+
+> **a5000 พร้อมใช้ ส่วน a5100, a6000, a6300 และ a6500 เป็น Beta** รุ่น Beta ผ่านการทดสอบบนคอมแล้ว แต่ยังไม่มีใครลองบนกล้องจริง
+> ถ้ามีกล้อง[รุ่นเหล่านี้](#กล้องที่รองรับ) ช่วยลองแล้วเล่าให้ฟังได้ จะได้ออกจาก Beta เร็วขึ้น
+
+## กล้องฟิล์ม อยู่ในกล้องของคุณ
+
+M-Film เป็นแอปที่รันบนตัวกล้องเอง แทนที่เมนูของ Sony ด้วยกล้องฟิล์มที่วาดขึ้นใหม่ทั้งหมด
+เลือกฟิล์ม นับเฟรม แล้วล้างม้วนเมื่อถ่ายครบ
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/shelf.jpg" alt="ชั้นฟิล์ม"></td>
+<td width="50%"><img src="docs/images/home.jpg" alt="หน้า Home"></td>
+</tr>
+<tr>
+<td><b>ใส่ฟิล์ม</b> 79 แบบบน 5 ชั้น: Favorites, Colour, Slide, B&amp;W และ Cine แต่ละม้วนมีกลัก ISO และน้ำยาของตัวเอง เลือกได้ 12, 24 หรือ 36 รูป</td>
+<td><b>หน้า Home</b> แทนเมนู Sony: ม้วนที่ใส่อยู่ ห้องมืด และการตั้งค่า กดปุ่มเดียวถึง</td>
+</tr>
+<tr>
+<td><img src="docs/images/hud-classic.jpg" alt="ช่องมองภาพแบบ Classic"></td>
+<td><img src="docs/images/roll.jpg" alt="ตัวนับเฟรม"></td>
+</tr>
+<tr>
+<td><b>ถ่าย</b> โหมด P, A, S หรือ M ปรับสปีด รูรับแสง ISO และชดเชยแสงบนแถบแบบกล้องฟิล์ม พร้อมเลขเฟรมสีแดง</td>
+<td><b>นับเฟรม</b> หน้าปัดนับเฟรมแบบกล้องฟิล์ม ตั้งแต่ S ถึงเฟรมสุดท้ายของม้วน</td>
+</tr>
+<tr>
+<td><img src="docs/images/developing.jpg" alt="ล้างฟิล์มในกล้อง"></td>
+<td><img src="docs/images/prints.jpg" alt="รูปที่ล้างแล้ว"></td>
+</tr>
+<tr>
+<td><b>ล้างในกล้อง</b> ไฟห้องมืดเป็นสีแดง แล้วกล้องล้างม้วนทีละเฟรมเป็นไฟล์ JPEG ลงการ์ด</td>
+<td><b>ดูรูป</b> ดูทีละรูปเต็มจอ และซูมเข้าไปดูใกล้ๆ ได้</td>
+</tr>
+</table>
+
+ไฟล์ RAW ทุกรูปยังอยู่บนการ์ด ไม่มีอะไรหาย จะล้างม้วนเดิมซ้ำทีหลังก็ได้ ทั้งในกล้องหรือใน Darkrooms
+
+### ปรับให้เป็นของคุณ
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/hud-rangefinder.jpg" alt="ช่องมองภาพแบบ Rangefinder"></td>
+<td width="50%"><img src="docs/images/settings.jpg" alt="การตั้งค่า"></td>
+</tr>
+<tr>
+<td><b>ช่องมองภาพ 5 แบบ</b> Classic, Minimal, Rangefinder, Clean หรือ Off กด DISP เพื่อสลับระหว่างถ่าย</td>
+<td><b>ตั้งค่าในหน้าเดียว</b> โหมดฟิล์ม จอโฟกัส ตราวันที่ เกรนฟิล์ม ขนาดรูป เสียง และอื่นๆ</td>
+</tr>
+</table>
+
+- **Basic หรือ Realistic** *Basic*: ถ่ายเฟรมสุดท้ายแล้วม้วนจบเลย *Realistic*: ต้องกรอฟิล์มกลับก่อน เหมือนกล้องฟิล์มจริง
+- **ตั้งปุ่มเองได้** (a5100, a6000, a6300, a6500) เลือกได้ว่าวงล้อที่เพิ่มมาและปุ่ม C1, C2, C3, AEL, Fn จะทำอะไรตอนถ่าย
+  เช่น ปรับสปีด รูรับแสง ISO หรือชดเชยแสง สลับ P/A/S/M เปลี่ยนช่องมองภาพ หรือเปิดหน้าม้วนฟิล์ม
+  (บน a5000 จะไม่เห็นตัวเลือกนี้ เพราะกล้องไม่มีปุ่มเหล่านี้)
+- **ขนาดรูป 2 แบบ** เมื่อล้างในกล้อง: Small (1364 × 908) หรือ Medium (2728 × 1816 ใช้เวลาล้างนานขึ้นเท่าตัว)
+- **ตราวันที่** เกรนฟิล์ม และเสียงตอนกรอฟิล์ม
+
+---
+
+## กล้องที่รองรับ
+
+✅ **พร้อมใช้** · 🧪 **Beta** ทดสอบบนคอมแล้ว รอคนลองบนกล้องจริง ·
+🔜 **วางแผนไว้** กล้องลงแอปได้ แต่ M-Film ยังไม่ได้ทำให้รุ่นนั้น · ❌ **ใช้ไม่ได้** กล้องไม่มีระบบแอป
+
+### พร้อมใช้และ Beta
+
+| กล้อง | รุ่น | สถานะ | ไฟล์ |
+|---|---|---|---|
+| Sony a5000 | ILCE-5000 | ✅ พร้อมใช้ | `mfilm-a5000-<เวอร์ชัน>.apk` |
+| Sony a5100 | ILCE-5100 | 🧪 Beta | `mfilm-a5100-<เวอร์ชัน>_BETA.apk` |
+| Sony a6000 | ILCE-6000 | 🧪 Beta | `mfilm-a6000-<เวอร์ชัน>_BETA.apk` |
+| Sony a6300 | ILCE-6300 | 🧪 Beta | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
+| Sony a6500 | ILCE-6500 | 🧪 Beta | `mfilm-a6500-<เวอร์ชัน>_BETA.apk` |
+
+a5000 คือกล้องที่ใช้พัฒนา M-Film ส่วนอีก 4 รุ่นมีสีและปุ่มของรุ่นนั้นแล้ว และล้างไฟล์ RAW ของรุ่นนั้นบนคอมได้
+ทุกไฟล์คือแอปเดียวกัน แค่ตั้งชื่อตามรุ่นกล้องให้หยิบง่าย ไฟล์เดียวใช้ได้ทุกเฟิร์มแวร์
+
+### รุ่นที่จะตามมา
+
+กล้อง Sony ทุกรุ่นที่มี PlayMemories Camera Apps ลงแอปได้ แต่จะขึ้นคำเตือน "UNTESTED CAMERA"
+เพราะสี จอ และปุ่ม ยังไม่ได้ทำให้รุ่นนั้น
+
+| กล้อง | รุ่น | สถานะ | หมายเหตุ |
+|---|---|---|---|
+| Sony a7 | ILCE-7 | 🔜 วางแผนไว้ | ฟูลเฟรม |
+| Sony a7R | ILCE-7R | 🔜 วางแผนไว้ | ฟูลเฟรม |
+| Sony a7S | ILCE-7S | 🔜 วางแผนไว้ | ฟูลเฟรม |
+| Sony a7 II | ILCE-7M2 | 🔜 วางแผนไว้ | ฟูลเฟรม |
+| Sony a7R II | ILCE-7RM2 | 🔜 วางแผนไว้ | ฟูลเฟรม |
+| Sony a7S II | ILCE-7SM2 | 🔜 วางแผนไว้ | ฟูลเฟรม |
+| Sony RX100 III | DSC-RX100M3 | 🔜 วางแผนไว้ | คอมแพค |
+| Sony RX100 IV | DSC-RX100M4 | 🔜 วางแผนไว้ | คอมแพค |
+| Sony RX100 V | DSC-RX100M5 | 🔜 วางแผนไว้ | คอมแพค (ไม่ใช่ RX100 VA) |
+| Sony RX10 II | DSC-RX10M2 | 🔜 วางแผนไว้ | บริดจ์ |
+| Sony RX10 III | DSC-RX10M3 | 🔜 วางแผนไว้ | บริดจ์ |
+| Sony RX1R II | DSC-RX1RM2 | 🔜 วางแผนไว้ | คอมแพคฟูลเฟรม |
+| Sony HX60, HX90, HX400, WX500 | DSC-… | 🔜 วางแผนไว้ | ถ่ายได้แค่ JPEG ไม่มี RAW |
+| Sony NEX-5R, NEX-5T, NEX-6 | NEX-… | 🔜 วางแผนไว้ | ระบบแอปรุ่นเก่า ต้องเช็กเพิ่ม |
+| Sony QX1 | ILCE-QX1 | 🔜 วางแผนไว้ | ไม่มีจอในตัว |
+
+**ใช้ไม่ได้** ❌ กล้องที่ไม่มี PlayMemories Camera Apps หรือเฟิร์มแวร์ล็อก: a6400, a6600, a7 III, a7R III, a7R IV, a7C,
+a9, a9 II, ZV-1, ZV-E10, RX100 VA, RX10 IV, NEX-7, NEX-5N, RX100 และ RX100 II, RX1 และ RX1R, กล้อง SLT และ A-mount
+
+ข้อมูลรุ่นที่ลงแอปได้: [OpenMemories](https://openmemories.readthedocs.io/devices.html)
+
+### ช่วยทดสอบรุ่น Beta
+
+มี a5100, a6000, a6300 หรือ a6500? ลองตาม[คู่มือทดสอบ](docs/group1-test-th.md) (ราว 15 นาที) แล้วส่งไฟล์ `MFILM\MFILM.LOG` จากการ์ดกลับมา
+กล้องรุ่นนั้นจะได้ขึ้นเป็น ✅ [เปิด issue](../../issues/new) เล่าว่าอะไรใช้ได้ อะไรยังไม่ได้
+---
+
+## ลงแอปในกล้อง
+
+### แบบง่าย: ตัวติดตั้งคลิกเดียว
+
+1. ที่กล้อง: **MENU › Setup › USB Connection › MTP**
+2. ดาวน์โหลดตัวติดตั้งสำหรับคอมของคุณจาก[หน้า releases](../../releases) แล้วเปิด
+3. ต่อกล้องด้วยสาย USB รอราว 1 นาที จนขึ้น **Done!** สีเขียว
+4. ถอดสาย M-Film จะอยู่ใน **MENU › Application List**
+
+| คอมของคุณ | ไฟล์ |
+|---|---|
+| **Windows 10 / 11** | `MFilm-Sony-Installer-Windows.exe` |
+| **Mac ชิป Apple** (M1 ขึ้นไป) | `MFilm-Sony-Installer-Mac-Apple-Silicon.zip` |
+| **Mac ชิป Intel** | `MFilm-Sony-Installer-Mac-Intel.zip` |
+
+**เปิดครั้งแรก** ตัวติดตั้งยังไม่ได้เซ็นกับ Microsoft หรือ Apple คอมจะถามก่อน
+**Windows:** กด *More info* → *Run anyway* **Mac:** ไปที่ *System Settings → Privacy & Security* เลื่อนลง กด *Open Anyway*
+หากล้องไม่เจอ ดู[คู่มือตัวติดตั้ง](docs/installer-th.md)
+
+### หรือลงเอง
+
+หยิบไฟล์ `.apk` ของรุ่นกล้องคุณจาก[หน้า releases](../../releases) แล้วลงด้วย
+[pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
+
+```
+pmca-console install -f mfilm-a5000-0.1.3.apk
+```
+
+### ก่อนถ่าย
+
+- ตั้ง **File Format** เป็น **RAW** หรือ **RAW+JPEG** เพราะห้องมืดล้างจากไฟล์ RAW รูปที่ถ่ายเป็น JPEG อย่างเดียวล้างไม่ได้
+- ถ้ากล้องมีตัวเลือก **RAW file type** ให้ตั้งเป็น **Compressed**
+
+---
+
+## ฟิล์ม 79 แบบ
+
+ฟิล์มสีเนกาทีฟ ฟิล์มสไลด์ ขาวดำ และฟิล์มภาพยนตร์ บน 4 ชั้น พร้อมชั้น Favorites สำหรับม้วนที่ใช้บ่อย
+แต่ละแบบมีสี เกรน และ ISO ของตัวเอง ชุดเดียวกับ M-Film for Canon ม้วนเดียวกันจึงออกมาโทนเดียวกันไม่ว่าถ่ายจากกล้องไหน
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/shelf-cine.jpg" alt="ชั้น Cine"></td>
+<td width="50%"><img src="docs/images/load.jpg" alt="ใส่ฟิล์ม"></td>
+</tr>
+<tr>
+<td><b>ฟิล์มภาพยนตร์</b> อย่าง CineStill 800T และ Kodak Vision3 อยู่ข้าง Portra, Gold, Ektar, Velvia, Tri-X, HP5 และอีกมาก</td>
+<td><b>ใส่ฟิล์ม</b> แล้วกล้องตั้ง ISO ตามฟิล์มให้เอง</td>
+</tr>
+</table>
+
+สีฟิล์มเป็นการเลียนแบบลุค ไม่ใช่ค่าที่วัดจากฟิล์มจริง มาจากตารางสีของ [Pat David](https://patdavid.net)
+จาก [spektrafilm](https://github.com/andreavolpato/spektrafilm) ของ Andrea Volpato (ทั้งคู่ CC BY-SA 4.0)
+และจากโมเดลฟิล์มของ M-Film เอง ([THIRD_PARTY.md](THIRD_PARTY.md))
+
+---
+
+## ล้างในคอม: Darkrooms
+
+กล้องล้างม้วนเองได้แต่ช้า **Darkrooms** ล้างในคอมได้เร็วและเต็มความละเอียด
+เสียบการ์ดเข้าเครื่องอ่านแล้วเปิด Darkrooms โปรแกรมอ่านไฟล์ RAW ของ Sony และม้วนที่ M-Film บันทึกไว้ได้
+
+<p align="center"><img src="docs/images/darkroom.jpg" alt="ห้องมืดในกล้อง พร้อมม้วนที่รอล้าง" width="720"><br><sub>ห้องมืดในกล้อง ทุกม้วนที่ถ่ายเก็บอยู่บนการ์ด ล้างได้ทั้งสองทาง</sub></p>
+
+Darkrooms เป็นโปรแกรมแยกสำหรับ Windows และ Mac: **[ดาวน์โหลดจากหน้าของ Darkrooms](https://github.com/HNGSeries/Darkrooms-app/releases/latest)**
+
+---
+
+## ไปต่อ
+
+- **มีกล้องรุ่น Beta?** ลองแล้วเล่าให้ฟัง กล้องรุ่นนั้นจะได้เป็น ✅
+- **เจอปัญหา?** [เปิด issue](../../issues/new) แล้วแนบ `MFILM\MFILM.LOG` จากการ์ด
+- **build เอง อ่านโค้ด หรือพอร์ตไปกล้อง Sony รุ่นอื่น:** [docs/DEVELOPING.md](docs/DEVELOPING.md)
+- **M-Film for Canon** (Magic Lantern): [mfilm-canon-film-simulation](https://github.com/HNGSeries/mfilm-canon-film-simulation)
+
+## สนับสนุน
+
+M-Film ฟรีและจะฟรีต่อไป ถ้าได้ม้วนที่ชอบจากมัน
+**[เลี้ยงกาแฟนักพัฒนาได้ที่นี่ ☕](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)**
+
+เวอร์ชันใหม่และรูปที่คนถ่ายด้วย M-Film โพสต์อยู่ที่
+[Instagram](https://www.instagram.com/mfilm.official/), [Threads](https://www.threads.com/@mfilm.official)
+และ [X](https://x.com/mfilm_official) ติดแท็ก **#shotonmfilm** ให้ม้วนของคุณได้เลย
+
+## สัญญาอนุญาต
+
+M-Film for Sony ทำโดย **HNGSeries** repository นี้ใช้ GPL-3.0 ([LICENSE](LICENSE))
+ตารางสีฟิล์มเป็น CC BY-SA 4.0 ไม่ใช่ GPL-3.0 รายละเอียดของส่วนนี้ ฟอนต์ และเครื่องมือที่ตัวติดตั้งใช้
+(Sony-PMCA-RE ของ ma1co, MIT) อยู่ใน [THIRD_PARTY.md](THIRD_PARTY.md)
+Darkrooms เป็นโปรแกรมแยก ปิดซอร์ส และมีสัญญาอนุญาตของตัวเอง
+ไม่ได้เกี่ยวข้องกับ Sony, Kodak, Fujifilm หรือผู้ผลิตฟิล์มรายใด

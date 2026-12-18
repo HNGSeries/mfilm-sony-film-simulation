@@ -28,7 +28,7 @@ USB: Windows uses its built-in MTP and mass-storage drivers (no libusb, no drive
 (built for macOS 11 and bundled); before each look it stops `ptpcamerad`, the photo-import service that
 otherwise holds an MTP camera (macOS starts it again later).
 
-Which APK: the one built in, unless an `mfilm-sony-*.apk` with a higher versionCode sits next to the program
+Which APK: the one built in, unless an `mfilm-*.apk` with a higher versionCode sits next to the program
 (next to the `.app` on macOS), or the person picks one with "Choose APK…". So one build keeps working for
 new app versions.
 
@@ -37,8 +37,11 @@ new app versions.
 `.github/workflows/installer.yml` builds Windows, Mac Apple Silicon and Mac Intel, runs
 `--selftest` (APK parses, local server starts, USB drivers load, Tk loads; no camera), takes a screenshot of
 the window, and uploads the files to the draft release "M-Film Sony test build" (made by the workflow if it is missing).
-The APK comes from `installer/apk/mfilm-sony-*.apk` if one is committed there (0.1.3 Beta, versionCode 111, is; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
-else from the release: run it from Actions with an APK name, or empty for the newest `mfilm-sony-*.apk` there.
+The APK comes from `installer/apk/mfilm-*.apk` if one is committed there (0.1.3, versionCode 112, is; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
+else from the release: run it from Actions with an APK name, or empty for the newest `mfilm-<camera>-<version>.apk` there.
+
+For a public release (`v0.1.3` and later): commit the new APK to `installer/apk/`, let this workflow build, then
+put its three installers next to the five `build\mfilm-<camera>-<version>[_BETA].apk` files on the release.
 
 By hand:
 
@@ -46,7 +49,7 @@ By hand:
 git clone https://github.com/ma1co/Sony-PMCA-RE installer/pmca-re   # then: git -C installer/pmca-re checkout a82f5baa
 pip install pyinstaller asn1crypto axmlparserpy==0.0.4 certifi pycryptodomex pyusb pyyaml tlslite-ng pillow
 # Windows also: pip install comtypes pywin32
-cp build/mfilm-sony-<version>.apk installer/apk/
+cp build/mfilm-<camera>-<version>.apk installer/apk/
 python installer/make_icons.py installer/build/icons
 python -m PyInstaller --distpath installer/dist --workpath installer/build/work installer/mfilm-installer.spec
 installer/dist/MFilm-Sony-Installer --selftest report.txt

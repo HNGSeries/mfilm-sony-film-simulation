@@ -14,6 +14,8 @@ import java.util.Locale;
  */
 final class CameraBody {
     static final String[] SUPPORTED = {"ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500"};
+    /** Bodies this version is released as full (not Beta) for; same list as -Tested in tools/build_app.ps1. */
+    static final String[] TESTED = {"ILCE-5000"};
 
     final String model;
     final String platform;
@@ -83,6 +85,23 @@ final class CameraBody {
         return false;
     }
 
+    /** True on the bodies in TESTED: Settings > About shows the version without "Beta". */
+    boolean tested() {
+        String m = model.trim().toUpperCase(Locale.US);
+        for (String s : TESTED) {
+            if (s.equals(m)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * False only on the A5000, whose 14 keys were all read on the camera (one wheel, no C1-C3, AEL or Fn):
+     * there the custom control rows are left out of Settings. Every other body shows them.
+     */
+    boolean hasCustomControls() {
+        return !"ILCE-5000".equals(model.trim().toUpperCase(Locale.US));
+    }
+
     /** Short form for Settings > About, e.g. "ILCE-6000 fw 3.21". */
     String about() {
         return model + " fw " + firmware;
@@ -91,7 +110,7 @@ final class CameraBody {
     /** One line for MFILM.LOG. */
     String describe() {
         return "camera: model=" + model + " platform=" + platform + " firmware=" + firmware
-                + " supported=" + supported() + " display=" + display + " aspect=" + displayAspect
+                + " supported=" + supported() + " tested=" + tested() + " display=" + display + " aspect=" + displayAspect
                 + " (1 3:2, 2 16:9, 3 4:3) res=" + displayW + "x" + displayH;
     }
 

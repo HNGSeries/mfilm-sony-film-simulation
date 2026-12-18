@@ -83,8 +83,8 @@ jobs:
           WANT: ${{ github.event.inputs.apk }}
         run: |
           mkdir -p installer/apk
-          if [ -z "$WANT" ] && ls installer/apk/mfilm-sony-*.apk >/dev/null 2>&1; then
-            name=$(ls installer/apk/mfilm-sony-*.apk | sort | tail -1 | xargs basename)
+          if [ -z "$WANT" ] && ls installer/apk/mfilm-*.apk >/dev/null 2>&1; then
+            name=$(ls installer/apk/mfilm-*.apk | sort | tail -1 | xargs basename)
             echo "Using $name from the repo"
             # keep a copy on the draft release, so later runs (and people) can get it there
             old=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq ".assets[] | select(.name == \"$name\") | .id")
@@ -99,7 +99,8 @@ jobs:
           if [ -n "$WANT" ]; then
             line=$(echo "$assets" | awk -v n="$WANT" '$3 == n' | head -1)
           else
-            line=$(echo "$assets" | grep -E ' mfilm-sony-[0-9][^ ]*\.apk$' | sort | tail -1 || true)
+            # mfilm-<camera>-<version>[_BETA].apk (all cameras get the same APK), or the older mfilm-sony-<version>.apk
+            line=$(echo "$assets" | grep -E ' mfilm-[a-z0-9]+-[0-9][^ ]*\.apk$' | sort | tail -1 || true)
           fi
           [ -n "$line" ] || { echo "No APK: commit one to installer/apk/ or put one on the draft release '$RELEASE_NAME'"; echo "$assets"; exit 1; }
           id=$(echo "$line" | awk '{print $2}'); name=$(echo "$line" | awk '{print $3}')
@@ -133,7 +134,7 @@ jobs:
         run: |
           python installer/make_icons.py installer/build/icons
           export PMCA_RE="$PWD/installer/pmca-re"
-          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-sony-(.*)\.apk$/\1/')"
+          export INSTALLER_VERSION="$(echo "$APK_NAME" | sed -E 's/^mfilm-[a-z0-9]+-([0-9.]*[0-9]).*\.apk$/\1/')"
           python -m PyInstaller --noconfirm --distpath installer/dist --workpath installer/build/work installer/mfilm-installer.spec
 
       - name: Self test (no camera)

@@ -95,6 +95,9 @@ public final class RollTests {
             run("0.1.2 Favorites: five at most, order kept, STATE.TXT round-trip; film ISO to camera ISO", new TestBody() {
                 public void run() throws Exception { testFavoritesAndFilmIso(sub(tmpRoot, "t15")); }
             });
+            run("0.1.3 KeyMap: custom dials follow the mode, buttons select values, choices stay in step", new TestBody() {
+                public void run() throws Exception { testKeyMap(); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -1009,5 +1012,42 @@ public final class RollTests {
 
     private static void check(boolean cond, String msg) {
         if (!cond) throw new AssertionError(msg);
+    }
+
+    private static void testKeyMap() {
+        final int M = ExposureModel.MODE_M, A = ExposureModel.MODE_A, S = ExposureModel.MODE_S, P = ExposureModel.MODE_P;
+        final int SS = ExposureModel.SLOT_SS, F = ExposureModel.SLOT_F, ISO = ExposureModel.SLOT_ISO;
+        final int EV = ExposureModel.SLOT_EV, NONE = ExposureModel.SLOT_NONE;
+        // choice lists and constants stay in step
+        check(KeyMap.DIAL_CHOICES.length == KeyMap.DIAL_OFF + 1, "dial choices count");
+        check(KeyMap.BUTTON_CHOICES.length == KeyMap.BTN_ROLL + 1, "button choices count");
+        // Selected value: the main wheel's slot, made valid for the mode
+        check(KeyMap.dialSlot(KeyMap.DIAL_SELECTED, M, SS, true) == SS, "selected SS in M");
+        check(KeyMap.dialSlot(KeyMap.DIAL_SELECTED, P, SS, true)
+                == ExposureModel.sanitizeSlot(P, SS, true), "selected sanitised in P");
+        // fixed values follow the mode
+        check(KeyMap.dialSlot(KeyMap.DIAL_SS, M, ISO, true) == SS, "shutter dial in M");
+        check(KeyMap.dialSlot(KeyMap.DIAL_SS, S, ISO, true) == SS, "shutter dial in S");
+        check(KeyMap.dialSlot(KeyMap.DIAL_SS, A, ISO, true) == NONE, "shutter dial off in A");
+        check(KeyMap.dialSlot(KeyMap.DIAL_SS, P, ISO, true) == NONE, "shutter dial off in P");
+        check(KeyMap.dialSlot(KeyMap.DIAL_F, A, ISO, true) == F, "aperture dial in A");
+        check(KeyMap.dialSlot(KeyMap.DIAL_F, M, ISO, true) == F, "aperture dial in M");
+        check(KeyMap.dialSlot(KeyMap.DIAL_F, A, ISO, false) == NONE, "aperture dial off with a manual lens");
+        check(KeyMap.dialSlot(KeyMap.DIAL_F, S, ISO, true) == NONE, "aperture dial off in S");
+        check(KeyMap.dialSlot(KeyMap.DIAL_ISO, P, SS, true) == ISO, "ISO dial in P");
+        check(KeyMap.dialSlot(KeyMap.DIAL_EV, A, SS, true) == EV, "EV dial in A");
+        check(KeyMap.dialSlot(KeyMap.DIAL_EV, M, SS, true) == NONE, "EV dial off in M");
+        check(KeyMap.dialSlot(KeyMap.DIAL_OFF, M, SS, true) == NONE, "dial off");
+        check(KeyMap.fixedDialSlot(KeyMap.DIAL_SELECTED) == NONE && KeyMap.fixedDialSlot(KeyMap.DIAL_OFF) == NONE,
+                "no fixed slot for selected/off");
+        // buttons
+        check(KeyMap.buttonSlot(KeyMap.BTN_SS) == SS && KeyMap.buttonSlot(KeyMap.BTN_F) == F
+                && KeyMap.buttonSlot(KeyMap.BTN_ISO) == ISO && KeyMap.buttonSlot(KeyMap.BTN_EV) == EV, "button slots");
+        int[] jobs = {KeyMap.BTN_OFF, KeyMap.BTN_NEXT, KeyMap.BTN_MODE, KeyMap.BTN_HUD, KeyMap.BTN_ROLL};
+        for (int i = 0; i < jobs.length; i++) check(KeyMap.buttonSlot(jobs[i]) == NONE, "job button has no slot " + jobs[i]);
+        // banner text
+        check("EXP. COMP: NOT SET BY HAND IN M".equals(KeyMap.notInMode(EV, M, true)), "EV banner in M");
+        check("APERTURE: SET ON THE LENS".equals(KeyMap.notInMode(F, A, false)), "manual lens banner");
+        check("".equals(KeyMap.slotName(NONE)), "no name for none");
     }
 }
