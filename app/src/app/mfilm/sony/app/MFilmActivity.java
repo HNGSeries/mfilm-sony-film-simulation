@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.3";
+    static final String VERSION = "0.1.4-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -215,6 +215,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("window: format=" + getWindow().getAttributes().format
                 + " (-1 OPAQUE, -2 TRANSPARENT, -3 TRANSLUCENT, 1 RGBA_8888, 4 RGB_565) cpu: "
                 + CameraBody.cpuFeatures() + " cores=" + Runtime.getRuntime().availableProcessors());
+        logger.info("darkroom engine: " + app.mfilm.sony.dark.FilmDeveloper.nativeState());
 
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();

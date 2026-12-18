@@ -445,7 +445,7 @@ final class DarkroomController {
                         + (o.stamp != null ? " stamp=" + (o.stamp.length() >= 10 ? o.stamp.substring(0, 10) : o.stamp) : "")
                         + " ev=" + res.ev + " read=" + res.readMs + "ms total=" + res.totalMs + "ms threads="
                         + res.threads + " card=" + res.ioMs + "ms decode=" + res.decodeMs + "ms pixel=" + res.pixelMs
-                        + "ms jpeg=" + res.jpegMs + "ms");
+                        + "ms jpeg=" + res.jpegMs + "ms " + (res.nativeUsed ? "C" : "java"));
             } catch (FilmDeveloper.Cancelled e) {
                 break;
             } catch (IOException e) {

@@ -1,13 +1,19 @@
 # Builds the M-Film APK for Sony PMCA cameras (Android 2.3 / API 10).
-# No Gradle: javac -> d8 -> aapt2 compile + link -> add classes.dex -> zipalign -> apksigner.
+# No Gradle: ndk-build (the C darkroom, app\jni) -> javac -> d8 -> aapt2 compile + link -> add classes.dex and
+# lib\<abi>\libmfilmdev.so -> zipalign -> apksigner.
+# The C part needs Android NDK r16b (the last NDK with GCC and android-14, which still runs on Android 2.3.7):
+# https://dl.google.com/android/repository/android-ndk-r16b-windows-x86_64.zip unpacked to -Ndk.
+# -NoNative builds without it (the darkroom then runs its slower Java bands).
 # app\stubs holds compile-only stand-ins for Sony firmware classes (never put into classes.dex).
 param(
     [string]$Jdk = "D:\Claude\_tools\jdk17\jdk-17.0.21.1+2",
     [string]$Sdk = "D:\Claude\_tools\android-sdk",
     [string]$BuildTools = "35.0.0",
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
-    [string]$Version = "0.1.3",
-    [int]$VersionCode = 112,
+    [string]$Ndk = "D:\Claude\_tools\android-ndk-r16b",
+    [switch]$NoNative,
+    [string]$Version = "0.1.4-beta",
+    [int]$VersionCode = 113,
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
     # on a beta version and on cameras not yet tried with this version (all the same APK inside).
     # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.
@@ -32,6 +38,23 @@ function Invoke-Checked([string]$what, [scriptblock]$cmd) {
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force "$out\stubs", "$out\classes", "$out\dex" | Out-Null
+
+# 0. The C darkroom: lib\armeabi-v7a and lib\armeabi\libmfilmdev.so, checked for NEON (it reboots a camera).
+$libDir = Join-Path $out "ndk\libs"
+if (-not $NoNative) {
+    $ndkBuild = Join-Path $Ndk "ndk-build.cmd"
+    if (-not (Test-Path $ndkBuild)) { throw "NDK r16b not found at $Ndk (download it, or pass -NoNative)" }
+    Invoke-Checked "ndk-build" { & $ndkBuild -C (Join-Path $root "app") NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni\Android.mk NDK_APPLICATION_MK=jni\Application.mk NDK_OUT="$out\ndk\obj" NDK_LIBS_OUT=$libDir }
+    $objdump = Get-ChildItem -Recurse -Filter "arm-linux-androideabi-objdump.exe" (Join-Path $Ndk "toolchains") | Select-Object -First 1
+    foreach ($so in Get-ChildItem -Recurse -Filter "libmfilmdev.so" $libDir) {
+        if ($objdump) {
+            $dis = & $objdump.FullName -d $so.FullName
+            $neon = @($dis | Select-String -Pattern '\sv(ld|st)[1-4]\.|\sq[0-9]+\b|\bvmov\.i|\.(i8|i16|i32|i64)\s' )
+            if ($neon.Count -gt 0) { throw "NEON instruction in $($so.FullName): $($neon[0])" }
+        }
+        Write-Output "Native: $($so.FullName) ($($so.Length) bytes, no NEON)"
+    }
+}
 
 # 1. Compile compile-only Sony stubs.
 $stubSrcs = @(Get-ChildItem -Recurse -Filter *.java (Join-Path $root "app\stubs") | ForEach-Object { $_.FullName })
@@ -75,6 +98,20 @@ with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as z:
 $pyFile = Join-Path $out "add_dex.py"
 Set-Content -Path $pyFile -Value $py -Encoding ascii
 Invoke-Checked "add dex" { python -I $pyFile "$out\unsigned.apk" "$out\dex\classes.dex" }
+if (-not $NoNative) {
+    $pyLib = @'
+import os, sys, zipfile
+apk, libs = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(apk, "a", zipfile.ZIP_DEFLATED) as z:
+    for abi in sorted(os.listdir(libs)):
+        so = os.path.join(libs, abi, "libmfilmdev.so")
+        if os.path.isfile(so):
+            z.write(so, "lib/%s/libmfilmdev.so" % abi)
+'@
+    $pyLibFile = Join-Path $out "add_lib.py"
+    Set-Content -Path $pyLibFile -Value $pyLib -Encoding ascii
+    Invoke-Checked "add native lib" { python -I $pyLibFile "$out\unsigned.apk" $libDir }
+}
 
 # 7. Align & sign.
 Invoke-Checked "zipalign" { & "$bt\zipalign.exe" -f 4 "$out\unsigned.apk" "$out\aligned.apk" }
