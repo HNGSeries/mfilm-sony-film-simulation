@@ -94,6 +94,23 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     static final long SHOT_QUIET_MS = 6000;
     /** The camera's parameters as they were when it opened, to log what a flash event changed. */
     private String openParams;
+    /**
+     * CameraEx.EquipmentCallback's numbers, read from the firmware (EQ_UNKNOWN where missing). Its internal-flash
+     * device going available / unavailable is the camera's own word for the pop-up flash coming up / going down.
+     */
+    static final int EQ_UNKNOWN = -99;
+    private int eqInternalFlash = EQ_UNKNOWN;
+    private int eqExternalFlash = EQ_UNKNOWN;
+    private int eqLens = EQ_UNKNOWN;
+    private int eqAvailable = EQ_UNKNOWN;
+    private int eqUnavailable = EQ_UNKNOWN;
+    private int eqChanged = EQ_UNKNOWN;
+    /** SettingChangedListener types that have to do with the flash (logged whenever they come). */
+    private int stFlashMode = EQ_UNKNOWN;
+    private int stFlashType = EQ_UNKNOWN;
+    private int stRedEye = EQ_UNKNOWN;
+    private int settingLogs;
+    private int shotDiags;
     static final int FLASH_LOG_MAX = 60;
     static final int FLASH_DIAG_MAX = 10;
     /** A half-press held this long with the flash set to fire and no "will fire" from the camera: it is down. */
@@ -513,6 +530,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
      * - No key event, and flash-mode stays "on".
      * So: up on "charging" or on "will fire"; down when a frame is taken, or a half-press held
      * HALF_NO_FLASH_MS, with the flash set to fire and no "will fire". Until one of those the mark is hidden.
+     * 0.1.9 on the camera: "charging" does not come at every pop-up (none in that session), and the mark stayed
+     * after the flash was pushed down until the next frame. Hence wireEquipmentWatch().
      */
     private void wireFlashWatch() {
         flashCharge = CHARGE_UNKNOWN;
@@ -551,6 +570,112 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         } catch (Throwable t) {
             flashStatusM = null;
         }
+        wireEquipmentWatch();
+    }
+
+    /**
+     * 0.1.10: the camera's equipment callback (internal flash available / unavailable), which the 0.1.9 test
+     * showed is needed: nothing else speaks when the flash is pushed down. Not yet seen on a real body, so
+     * every call is logged. Also, for the log only, the camera's "setting changed" notices about the flash.
+     */
+    private void wireEquipmentWatch() {
+        try {
+            Class<?> e = Class.forName("com.sony.scalar.hardware.CameraEx$EquipmentCallback");
+            eqInternalFlash = e.getField("DEVICE_TYPE_INTERNAL_FLASH").getInt(null);
+            eqExternalFlash = e.getField("DEVICE_TYPE_EXTERNAL_FLASH").getInt(null);
+            eqLens = e.getField("DEVICE_TYPE_LENS").getInt(null);
+            eqAvailable = e.getField("DEVICE_AVAILABLE").getInt(null);
+            eqUnavailable = e.getField("DEVICE_UNAVAILABLE").getInt(null);
+            eqChanged = e.getField("DEVICE_STATUS_CHANGED").getInt(null);
+            log.info("flash: equipment constants internal-flash=" + eqInternalFlash + " external-flash=" + eqExternalFlash
+                    + " lens=" + eqLens + " available=" + eqAvailable + " unavailable=" + eqUnavailable
+                    + " changed=" + eqChanged);
+        } catch (Throwable t) {
+            log.info("flash: no equipment constants (" + t.getClass().getSimpleName() + ")");
+        }
+        setReflectionListener(camEx, "setEquipmentCallback", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                if (args == null || args.length < 2 || !(args[0] instanceof Number) || !(args[1] instanceof Number)) {
+                    return;
+                }
+                final int type = ((Number) args[0]).intValue();
+                final int status = ((Number) args[1]).intValue();
+                ui.post(new Runnable() {
+                    public void run() {
+                        onEquipment(type, status);
+                    }
+                });
+            }
+        });
+        try {
+            Class<?> c = Class.forName("com.sony.scalar.hardware.CameraEx$SettingChangedListener");
+            stFlashMode = c.getField("TYPE_FLASH_MODE").getInt(null);
+            stFlashType = c.getField("TYPE_FLASH_TYPE").getInt(null);
+            stRedEye = c.getField("TYPE_RED_EYE_REDUCTION_MODE").getInt(null);
+        } catch (Throwable t) {
+            // the notices are still logged, without knowing which are the flash's
+        }
+        setReflectionListener(camEx, "setSettingChangedListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                if (args == null || args.length < 1 || !(args[0] instanceof int[])) return;
+                final int[] types = ((int[]) args[0]).clone();
+                String fm = null;
+                try {
+                    if (args.length > 1 && args[1] instanceof Camera.Parameters) {
+                        fm = ((Camera.Parameters) args[1]).get("flash-mode");
+                    }
+                } catch (Throwable ignored) {
+                    // the notice is logged without it
+                }
+                final String flashMode = fm;
+                ui.post(new Runnable() {
+                    public void run() {
+                        onSettingChanged(types, flashMode);
+                    }
+                });
+            }
+        });
+    }
+
+    private void onEquipment(int type, int status) {
+        if (camEx == null) return;
+        String dev = type == eqInternalFlash ? "internal flash" : (type == eqExternalFlash ? "external flash"
+                : (type == eqLens ? "lens" : "device " + type));
+        String st = status == eqAvailable ? "available" : (status == eqUnavailable ? "unavailable"
+                : (status == eqChanged ? "status changed" : "status " + status));
+        flashLog("equipment: " + dev + " " + st);
+        if (type != eqInternalFlash || eqInternalFlash == EQ_UNKNOWN) return;
+        if (status == eqAvailable) {
+            if (!Boolean.TRUE.equals(flashUp)) {
+                flashUp = Boolean.TRUE;
+                flashPops++;
+                if (listener != null) listener.onFlashChanged();
+            }
+        } else if (status == eqUnavailable) {
+            boolean was = Boolean.TRUE.equals(flashUp);
+            flashUp = Boolean.FALSE;
+            if (was && listener != null) listener.onFlashChanged();
+        } else {
+            flashDiag("equipment " + st);
+        }
+    }
+
+    /** Log only: a "setting changed" notice from the camera. The flash's are always logged, others a few times. */
+    private void onSettingChanged(int[] types, String flashMode) {
+        if (camEx == null) return;
+        boolean flash = false;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < types.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(types[i]);
+            if (types[i] == stFlashMode || types[i] == stFlashType || types[i] == stRedEye) flash = true;
+        }
+        if (!flash) {
+            if (settingLogs >= 6) return;
+            settingLogs++;
+        }
+        flashLog("camera setting changed: types=" + sb + (flash ? " (the flash's)" : "") + " flash-mode=" + flashMode
+                + " [flash-mode type " + stFlashMode + ", flash-type " + stFlashType + ", red-eye " + stRedEye + "]");
     }
 
     /** Names of ParametersModifier getters logged once at open (focus, shutter, flash) to learn other bodies. */
@@ -640,7 +765,17 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     /** A frame was exposed (the camera's shutter callback, passed on to the UI thread). */
     private void noteShot() {
         if (camEx == null || halfAt == 0L) return;
+        final boolean fired = emitAt >= halfAt;
         flashNotFired("frame taken");
+        // for the log, a few times: what the camera's parameters say once the frame is saved, flash used or not
+        if (shotDiags < 4) {
+            shotDiags++;
+            ui.postDelayed(new Runnable() {
+                public void run() {
+                    if (camEx != null) flashDiag("7 s after a frame " + (fired ? "with" : "without") + " the flash");
+                }
+            }, SHOT_QUIET_MS + 600L);
+        }
     }
 
     /** With the flash set to fire and no "will fire" since the half-press, the flash must be down. */
@@ -810,6 +945,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         }
         clearReflectionListener(camEx, "setFlashChargingStateListener");
         clearReflectionListener(camEx, "setFlashEmittingListener");
+        clearReflectionListener(camEx, "setEquipmentCallback");
+        clearReflectionListener(camEx, "setSettingChangedListener");
         clearReflectionListener(camEx, "setPreviewStartListener");
         clearReflectionListener(camEx, "setShutterSpeedChangeListener");
         clearReflectionListener(camEx, "setApertureChangeListener");
