@@ -60,6 +60,10 @@ final class SonyCameraController implements SurfaceHolder.Callback {
 
     // Exposure snapshot taken at open (restored on release).
     private String snapScene;
+    // the camera's flash mode at open (put back at release), what it offers, and what it is set to now
+    private String snapFlash;
+    private String flashValues;
+    private String flashNow;
     private String snapIso;
     private String snapEv;
 
@@ -263,6 +267,9 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             snapScene = p.get("scene-mode");
             snapIso = p.get("iso-sensitivity");
             snapEv = p.get("exposure-compensation");
+            snapFlash = p.get("flash-mode");
+            flashValues = p.get("flash-mode-values");
+            flashNow = snapFlash;
             int[] list = ExposureModel.parseIntList(p.get("iso-sensitivity-values"));
             if (list != null) isoValues = list;
             evMin = parseIntOr(p.get("min-exposure-compensation"), -9);
@@ -415,6 +422,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             if (p == null) return;
             if (snapScene != null) p.set("scene-mode", snapScene);
             if (snapEv != null) p.set("exposure-compensation", snapEv);
+            if (snapFlash != null && !snapFlash.equals(flashNow)) p.set("flash-mode", snapFlash);
             if (snapIso != null) {
                 int iso = parseIntOr(snapIso, -1);
                 if (iso >= 0) putIso(p, iso);
@@ -427,6 +435,30 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         } catch (Throwable t) {
             log.info("WARN exposure restore failed: " + t);
         }
+    }
+
+    /**
+     * Sets the camera's flash mode ("on", "auto", "off") when the camera offers it; returns the mode the camera
+     * reads back afterwards (null if unknown). The camera's own mode is put back when the app lets go of it.
+     */
+    String setFlashMode(String mode) {
+        if (cam == null || mode == null) return flashNow;
+        if (mode.equals(flashNow)) return flashNow;
+        if (flashValues != null && !("," + flashValues + ",").contains("," + mode + ",")) {
+            log.info("flash mode " + mode + " not offered (" + flashValues + ")");
+            return flashNow;
+        }
+        Camera.Parameters p = emptyParams();
+        if (p == null) return flashNow;
+        p.set("flash-mode", mode);
+        commit(p, "flash mode=" + mode);
+        try {
+            flashNow = cam.getParameters().get("flash-mode");
+        } catch (Throwable t) {
+            flashNow = null;
+        }
+        if (!mode.equals(flashNow)) log.info("flash mode readback=" + flashNow + " (wanted " + mode + ")");
+        return flashNow;
     }
 
     /** CameraEx.createEmptyParameters() so setParameters touches only the keys we set; falls back to getParameters(). */

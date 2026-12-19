@@ -220,7 +220,7 @@ final class ScenePainter {
             v.fit(c, d.name, 98f, y + 52f, 240f, 0);
             v.text(18f, MFilmOverlayView.C_TEXT2, false);
             v.fit(c, d.meta, 352f, y + 39f, 280f, 0);
-            v.text(16f, d.statusKind == 0 ? MFilmOverlayView.C_AMBER
+            v.text(16f, d.statusKind == 0 || d.statusKind == DarkroomController.IN_CAMERA ? MFilmOverlayView.C_AMBER
                     : (d.statusKind == 3 ? MFilmOverlayView.C_RED : MFilmOverlayView.C_TEXT2), true);
             v.tracked(c, d.status, 808f, y + 38f, 1.5f, 2);
         }
@@ -287,9 +287,8 @@ final class ScenePainter {
         c.drawText("Darkrooms on your computer", 628f, 118f, v.tp);
         c.drawText("develops a whole roll in", 628f, 140f, v.tp);
         c.drawText("seconds, from this card.", 628f, 162f, v.tp);
-        v.text(15f, MFilmOverlayView.C_TEXT, true);
-        c.drawText("github.com/HNGSeries/", 628f, 192f, v.tp);
-        c.drawText("Darkrooms-app", 628f, 212f, v.tp);
+        v.text(17f, MFilmOverlayView.C_TEXT, true);
+        c.drawText("mfilm.app/darkrooms", 628f, 196f, v.tp);
 
         v.textCond(44f, MFilmOverlayView.C_TEXT);
         v.centered(c, m.dDevFrame, 427f, 366f);
@@ -438,6 +437,8 @@ final class ScenePainter {
         v.line(c, tx, 264f, 830f, 264f, MFilmOverlayView.C_LINE, 1f);
         v.text(15f, MFilmOverlayView.C_AMBER, true);
         v.tracked(c, "FOLLOW M-FILM", tx, 292f, 2.5f, 0);
+        v.text(19f, MFilmOverlayView.C_TEXT, true);
+        v.fit(c, "mfilm.app", 830f, 292f, 200f, 2);
         float y = 322f;
         for (int i = 0; i < DonateCode.FOLLOW.length && i < 3; i++) {
             v.text(19f, MFilmOverlayView.C_TEXT2, false);

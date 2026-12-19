@@ -14,27 +14,28 @@ final class Settings {
     static final int BATTERY = 2;
     static final int MODE = 3;          // shooting mode P/A/S/M: the camera's, not a stored pref
     static final int ISO_LOCK = 4;
-    static final int FILM_MODE = 5;
-    static final int SOUND = 6;
-    static final int PRINT_SIZE = 7;
-    static final int STAMP = 8;
-    static final int GRAIN = 9;
-    static final int START = 10;
-    static final int BOOT = 11;
-    static final int MOTION = 12;
-    static final int SCREEN = 13;
-    static final int DIAL2 = 14;        // custom controls from here to KEY_FN: bodies with extra dials and buttons
-    static final int DIAL3 = 15;
-    static final int KEY_C1 = 16;
-    static final int KEY_C2 = 17;
-    static final int KEY_C3 = 18;
-    static final int KEY_AEL = 19;
-    static final int KEY_FN = 20;
-    static final int STORAGE = 21;      // information rows from here
-    static final int MEMORY = 22;
-    static final int ABOUT = 23;
-    static final int SUPPORT = 24;      // ENTER on it (or on About) opens the donation code
-    static final int ROWS = 25;
+    static final int FLASH = 5;         // the camera's flash mode, applied at open and kept as a pref
+    static final int FILM_MODE = 6;
+    static final int SOUND = 7;
+    static final int PRINT_SIZE = 8;
+    static final int STAMP = 9;
+    static final int GRAIN = 10;
+    static final int START = 11;
+    static final int BOOT = 12;
+    static final int MOTION = 13;
+    static final int SCREEN = 14;
+    static final int DIAL2 = 15;        // custom controls from here to KEY_FN: bodies with extra dials and buttons
+    static final int DIAL3 = 16;
+    static final int KEY_C1 = 17;
+    static final int KEY_C2 = 18;
+    static final int KEY_C3 = 19;
+    static final int KEY_AEL = 20;
+    static final int KEY_FN = 21;
+    static final int STORAGE = 22;      // information rows from here
+    static final int MEMORY = 23;
+    static final int ABOUT = 24;
+    static final int SUPPORT = 25;      // ENTER on it (or on About) opens the donation code
+    static final int ROWS = 26;
 
     static final int HUD_CLASSIC = 0;
     static final int HUD_MINIMAL = 1;
@@ -47,13 +48,13 @@ final class Settings {
     static final int SCREEN_24BIT = 2;
 
     static final String[] LABELS = {
-        "Viewfinder", "Focusing screen", "Battery in viewfinder", "Shooting mode", "Film ISO", "Film mode",
+        "Viewfinder", "Focusing screen", "Battery in viewfinder", "Shooting mode", "Film ISO", "Flash", "Film mode",
         "Sounds", "Print size", "Date stamp", "Grain", "Start screen", "Boot animation", "Motion",
         "Screen colour", "Second dial", "Third dial", "C1 button", "C2 button", "C3 button", "AEL button",
         "Fn button", "Storage quality", "Memory & card", "About", "Support M-Film"
     };
     private static final String[] NAMES = {
-        "hud", "focus", "batt", null, "isoLock", "filmMode", "sound", "printSize", "stamp", "grain", "start",
+        "hud", "focus", "batt", null, "isoLock", "flash", "filmMode", "sound", "printSize", "stamp", "grain", "start",
         "boot", "motion", "screen", "dial2", "dial3", "keyC1", "keyC2", "keyC3", "keyAel", "keyFn",
         null, null, null, null
     };
@@ -61,7 +62,7 @@ final class Settings {
     // Both extra dials turn the selected value (what every dial did before); C1 selects ISO, C2 exposure
     // compensation, C3 steps the shooting mode, AEL does nothing and Fn moves to the next value.
     private static final int[] DEFAULTS = {
-        0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0,
+        0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0,
         KeyMap.DIAL_SELECTED, KeyMap.DIAL_SELECTED, KeyMap.BTN_ISO, KeyMap.BTN_EV, KeyMap.BTN_MODE,
         KeyMap.BTN_OFF, KeyMap.BTN_NEXT,
         0, 0, 0, 0
@@ -73,6 +74,7 @@ final class Settings {
         ON_OFF,
         null,
         {"Adjustable", "Locked"},
+        {"On", "Auto", "Off"},
         {"Basic", "Realistic"},
         ON_OFF,
         {"Small", "Medium"},
@@ -94,6 +96,7 @@ final class Settings {
         {"Battery level beside the frame", "counter while shooting."},
         {"P, A, S or M. The MOVIE button", "steps it while shooting."},
         {"A new roll sets the film's own ISO.", "Locked: it then cannot be changed."},
+        {"When the flash is up: always fire, let", "the camera decide, or never fire."},
         {"Basic: a finished roll just closes.", "Realistic: watch it rewind first."},
         {"Rewinding a roll can be heard.", "Off is silent."},
         {"Small 1364 x 908, Medium 2728 x 1816.", "A Medium print takes twice as long."},
@@ -184,6 +187,9 @@ final class Settings {
     static boolean on(RollStore.State st, int row) {
         return get(st, row) != 0;
     }
+
+    /** The camera's flash-mode value for each Flash choice. */
+    static final String[] FLASH_MODES = {"on", "auto", "off"};
 
     /** A hash of every stored setting, for the cached screen layers. */
     static int hash(RollStore.State st) {

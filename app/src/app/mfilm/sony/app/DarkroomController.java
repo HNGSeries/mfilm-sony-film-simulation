@@ -50,6 +50,10 @@ final class DarkroomController {
     private final PrintViewer viewer;
     /** The roll MOVIE was pressed on once: a second press develops it again. */
     private int againAsked = -1;
+    /** The roll in the camera that ENTER was pressed on once: a second press rewinds it. */
+    private int rewindAsked = -1;
+    /** What the list says under its title when nothing else needs saying. */
+    private String listSub = "";
 
     DarkroomController(MFilmActivity activity, MFilmOverlayView.UiModel model) {
         a = activity;
@@ -78,6 +82,9 @@ final class DarkroomController {
                 final ArrayList<MFilmOverlayView.DarkRoll> list = new ArrayList<MFilmOverlayView.DarkRoll>();
                 try {
                     List<RollLog> all = a.rollStore.loadAllRolls();
+                    // the roll still in the camera comes first: it can be rewound from here
+                    RollLog active = a.storeState != null ? a.storeState.activeRoll : null;
+                    if (active != null) list.add(describeActive(active));
                     for (int i = all.size() - 1; i >= 0; i--) {      // newest first
                         RollLog r = all.get(i);
                         if (r.isRewound() && !r.frames.isEmpty()) list.add(describe(r, mfilm));
@@ -95,18 +102,46 @@ final class DarkroomController {
                         }
                         scrollToCursor();
                         int todo = 0;
+                        int finished = 0;
                         for (int i = 0; i < list.size(); i++) {
                             if (list.get(i).statusKind <= 1) todo++;
+                            if (list.get(i).statusKind != IN_CAMERA) finished++;
                         }
-                        if (list.isEmpty()) m.dDarkSub = "Develop a finished roll into prints, here in the camera";
-                        else if (todo == 0) m.dDarkSub = "Every finished roll is developed";
-                        else m.dDarkSub = todo + (todo == 1 ? " roll" : " rolls") + " to develop";
+                        if (finished == 0) listSub = "Develop a finished roll into prints, here in the camera";
+                        else if (todo == 0) listSub = "Every finished roll is developed";
+                        else listSub = todo + (todo == 1 ? " roll" : " rolls") + " to develop";
+                        m.dDarkSub = subFor(selected());
                         a.redraw();
                     }
                 });
             }
         }, "mfilm-dark-list");
         t.start();
+    }
+
+    /** statusKind of the roll still in the camera (MFilmOverlayView.DarkRoll). */
+    static final int IN_CAMERA = 4;
+
+    private static MFilmOverlayView.DarkRoll describeActive(RollLog r) {
+        MFilmOverlayView.DarkRoll d = new MFilmOverlayView.DarkRoll();
+        d.roll = r;
+        d.film = FilmCatalog.byKey(r.filmKey);
+        d.label = "ROLL " + r.rollId() + " · IN THE CAMERA";
+        d.name = d.film != null ? d.film.name : r.filmKey;
+        int n = r.shotCount();
+        d.meta = n + " of " + r.exposures + (r.exposures == 1 ? " frame" : " frames") + " shot";
+        d.status = "REWIND";
+        d.statusKind = IN_CAMERA;
+        return d;
+    }
+
+    /** The line under the title for the selected roll. */
+    private String subFor(MFilmOverlayView.DarkRoll d) {
+        if (d != null && d.statusKind == IN_CAMERA) {
+            return d.roll.shotCount() == 0 ? "Nothing is shot on Roll " + d.roll.rollId() + " yet"
+                    : "ENTER rewinds Roll " + d.roll.rollId() + " so it can be developed";
+        }
+        return listSub;
     }
 
     private static MFilmOverlayView.DarkRoll describe(RollLog r, File mfilm) {
@@ -228,10 +263,12 @@ final class DarkroomController {
     private void listKey(int keyCode, int sc, int rep) {
         int n = m.darkRolls != null ? m.darkRolls.size() : 0;
         if (!SonyKeys.isMovie(sc)) againAsked = -1;
+        if (!SonyKeys.isEnter(keyCode, sc)) rewindAsked = -1;
         if (SonyKeys.isUp(keyCode, sc) || SonyKeys.isDialPrev(sc)) {
             if (n > 0 && m.darkCursor > 0) {
                 m.darkCursor--;
                 scrollToCursor();
+                m.dDarkSub = subFor(selected());
                 a.redraw();
             }
             return;
@@ -240,12 +277,17 @@ final class DarkroomController {
             if (n > 0 && m.darkCursor < n - 1) {
                 m.darkCursor++;
                 scrollToCursor();
+                m.dDarkSub = subFor(selected());
                 a.redraw();
             }
             return;
         }
         if (rep != 0) return;
         MFilmOverlayView.DarkRoll d = selected();
+        if (d != null && d.statusKind == IN_CAMERA) {
+            inCameraKey(keyCode, sc, d);
+            return;
+        }
         if (SonyKeys.isEnter(keyCode, sc)) {
             if (d == null) return;
             if (d.statusKind == 2) showPrints(d);
@@ -271,6 +313,33 @@ final class DarkroomController {
             listSeq++;
             a.goHome();
         }
+    }
+
+    /** Keys on the roll still in the camera: ENTER twice rewinds it, and it is then in the list to develop. */
+    private void inCameraKey(int keyCode, int sc, MFilmOverlayView.DarkRoll d) {
+        if (SonyKeys.isMenu(keyCode, sc)) {
+            listSeq++;
+            a.goHome();
+            return;
+        }
+        if (!SonyKeys.isEnter(keyCode, sc)) {
+            say(subFor(d));
+            return;
+        }
+        int shot = d.roll.shotCount();
+        if (shot == 0) {
+            say(subFor(d));
+            return;
+        }
+        if (rewindAsked != d.roll.rollNumber) {
+            rewindAsked = d.roll.rollNumber;
+            say("Rewind Roll " + d.roll.rollId() + " now, with " + shot + " of " + d.roll.exposures
+                    + " frames shot? Press ENTER once more");
+            return;
+        }
+        rewindAsked = -1;
+        if (a.rewindForDarkroom()) open();          // the roll stays selected, now ready to develop
+        else say("The roll cannot be rewound just now: try again in a moment");
     }
 
     // ------------------------------------------------------------ developing

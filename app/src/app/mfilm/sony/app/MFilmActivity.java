@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.6-beta";
+    static final String VERSION = "0.1.7-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -576,6 +576,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             if (filmIso > 0) iso = filmIso;      // Settings > Film ISO: Locked
             camera.applyRemembered(storeState.shootMode, iso, storeState.ev, RollStore.EV_UNKNOWN);
         }
+        applyFlash();
         syncExposure(false);
         redraw();
     }
@@ -1237,6 +1238,34 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
     }
 
+    /**
+     * ENTER twice on the roll in the camera, in the darkroom's list: closes it at once (no animation, the short
+     * rewind sound if sounds are on) so it can be developed there. False if a frame is being saved or it failed.
+     */
+    boolean rewindForDarkroom() {
+        if (saving || !hasRoll() || uiModel.rewinding || uiModel.loading) return false;
+        try {
+            String closedId = storeState.activeRoll.rollId();
+            int count = storeState.activeRoll.shotCount();
+            String when = nowTimestamp();
+            if (Settings.on(storeState, Settings.SOUND)) sounds.play(SoundBox.REWIND_SHORT);
+            rollStore.rewindRoll(storeState, when);
+            logger.info("rewound roll " + closedId + " (" + count + " frames) at " + when + " from the darkroom");
+            if (storeState.lastStateWarning != null) logger.info("WARN " + storeState.lastStateWarning);
+            logger.flushAtomic();
+            uiModel.sheetOpen = false;
+            uiModel.sheetThenLoad = false;
+            resetShelfSelection();
+            return true;
+        } catch (IOException e) {
+            logger.info("FAIL rewindRoll (darkroom): " + e);
+        } catch (RuntimeException e) {
+            logger.info("FAIL rewindRoll (darkroom, runtime): " + e);
+        }
+        logger.flushAtomic();
+        return false;
+    }
+
     // ---- SETTINGS
 
     private void handleSettingsKey(int keyCode, int sc, int rep) {
@@ -1275,9 +1304,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 applyFilmIso(FilmCatalog.byKey(storeState.activeRoll.filmKey));
             }
             if (row == Settings.SOUND && !Settings.on(storeState, row)) sounds.stop();
+            if (row == Settings.FLASH) applyFlash();
             saveStateSoon();
             redraw();
         }
+    }
+
+    /** Settings > Flash into the camera; the viewfinder shows a flash mark for what the camera then says. */
+    private void applyFlash() {
+        if (uiModel.demoMode || camera == null) {
+            uiModel.flashMode = null;
+            return;
+        }
+        uiModel.flashMode = camera.setFlashMode(Settings.FLASH_MODES[Settings.get(storeState, Settings.FLASH)]);
     }
 
     private void moveSettings(int pos) {

@@ -207,7 +207,7 @@ final class MFilmOverlayView extends View {
         String name = "";
         String meta = "";
         String status = "";
-        /** 0 waiting to be developed, 1 partly, 2 all developed, 3 cannot be (no RAW). */
+        /** 0 waiting to be developed, 1 partly, 2 all developed, 3 cannot be (no RAW), 4 still in the camera. */
         int statusKind;
         int raw;
         int prints;
@@ -282,6 +282,8 @@ final class MFilmOverlayView extends View {
         int iso = -1;
         int ev;
         boolean badgeFlash;
+        /** The camera's flash mode as it reads back ("on", "auto", "off"), or null if unknown. */
+        String flashMode;
         boolean expPill;
         /** Settings > Film ISO is Locked and a roll is loaded: the ISO slot cannot be chosen. */
         boolean isoLocked;
@@ -594,6 +596,10 @@ final class MFilmOverlayView extends View {
     Canvas bgCanvas;
     boolean bgValid;
     int bgKeyBuilt;
+    /** What the layer was last painted for: bgKey(false), the screen, and whether bgBmp holds a whole layer. */
+    int bgBaseBuilt;
+    int bgScreenBuilt = -1;
+    boolean bgBuiltOnce;
     boolean cacheFailed;
     /** Set by the PC preview to draw everything every frame, to compare with the cached layer. */
     boolean noLayers;
@@ -634,6 +640,12 @@ final class MFilmOverlayView extends View {
     long stTxtPaints;
     /** A starred canister's star with its backing disc, painted once at the centre slot's size. */
     Bitmap starBmp;
+    /** Moving frames and their draw time by screen (SCREEN_*), for the log. */
+    final long[] stScrFrames = new long[10];
+    final long[] stScrNs = new long[10];
+    final long[] stScrMax = new long[10];
+    /** Static layers painted again whole, and only around the Settings card (its cursor moved). */
+    long stBgPartial;
     long stShelfFrames;
     long stShelfNs;
     long stShelfMaxNs;
@@ -833,6 +845,11 @@ final class MFilmOverlayView extends View {
      * when this changes, so the fields here must cover every value a LAYER_BG part reads.
      */
     int bgKey() {
+        return bgKey(true);
+    }
+
+    /** bgKey, or (cursor false) the same without the Settings cursor, which changes only the card beside the list. */
+    int bgKey(boolean cursor) {
         int h = m.screen;
         h = 31 * h + hs(m.dPill);
         h = 31 * h + (m.dPillRed ? 1 : 0);
@@ -868,6 +885,9 @@ final class MFilmOverlayView extends View {
                 h = 31 * h + (m.rewinding ? 1 : 0);
                 break;
             case SCREEN_SETTINGS:
+                // all of these show only on the card beside the list (the list itself is the moving layer),
+                // so without the cursor none counts: a change repaints just the card (see buildBg)
+                if (!cursor) break;
                 h = 31 * h + m.settingsCursor;
                 h = 31 * h + Settings.hash(m.storeState);
                 for (int i = Settings.MODE; i < Settings.ROWS; i++) h = 31 * h + hs(m.dSet[i]);
@@ -895,8 +915,9 @@ final class MFilmOverlayView extends View {
         try {
             // full colour, with Dither bringing the gradients to the screen's 16 levels (12-bit) or left as
             // painted (24-bit); RGB_565 dithered by Skia as it is painted in the 16-bit mode
-            bgBmp = Bitmap.createBitmap(w, h, screenMode == Settings.SCREEN_16BIT
-                    ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888);
+            // ARGB_8888 that Skia knows is opaque, so each frame's copy of it is a plain copy, not a blend
+            bgBmp = screenMode == Settings.SCREEN_16BIT ? Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+                    : opaque8888(w, h);
             bgCanvas = new Canvas(bgBmp);
             return true;
         } catch (OutOfMemoryError e) {
@@ -911,6 +932,7 @@ final class MFilmOverlayView extends View {
         bgBmp = null;
         bgCanvas = null;
         bgValid = false;
+        bgBuiltOnce = false;
         releaseBand();
     }
 
@@ -1123,7 +1145,18 @@ final class MFilmOverlayView extends View {
     /** Paints the static layer of the current screen into bgBmp. */
     void buildBg(int w, int h) {
         Canvas bc = bgCanvas;
+        int base = bgKey(false);
+        // only the Settings cursor moved: paint again just what it changes (the card, the count, the hints)
+        boolean partial = bgBuiltOnce && m.screen == SCREEN_SETTINGS && bgScreenBuilt == SCREEN_SETTINGS
+                && base == bgBaseBuilt;
         bc.save();
+        if (partial) {
+            float sx = w / W, sy = h / H;
+            bc.clipRect(530f * sx, 98f * sy, 836f * sx, 426f * sy, Region.Op.REPLACE);
+            bc.clipRect(380f * sx, 62f * sy, 524f * sx, 100f * sy, Region.Op.UNION);
+            bc.clipRect(0f, 430f * sy, w, h, Region.Op.UNION);
+            stBgPartial++;
+        }
         bc.scale(w / W, h / H);
         layer = LAYER_BG;
         gAlpha = 255;
@@ -1132,6 +1165,9 @@ final class MFilmOverlayView extends View {
         bc.restore();
         if (screenMode == Settings.SCREEN_12BIT) ditherBg(w, h);
         bgKeyBuilt = bgKey();
+        bgBaseBuilt = base;
+        bgScreenBuilt = m.screen;
+        bgBuiltOnce = true;
         bgValid = true;
         stBgBuilds++;
     }
@@ -1395,7 +1431,18 @@ final class MFilmOverlayView extends View {
         if (stBandFrames > 0L) {
             s += " inC=" + stBandFrames + " cAvg=" + (stBandNs / stBandFrames / 100000L) / 10f + "ms";
         }
-        return s + " textPaints=" + stTxtPaints;
+        s += " textPaints=" + stTxtPaints;
+        // every screen's own moving frames: count, average and worst draw time
+        String[] names = {"home", "shelf", "roll", "settings", "shooting", "boot", "darkroom", "develop", "prints",
+                "support"};
+        StringBuilder b = new StringBuilder(s).append(" | screens:");
+        for (int i = 0; i < stScrFrames.length; i++) {
+            if (stScrFrames[i] == 0L) continue;
+            b.append(' ').append(names[i]).append('=').append(stScrFrames[i]).append("f/")
+                    .append((stScrNs[i] / stScrFrames[i] / 100000L) / 10f).append("ms/max")
+                    .append((stScrMax[i] / 100000L) / 10f);
+        }
+        return b.append(" | bgPartial=").append(stBgPartial).toString();
     }
 
     /** 0..1 progress of an animation that started at start (0 = idle) and lasts dur ms. */
@@ -1513,6 +1560,11 @@ final class MFilmOverlayView extends View {
                 stMaxGap = frameNow - stLastFrame;
             }
             stLastFrame = frameNow;
+            if (m.screen >= 0 && m.screen < stScrFrames.length) {
+                stScrFrames[m.screen]++;
+                stScrNs[m.screen] += drawNs;
+                if (drawNs > stScrMax[m.screen]) stScrMax[m.screen] = drawNs;
+            }
             if (m.screen == SCREEN_SHELF && !m.loading) {
                 stShelfFrames++;
                 stShelfNs += drawNs;
@@ -2464,7 +2516,7 @@ final class MFilmOverlayView extends View {
                 text(16f, C_TEXT3, false);
                 fit(c, m.dAboutMore, 552f, 292f, 262f, 0);
                 text(16f, C_TEXT2, false);
-                fit(c, "Instagram, Threads: @mfilm.official", 552f, 320f, 262f, 0);
+                fit(c, "mfilm.app · @mfilm.official", 552f, 320f, 262f, 0);
             } else if (row == Settings.SUPPORT) {
                 star(c, 562f, 291f, 8f, C_AMBER);
                 text(17f, C_TEXT2, false);
@@ -2499,6 +2551,7 @@ final class MFilmOverlayView extends View {
         int focus = Settings.get(m.storeState, Settings.FOCUS);
         boolean batt = Settings.on(m.storeState, Settings.BATTERY);
         if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
+        if (hud != Settings.HUD_OFF) drawFlashMark(c);
         switch (hud) {
             case Settings.HUD_MINIMAL:
                 drawMinimal(c, batt);
@@ -2515,6 +2568,33 @@ final class MFilmOverlayView extends View {
             default:
                 drawClassic(c, r, batt);
                 break;
+        }
+    }
+
+    /**
+     * Top left while shooting: a lightning bolt when the flash will fire if it is up ("A" beside it for auto).
+     * Nothing when the flash is off or its mode is unknown. Banners are drawn over it.
+     */
+    void drawFlashMark(Canvas c) {
+        String fm = m.flashMode;
+        if (fm == null || "off".equals(fm)) return;
+        boolean auto = "auto".equals(fm);
+        float l = 14f, t = 14f, r = auto ? 82f : 60f, b = 56f;
+        roundRect(c, l, t, r, b, 8f, C_HUD_BAR);
+        path.reset();
+        path.moveTo(l + 27f, t + 6f);
+        path.lineTo(l + 12f, t + 24f);
+        path.lineTo(l + 21f, t + 24f);
+        path.lineTo(l + 17f, t + 37f);
+        path.lineTo(l + 33f, t + 17f);
+        path.lineTo(l + 24f, t + 17f);
+        path.lineTo(l + 28f, t + 6f);
+        path.close();
+        fill.setColor(a(C_AMBER));
+        c.drawPath(path, fill);
+        if (auto) {
+            text(20f, C_AMBER, true);
+            c.drawText("A", l + 42f, t + 29f, tp);
         }
     }
 
