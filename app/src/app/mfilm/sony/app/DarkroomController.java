@@ -338,8 +338,15 @@ final class DarkroomController {
             return;
         }
         rewindAsked = -1;
-        if (a.rewindForDarkroom()) open();          // the roll stays selected, now ready to develop
+        if (a.rewindForDarkroom()) say("Rewinding Roll " + d.roll.rollId() + "...");
         else say("The roll cannot be rewound just now: try again in a moment");
+    }
+
+    /** The activity's answer once the rewind has played: the list is read again, the roll now ready to develop. */
+    void rewound(boolean ok) {
+        if (m.screen != MFilmOverlayView.SCREEN_DARK) return;
+        if (ok) open();                             // the roll stays selected
+        else say("The roll could not be rewound: try again in a moment");
     }
 
     // ------------------------------------------------------------ developing

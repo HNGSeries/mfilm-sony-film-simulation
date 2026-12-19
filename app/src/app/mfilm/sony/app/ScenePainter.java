@@ -19,6 +19,8 @@ final class ScenePainter {
     static final int BOOT_MS = 1700;
     static final int REWIND_MS = 2400;
     static final int LOAD_MS = 1700;
+    /** How long the darkroom shows a roll winding back before it is closed (the work itself is instant). */
+    static final int DARK_REWIND_MS = 1100;
     static final int DARK_ROWS = 4;
 
     // levels a 12-bit screen shows exactly, so the safelight's dithered glow fades into the wall without an edge
@@ -227,6 +229,7 @@ final class ScenePainter {
         // scroll marks
         if (top > 0) v.triangle(c, 842f, 150f, 10f, '▲', MFilmOverlayView.C_TEXT3);
         if (top + DARK_ROWS < n) v.triangle(c, 842f, 418f, 10f, '▼', MFilmOverlayView.C_TEXT3);
+        if (m.rewinding) drawDarkRewind(c);
     }
 
     private float hint(Canvas c, char[] key, String label, float x) {
@@ -313,6 +316,127 @@ final class ScenePainter {
      * The roll going in, in place of the shelf: the cartridge drops into its chamber, the leader is drawn
      * across the film gate onto the take-up spool, and the counter comes round from S to 1.
      */
+    // colours on levels a 12-bit screen shows as they are, so the spool's few flat tones stay apart on the camera
+    private static final int C_FILM = 0xFF33200F;
+    private static final int C_FILM_DARK = 0xFF22110A;
+    private static final int C_FILM_LIGHT = 0xFF55330F;
+    private static final int C_CHAMBER = 0xFF222222;
+    private static final float SPOOL_X = 644f;
+    private static final float SPOOL_R = 34f;
+
+    /**
+     * The take-up spool of a motor-wind camera, standing in its chamber: a ribbed drive collar on top, the
+     * black barrel between two flanges where the film winds on, and the little guide roller that presses the
+     * film to it. ang (radians) is how far it has turned: the grooves in the barrel and the teeth of the cap
+     * cross from left to right. wind > 0 lays the film round the barrel; run (px) moves its perforations.
+     */
+    private void drawSpool(Canvas c, float top, float bot, float ang, boolean turning, float wind, float run) {
+        final float cx = SPOOL_X;
+        float r = SPOOL_R + 3f * wind;                       // the roll grows a little as film winds on
+        // drive collar: stacked ribs, as on the real part
+        v.rectFill(c, cx - 24f, 224f, cx + 24f, top - 8f, 0xFF111111);
+        for (float y = 226f; y < top - 12f; y += 7f) {
+            v.rectFill(c, cx - 27f, y, cx + 27f, y + 3f, 0xFF333333);
+            v.rectFill(c, cx - 16f, y, cx - 6f, y + 3f, 0xFF777777);
+        }
+        v.roundRect(c, cx - 31f, 210f, cx + 31f, 224f, 3f, 0xFF333333);          // its toothed cap
+        for (int k = 0; k < 12; k++) {
+            double a = ang + k * (Math.PI / 6.0);
+            float cs = (float) Math.cos(a);
+            if (cs <= 0.15f) continue;
+            float x = cx + 30f * (float) Math.sin(a);
+            v.rectFill(c, x - 1.4f * cs, 211f, x + 1.4f * cs, 223f, 0xFF777777);
+        }
+        // barrel: black, with the light running down it
+        v.rectFill(c, cx - SPOOL_R, top - 2f, cx + SPOOL_R, bot + 2f, 0xFF111111);
+        v.rectFill(c, cx - SPOOL_R, top - 2f, cx - SPOOL_R + 6f, bot + 2f, 0xFF000000);
+        v.rectFill(c, cx + SPOOL_R - 9f, top - 2f, cx + SPOOL_R, bot + 2f, 0xFF000000);
+        v.rectFill(c, cx - 21f, top - 2f, cx - 9f, bot + 2f, 0xFF333333);
+        v.rectFill(c, cx - 18f, top - 2f, cx - 14f, bot + 2f, 0xFF666666);
+        for (int k = 0; k < 3; k++) {                                              // three grooves round it
+            double a = ang + k * (2.0 * Math.PI / 3.0);
+            float cs = (float) Math.cos(a);
+            if (cs <= 0.1f) continue;
+            float x = cx + (SPOOL_R - 1f) * (float) Math.sin(a);
+            v.rectFill(c, x - 3f * cs, top + 6f, x + 3f * cs, bot - 6f, 0xFF000000);
+            v.rectFill(c, x + 3f * cs, top + 6f, x + 3f * cs + 1.5f, bot - 6f, 0xFF444444);
+        }
+        if (wind > 0f) {
+            // the film comes on from the left and is carried round the front
+            float cover = c01(wind / 0.35f);
+            float fl = cx - r, fr = cx - r + 2f * r * cover;
+            c.save();
+            c.clipRect(fl, top - 1f, fr, bot + 1f);
+            v.rectFill(c, fl, top, cx + r, bot, C_FILM);
+            v.rectFill(c, fl, top, fl + 6f, bot, C_FILM_DARK);
+            v.rectFill(c, cx + r - 9f, top, cx + r, bot, C_FILM_DARK);
+            v.rectFill(c, cx - 20f, top, cx - 12f, bot, C_FILM_LIGHT);
+            // perforations, closer together toward the edges as they go round
+            double step = 22.0 / r, a0 = (run / r) % step;
+            for (double a = a0 - Math.PI / 2.0; a < Math.PI / 2.0; a += step) {
+                float cs = (float) Math.cos(a);
+                if (cs <= 0.12f) continue;
+                float x = cx + r * (float) Math.sin(a);
+                float hw = 5.5f * cs;
+                v.rectFill(c, x - hw, top + 5f, x + hw, top + 13f, 0xFF000000);
+                v.rectFill(c, x - hw, bot - 13f, x + hw, bot - 5f, 0xFF000000);
+            }
+            c.restore();
+        }
+        // flanges, and the foot the spool turns on
+        v.roundRect(c, cx - SPOOL_R - 9f, top - 10f, cx + SPOOL_R + 9f, top - 1f, 3f, 0xFF333333);
+        v.rectFill(c, cx - SPOOL_R - 7f, top - 10f, cx + SPOOL_R + 7f, top - 8f, 0xFF666666);
+        v.roundRect(c, cx - SPOOL_R - 9f, bot + 1f, cx + SPOOL_R + 9f, bot + 10f, 3f, 0xFF333333);
+        v.rectFill(c, cx - SPOOL_R - 7f, bot + 1f, cx + SPOOL_R + 7f, bot + 3f, 0xFF666666);
+        v.rectFill(c, cx - 20f, bot + 10f, cx + 20f, 394f, 0xFF111111);
+        // the guide roller on its bracket, at the foot of the barrel on the side the film comes from
+        float ry = turning ? (((int) (run / 9f)) % 2) * 1f : 0f;                   // it trembles as film runs under
+        v.rectFill(c, cx - SPOOL_R - 22f, bot - 36f, cx - SPOOL_R - 16f, bot + 8f, 0xFF444444);
+        v.roundRect(c, cx - SPOOL_R - 17f, bot - 32f + ry, cx - SPOOL_R - 2f, bot - 4f + ry, 4f, 0xFFCCCCCC);
+        v.rectFill(c, cx - SPOOL_R - 17f, bot - 19f + ry, cx - SPOOL_R - 2f, bot - 17f + ry, 0xFF777777);
+    }
+
+    /**
+     * Over the darkroom's list for DARK_REWIND_MS: the roll in the camera winding back into its cartridge,
+     * so the rewind is seen to happen before the roll turns up ready to develop.
+     */
+    void drawDarkRewind(Canvas c) {
+        float p = v.progAlways(v.tRewind, DARK_REWIND_MS);
+        v.dirtyFull = true;
+        float t = c01((p - 0.06f) / 0.84f);
+        float wind = 1f - t * t * (3f - 2f * t);
+        v.roundRect(c, 150f, 136f, 704f, 396f, 16f, MFilmOverlayView.C_PANEL);
+        v.strokeRound(c, 150f, 136f, 704f, 396f, 16f, MFilmOverlayView.C_LINE_STRONG, 1.5f);
+        v.text(16f, MFilmOverlayView.C_AMBER, true);
+        v.tracked(c, "REWINDING", 427f, 172f, 4f, 1);
+        v.textCond(30f, MFilmOverlayView.C_TEXT);
+        v.fit(c, m.dRollLabel + " \u00b7 " + m.dRollName, 427f, 208f, 500f, 1);
+
+        final float canX = 236f, floor = 352f, u = 70f;
+        float x0 = canX + u * 0.60f;
+        float x1 = x0 + (676f - x0) * (0.04f + 0.96f * wind);
+        final float top = floor - u * 1.52f, bot = floor - u * 0.26f;
+        c.save();
+        c.clipRect(x0 - 2f, top - 2f, x1, bot + 2f);
+        v.rectFill(c, x0 - 2f, top, 680f, bot, C_FILM);
+        float run = p * 1500f;
+        float phase = run % 20f;
+        for (float hx = x0 - phase; hx < x1 + 20f; hx += 20f) {
+            v.rectFill(c, hx, top + 4f, hx + 10f, top + 11f, MFilmOverlayView.C_PANEL);
+            v.rectFill(c, hx, bot - 11f, hx + 10f, bot - 4f, MFilmOverlayView.C_PANEL);
+        }
+        float fphase = run % 96f;
+        for (float fx = x0 - fphase; fx < x1 + 96f; fx += 96f) {
+            v.rectFill(c, fx, top + 16f, fx + 89f, bot - 16f, 0xFF553318);
+        }
+        c.restore();
+        if (!v.drawCanisterSprite(c, canX, floor, u, m.dRollFilm, 0)) {
+            v.drawCanister(c, canX, floor, u, m.dRollFilm, false, 0);
+        }
+        v.text(18f, MFilmOverlayView.C_TEXT3, false);
+        v.centered(c, p < 0.92f ? "Winding the film back into its cartridge" : "Rewound", 427f, 380f);
+    }
+
     void drawLoad(Canvas c) {
         float p = v.progAlways(v.tLoad, LOAD_MS);
         v.dirtyFull = true;
@@ -325,32 +449,32 @@ final class ScenePainter {
         v.text(18f, MFilmOverlayView.C_TEXT2, false);
         v.centered(c, m.dLoadSub, 427f, 164f);
 
-        // the camera's back, open: chamber on the left, film gate in the middle, take-up spool on the right
+        // the camera's back, open: cartridge on the left, film gate in the middle, and on the right the take-up
+        // spool standing in its chamber, seen from the side as the cartridge is
         final float floor = 392f, u = 86f, canX = 214f;
         final float top = floor - u * 1.52f, bot = floor - u * 0.26f;
         v.roundRect(c, 132f, 190f, 722f, 410f, 16f, MFilmOverlayView.C_PANEL);
         v.strokeRound(c, 132f, 190f, 722f, 410f, 16f, MFilmOverlayView.C_LINE, 1.5f);
         v.roundRect(c, 322f, top + 12f, 532f, bot - 12f, 3f, 0xFF050505);            // the film gate
         v.strokeRound(c, 322f, top + 12f, 532f, bot - 12f, 3f, MFilmOverlayView.C_LINE_STRONG, 1f);
-        final float spoolX = 640f, spoolY = (top + bot) / 2f;
-        v.fill.setColor(MFilmOverlayView.C_SPOOL);
-        c.drawCircle(spoolX, spoolY, 46f, v.fill);
-        v.fill.setColor(MFilmOverlayView.C_PANEL);
-        c.drawCircle(spoolX, spoolY, 14f, v.fill);
+        v.roundRect(c, SPOOL_X - 68f, 198f, SPOOL_X + 64f, 402f, 8f, C_CHAMBER);     // the take-up chamber
+        v.strokeRound(c, SPOOL_X - 68f, 198f, SPOOL_X + 64f, 402f, 8f, MFilmOverlayView.C_LINE_STRONG, 1f);
+        v.rectFill(c, SPOOL_X - 68f, 206f, SPOOL_X - 62f, 394f, 0xFF111111);         // its near wall, in shadow
 
         // 1. the cartridge drops in
         float drop = MFilmOverlayView.easeOut(c01(ms / 380f));
-        // 2. the leader runs across; 3. the spool turns and takes it up
+        // 2. the leader runs across; 3. the spool takes it up and winds on to the first frame
         float pull = c01((ms - 380f) / 620f);
         float pe = pull * pull * (3f - 2f * pull);
         float wind = c01((ms - 1000f) / 600f);
+        float we = wind * wind * (3f - 2f * wind);
+        float run = (pe + we) * 330f;               // how far the film has run, in px
         float x0 = canX + u * 0.60f;
-        float x1 = x0 + (spoolX - 34f - x0) * pe;
+        float x1 = x0 + (SPOOL_X - SPOOL_R + 2f - x0) * pe;
         if (pe > 0f) {
             c.save();
             c.clipRect(x0 - 2f, top - 2f, x1, bot + 2f);
-            v.rectFill(c, x0 - 2f, top, 730f, bot, 0xFF33200F);
-            float run = (pe + wind) * 330f;
+            v.rectFill(c, x0 - 2f, top, 730f, bot, C_FILM);
             float phase = run % 22f;
             for (float hx = x0 + phase - 22f; hx < x1 + 22f; hx += 22f) {
                 v.rectFill(c, hx, top + 5f, hx + 11f, top + 13f, v.cBg);
@@ -358,11 +482,8 @@ final class ScenePainter {
             }
             c.restore();
         }
-        // the spool's slot comes round as it takes the film up
-        double ang = Math.toRadians(-40 + wind * 400f);
-        v.line(c, spoolX - (float) (14 * Math.cos(ang)), spoolY - (float) (14 * Math.sin(ang)),
-                spoolX + (float) (44 * Math.cos(ang)), spoolY + (float) (44 * Math.sin(ang)),
-                wind > 0f ? 0xFF553318 : MFilmOverlayView.C_LINE_STRONG, 4f);
+        // the motor turns the spool from the moment the leader sets off, at the film's own speed
+        drawSpool(c, top, bot, run / SPOOL_R, pull > 0f && ms < 1600f, wind, run);
         float cy = floor - (1f - drop) * 150f;
         v.gAlpha = (int) (255f * Math.min(1f, drop * 1.6f));
         if (!v.drawCanisterSprite(c, canX, cy, u, m.loadFilm, 0)) v.drawCanister(c, canX, cy, u, m.loadFilm, false, 0);

@@ -371,10 +371,12 @@ public class RenderTest {
             both(shot(v), "load-1");
             idle(550);
             both(shot(v), "load-2");
-            idle(500);
+            idle(300);
             both(shot(v), "load-3");
-            idle(600);
+            idle(300);
             both(shot(v), "load-4");
+            idle(500);
+            both(shot(v), "load-5");
         }
 
         // ---- the shelf's glow on a 12-bit panel: rings in the old modes, none when dithered to its levels
@@ -449,6 +451,29 @@ public class RenderTest {
             m.darkRolls = darkRolls();
             m.darkCursor = 1;
             m.dDarkSub = "4 rolls to develop";
+        });
+        // ---- the roll in the camera rewound from the darkroom: its short rewind over the list
+        {
+            MFilmOverlayView.UiModel m = model();
+            m.screen = MFilmOverlayView.SCREEN_DARK;
+            m.darkRolls = darkRolls();
+            m.dDarkSub = "Rewinding Roll 012...";
+            MFilmOverlayView v = view(m, true);
+            v.refresh();
+            idle(1500);
+            shot(v);
+            m.rewinding = true;
+            v.refresh();
+            shot(v);
+            idle(350);
+            both(shot(v), "dark-rewind-1");
+            idle(500);
+            both(shot(v), "dark-rewind-2");
+        }
+        // ---- the flash mark: only once the camera has shown the flash is up
+        still("hud-flash", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            m.flashMode = "on";
+            m.flashUp = true;
         });
         still("dark-empty", MFilmOverlayView.SCREEN_DARK, m -> {
             m.darkRolls = new ArrayList<>();

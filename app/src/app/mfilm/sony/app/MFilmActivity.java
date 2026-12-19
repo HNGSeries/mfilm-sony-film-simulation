@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.8-beta";
+    static final String VERSION = "0.1.9-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -158,6 +158,15 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             if (!uiModel.rewinding) return;
             uiModel.rewinding = false;
             rewindActiveRoll();
+        }
+    };
+
+    /** The darkroom's short rewind has played: now close the roll, and tell the darkroom how it went. */
+    private final Runnable darkRewindDoneTask = new Runnable() {
+        public void run() {
+            if (!uiModel.rewinding) return;
+            uiModel.rewinding = false;
+            dark.rewound(closeRollForDarkroom());
         }
     };
 
@@ -363,6 +372,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         reconciling = false;
         // a rewind that was playing is dropped (the roll stays as it was); the darkroom stops after its band
         ui.removeCallbacks(rewindDoneTask);
+        ui.removeCallbacks(darkRewindDoneTask);
         uiModel.rewinding = false;
         // a roll that was only on its way in is not loaded
         ui.removeCallbacks(loadDoneTask);
@@ -632,11 +642,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     /** The pop-up flash state (up/down, charging) from the camera into the UI model. */
     private void syncFlash() {
         if (uiModel.demoMode || camera == null) {
-            uiModel.flashUp = null;
+            uiModel.flashUp = false;
             uiModel.flashCharging = false;
             return;
         }
-        uiModel.flashUp = camera.getFlashStatus();
+        uiModel.flashUp = camera.isFlashUp();
+        uiModel.flashPops = camera.getFlashPops();
         uiModel.flashCharging = camera.isFlashCharging();
     }
 
@@ -760,7 +771,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
         if (SonyKeys.isShutterHalf(sc)) {
-            if (camera != null) camera.cancelAutoFocus();
+            if (camera != null) {
+                camera.cancelAutoFocus();
+                camera.noteHalfRelease();
+            }
             return true;
         }
         if (SonyKeys.isShutterFull(keyCode, sc)) {
@@ -1255,16 +1269,28 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     /**
-     * ENTER twice on the roll in the camera, in the darkroom's list: closes it at once (no animation, the short
-     * rewind sound if sounds are on) so it can be developed there. False if a frame is being saved or it failed.
+     * ENTER twice on the roll in the camera, in the darkroom's list: the roll is seen winding back for
+     * ScenePainter.DARK_REWIND_MS (with the short rewind sound if sounds are on), then it is closed and
+     * DarkroomController.rewound() hears how it went. Closing takes no time; the wait is there so the rewind
+     * is felt. False, and nothing starts, if a frame is being saved or there is no roll.
      */
     boolean rewindForDarkroom() {
         if (saving || !hasRoll() || uiModel.rewinding || uiModel.loading) return false;
+        if (Settings.on(storeState, Settings.SOUND)) sounds.play(SoundBox.REWIND_SHORT);
+        uiModel.rewinding = true;
+        redraw();
+        ui.removeCallbacks(darkRewindDoneTask);
+        ui.postDelayed(darkRewindDoneTask, ScenePainter.DARK_REWIND_MS + 120L);
+        return true;
+    }
+
+    /** Closes the roll in the camera for the darkroom. False if a frame is being saved or the card failed. */
+    private boolean closeRollForDarkroom() {
+        if (saving || !hasRoll()) return false;
         try {
             String closedId = storeState.activeRoll.rollId();
             int count = storeState.activeRoll.shotCount();
             String when = nowTimestamp();
-            if (Settings.on(storeState, Settings.SOUND)) sounds.play(SoundBox.REWIND_SHORT);
             rollStore.rewindRoll(storeState, when);
             logger.info("rewound roll " + closedId + " (" + count + " frames) at " + when + " from the darkroom");
             if (storeState.lastStateWarning != null) logger.info("WARN " + storeState.lastStateWarning);

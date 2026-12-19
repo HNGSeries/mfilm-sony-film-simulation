@@ -54,7 +54,7 @@ final class Settings {
         "Fn button", "Storage quality", "Memory & card", "About", "Support M-Film"
     };
     private static final String[] NAMES = {
-        "hud", "focus", "batt", null, "isoLock", "flash", "filmMode", "sound", "printSize", "stamp", "grain", "start",
+        "hud", "focus", "batt", null, "isoLock", "flashFire", "filmMode", "sound", "printSize", "stamp", "grain", "start",
         "boot", "motion", "screen", "dial2", "dial3", "keyC1", "keyC2", "keyC3", "keyAel", "keyFn",
         null, null, null, null
     };
@@ -74,7 +74,7 @@ final class Settings {
         ON_OFF,
         null,
         {"Adjustable", "Locked"},
-        {"On", "Auto", "Off"},
+        {"On", "Off"},
         {"Basic", "Realistic"},
         ON_OFF,
         {"Small", "Medium"},
@@ -96,7 +96,7 @@ final class Settings {
         {"Battery level beside the frame", "counter while shooting."},
         {"P, A, S or M. The MOVIE button", "steps it while shooting."},
         {"A new roll sets the film's own ISO.", "Locked: it then cannot be changed."},
-        {"When the flash is up: always fire, let", "the camera decide, or never fire."},
+        {"When the flash is up: fire with every", "frame, or never fire."},
         {"Basic: a finished roll just closes.", "Realistic: watch it rewind first."},
         {"Rewinding a roll can be heard.", "Off is silent."},
         {"Small 1364 x 908, Medium 2728 x 1816.", "A Medium print takes twice as long."},
@@ -188,8 +188,12 @@ final class Settings {
         return get(st, row) != 0;
     }
 
-    /** The camera's flash-mode value for each Flash choice. */
-    static final String[] FLASH_MODES = {"on", "auto", "off"};
+    /**
+     * The camera's flash-mode value for each Flash choice. There is no "auto": in P, A, S and M the A5000
+     * answers "on" when asked for it (0.1.8 log), so the choice did nothing. The pref was "flash" in 0.1.7-0.1.8
+     * (On/Auto/Off); it is "flashFire" now so an old value is not read as the wrong choice.
+     */
+    static final String[] FLASH_MODES = {"on", "off"};
 
     /** A hash of every stored setting, for the cached screen layers. */
     static int hash(RollStore.State st) {

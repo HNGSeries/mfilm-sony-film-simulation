@@ -284,8 +284,10 @@ final class MFilmOverlayView extends View {
         boolean badgeFlash;
         /** The camera's flash mode as it reads back ("on", "auto", "off"), or null if unknown. */
         String flashMode;
-        /** The pop-up flash is up (TRUE), down (FALSE), or the camera does not say (null). */
-        Boolean flashUp;
+        /** The camera has shown that the pop-up flash is up (false: down, or not known yet). */
+        boolean flashUp;
+        /** Goes up each time the flash comes up or starts charging: the mark blinks on a change. */
+        int flashPops;
         /** The camera says the flash is charging. */
         boolean flashCharging;
         boolean expPill;
@@ -691,9 +693,8 @@ final class MFilmOverlayView extends View {
     boolean pLoading;
     long tLoad;
     String pBanner;
-    Boolean pFlashUp;
-    boolean pFlashCharging;
-    /** When the flash mark last started its short "ready" blink (flash popped up or finished charging). */
+    int pFlashPops;
+    /** When the flash mark last started its short "charging" blink (the flash came up). */
     long tFlash;
     String pCount = "0";
     long tScreen;
@@ -1342,10 +1343,6 @@ final class MFilmOverlayView extends View {
             if (m.sheetOpen && !pSheet) tSheet = now;
         } else if (m.screen == SCREEN_SHOOTING) {
             if (m.bannerText != null && !m.bannerText.equals(pBanner)) tBanner = now;
-            if ((Boolean.TRUE.equals(m.flashUp) && !Boolean.TRUE.equals(pFlashUp))
-                    || (pFlashCharging && !m.flashCharging)) {
-                tFlash = now;
-            }
             if (m.expMode != pMode && pMode != ExposureModel.MODE_UNKNOWN) tMode = now;
             if (m.focusSlot != pFocus) {
                 slotFrom = slotShown;
@@ -1362,6 +1359,7 @@ final class MFilmOverlayView extends View {
                 countPending = true;
             }
         }
+        if (m.flashPops != pFlashPops) tFlash = now;
         // A frame counted while the camera saves rolls over once saving has finished.
         if (countPending && !m.saving && m.screen == SCREEN_SHOOTING) {
             tCount = now;
@@ -1380,8 +1378,7 @@ final class MFilmOverlayView extends View {
         pSheet = m.sheetOpen;
         pPill = m.expPill;
         pBanner = m.bannerText;
-        pFlashUp = m.flashUp;
-        pFlashCharging = m.flashCharging;
+        pFlashPops = m.flashPops;
         pCount = m.dCount;
     }
 
@@ -2589,23 +2586,21 @@ final class MFilmOverlayView extends View {
     static final int FLASH_BLINK_PHASE_MS = 125;
 
     /**
-     * Top left while shooting: a lightning bolt when the flash can fire ("A" beside it for auto). Nothing when
-     * the flash is off, its mode is unknown, or the camera says the pop-up flash is down. When the flash pops up
-     * (or finishes charging) the bolt blinks for FLASH_BLINK_MS, like a film camera's ready lamp; while the
-     * camera says it is charging, the bolt keeps blinking. Banners are drawn over it.
+     * Top left while shooting: a lightning bolt once the camera has shown the pop-up flash is up and the flash
+     * is set to fire ("A" beside it for auto). When the flash comes up the bolt blinks for FLASH_BLINK_MS, like a
+     * film camera's charging lamp, and keeps blinking while the camera says it is charging; then it stays on
+     * until the camera shows the flash is down. Banners are drawn over it.
      */
     void drawFlashMark(Canvas c) {
         String fm = m.flashMode;
         if (fm == null || "off".equals(fm)) return;
-        if (Boolean.FALSE.equals(m.flashUp) && !m.flashCharging) return;
+        if (!m.flashUp && !m.flashCharging) return;
         boolean auto = "auto".equals(fm);
         float l = 14f, t = 14f, r = auto ? 82f : 60f, b = 56f;
         roundRect(c, l, t, r, b, 8f, C_HUD_BAR);
         if (!motionOff && !freeze) {
-            long ph = -1L;
-            if (m.flashCharging) ph = frameNow;
-            else if (tFlash != 0L && frameNow - tFlash < FLASH_BLINK_MS) ph = Math.max(0L, frameNow - tFlash);
-            if (ph >= 0L) {
+            long ph = tFlash != 0L ? Math.max(0L, frameNow - tFlash) : -1L;
+            if (ph >= 0L && (m.flashCharging || ph < FLASH_BLINK_MS)) {
                 animPending = true;
                 animArea(l, t, r, b);
                 if ((ph / FLASH_BLINK_PHASE_MS) % 2L == 1L) return;
