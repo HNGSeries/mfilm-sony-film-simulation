@@ -50,6 +50,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         void onPreviewRestarted();
         /** Mode/SS/F/ISO/EV changed (always delivered on the UI thread). */
         void onExposureChanged();
+        /** The pop-up flash went up or down, or started/finished charging (UI thread). */
+        void onFlashChanged();
     }
 
     /** Flip to -1 if the camera test shows the dial turns SS/F the wrong way. */
@@ -64,6 +66,31 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     private String snapFlash;
     private String flashValues;
     private String flashNow;
+
+    // ------------------------------------------------------------------ pop-up flash watch (0.1.8)
+    /** Flash charge states as CameraEx.FlashChargingStateListener numbers them (read from the firmware). */
+    static final int CHARGE_UNKNOWN = -99;
+    private int chargeIng = CHARGE_UNKNOWN;
+    private int chargeDone = CHARGE_UNKNOWN;
+    private int chargeError = CHARGE_UNKNOWN;
+    /** Last charge state from the listener, or CHARGE_UNKNOWN before the first call. */
+    private int flashCharge = CHARGE_UNKNOWN;
+    /** getFlashStatus(): null = not read (missing method, too slow, or threw). */
+    private Boolean flashStatus;
+    private Method flashStatusM;
+    private boolean flashPoll;
+    private int flashLogs;
+    static final int FLASH_POLL_MS = 250;
+    /** A getFlashStatus() call slower than this stops the polling (it runs on the UI thread). */
+    static final long FLASH_POLL_MAX_MS = 40;
+    static final int FLASH_LOG_MAX = 40;
+    private final Runnable flashTick = new Runnable() {
+        public void run() {
+            if (!flashPoll || camEx == null) return;
+            readFlashStatus(false);
+            ui.postDelayed(this, FLASH_POLL_MS);
+        }
+    };
     private String snapIso;
     private String snapEv;
 
@@ -159,6 +186,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         initialColorState = readColorState();
         storageFmt = getStorageFormat();
         log.info("camera settings at open: " + initialColorState);
+        logAllParams();
         snapshotExposure();
         startPreviewIfReady();
         if (listener != null) listener.onCameraReady(false, storageFmt);
@@ -191,6 +219,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         } catch (Throwable t) {
             log.info("setErrorCallback failed: " + t);
         }
+        wireFlashWatch();
         setReflectionListener(camEx, "setPreviewStartListener", new CallbackDispatch() {
             public void onCall(Object[] args) {
                 previewing = true;
@@ -461,6 +490,171 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         return flashNow;
     }
 
+    /**
+     * Watches the pop-up flash: CameraEx's charging and emitting listeners, plus getFlashStatus() read every
+     * FLASH_POLL_MS. What each one says on a real body is not known yet, so every change is logged ("flash: ...").
+     * The first status read is timed; if it is slow or throws, there is no polling and the mark shows as before.
+     */
+    private void wireFlashWatch() {
+        try {
+            Class<?> l = Class.forName("com.sony.scalar.hardware.CameraEx$FlashChargingStateListener");
+            chargeIng = l.getField("CHARGE_ING").getInt(null);
+            chargeDone = l.getField("CHARGE_DONE").getInt(null);
+            chargeError = l.getField("CHARGE_ERROR").getInt(null);
+        } catch (Throwable t) {
+            log.info("flash: no charge constants (" + t.getClass().getSimpleName() + ")");
+        }
+        setReflectionListener(camEx, "setFlashChargingStateListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                Object v = firstNonCameraArg(args);
+                if (!(v instanceof Number)) return;
+                final int st = ((Number) v).intValue();
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (st == flashCharge) return;
+                        flashCharge = st;
+                        flashLog("charge " + chargeName(st));
+                        if (listener != null && camEx != null) listener.onFlashChanged();
+                    }
+                });
+            }
+        });
+        setReflectionListener(camEx, "setFlashEmittingListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                Object v = firstNonCameraArg(args);
+                final String what = String.valueOf(v);
+                ui.post(new Runnable() {
+                    public void run() {
+                        flashLog("emitting " + what);
+                    }
+                });
+            }
+        });
+        try {
+            flashStatusM = camEx.getClass().getMethod("getFlashStatus");
+        } catch (Throwable t) {
+            flashStatusM = null;
+            log.info("flash: no getFlashStatus()");
+        }
+        if (flashStatusM != null) {
+            long t0 = System.nanoTime();
+            boolean ok = readFlashStatus(true);
+            long ms = (System.nanoTime() - t0) / 1000000L;
+            log.info("flash: getFlashStatus()=" + flashStatus + " in " + ms + " ms; charge constants ing="
+                    + chargeIng + " done=" + chargeDone + " error=" + chargeError);
+            if (ok && ms <= FLASH_POLL_MAX_MS) {
+                flashPoll = true;
+                ui.postDelayed(flashTick, FLASH_POLL_MS);
+            } else {
+                flashStatus = null;
+                log.info("flash: status not polled (" + (ok ? "slow" : "failed") + ")");
+            }
+        }
+    }
+
+    /** Names of ParametersModifier getters logged once at open (focus, shutter, flash) to learn other bodies. */
+    static final String[] MODIFIER_GETTERS = {"getFocusAreaMode", "getSupportedFocusAreaModes", "getFocusPoint",
+            "getFocusPointIndex", "getFocusAreaFlexibleSpotSize", "getAutoFocusMode", "getSupportedAutoFocusModes",
+            "isDirectShutterSupported", "isFocusDriveSupported", "getFlashType", "getSupportedFlashTypes"};
+
+    /**
+     * Every camera parameter (flatten()) and a few ParametersModifier answers, once per open, so a log from any
+     * body shows what it offers (e.g. an electronic shutter key on an a6000 or a6300). Read-only.
+     */
+    private void logAllParams() {
+        Camera.Parameters p;
+        try {
+            p = cam.getParameters();
+            log.info("camera params: " + p.flatten());
+        } catch (Throwable t) {
+            log.info("camera params: unreadable (" + t + ")");
+            return;
+        }
+        StringBuilder sb = new StringBuilder("camera modifier:");
+        try {
+            Method cm = findSingleArgMethod(camEx.getClass(), "createParametersModifier");
+            Object mod = cm != null ? cm.invoke(camEx, p) : null;
+            if (mod == null) {
+                log.info("camera modifier: none");
+                return;
+            }
+            for (int i = 0; i < MODIFIER_GETTERS.length; i++) {
+                sb.append(' ').append(MODIFIER_GETTERS[i]).append('=');
+                try {
+                    sb.append(mod.getClass().getMethod(MODIFIER_GETTERS[i]).invoke(mod));
+                } catch (NoSuchMethodException e) {
+                    sb.append("(none)");
+                } catch (Throwable t) {
+                    Throwable c = t.getCause() != null ? t.getCause() : t;
+                    sb.append('(').append(c.getClass().getSimpleName()).append(')');
+                }
+            }
+        } catch (Throwable t) {
+            sb.append(" failed ").append(t.getClass().getSimpleName());
+        }
+        log.info(sb.toString());
+    }
+
+    /** One getFlashStatus() call; tells the listener when the answer changed. False if it threw. */
+    private boolean readFlashStatus(boolean first) {
+        if (flashStatusM == null || camEx == null) return false;
+        long t0 = System.nanoTime();
+        Boolean v;
+        try {
+            Object o = flashStatusM.invoke(camEx);
+            v = o instanceof Boolean ? (Boolean) o : null;
+        } catch (Throwable t) {
+            flashLog("getFlashStatus threw " + t.getClass().getSimpleName() + "; polling stops");
+            flashPoll = false;
+            flashStatus = null;
+            if (!first && listener != null) listener.onFlashChanged();
+            return false;
+        }
+        long ms = (System.nanoTime() - t0) / 1000000L;
+        if (!first && ms > FLASH_POLL_MAX_MS) {
+            flashLog("getFlashStatus took " + ms + " ms; polling stops");
+            flashPoll = false;
+        }
+        if (first) {
+            flashStatus = v;
+            return true;
+        }
+        if (v == null ? flashStatus != null : !v.equals(flashStatus)) {
+            flashStatus = v;
+            flashLog("status " + v);
+            if (listener != null) listener.onFlashChanged();
+        }
+        return true;
+    }
+
+    private String chargeName(int st) {
+        if (st == chargeIng) return "charging";
+        if (st == chargeDone) return "done";
+        if (st == chargeError) return "error";
+        return "state " + st;
+    }
+
+    private void flashLog(String s) {
+        if (flashLogs >= FLASH_LOG_MAX) return;
+        flashLogs++;
+        log.info("flash: " + s + (flashLogs == FLASH_LOG_MAX ? " (no more flash lines this session)" : ""));
+    }
+
+    /** getFlashStatus() as last read, or null when the camera does not answer it. */
+    Boolean getFlashStatus() {
+        return flashStatus;
+    }
+
+    /** True while the listener says the flash is charging. */
+    boolean isFlashCharging() {
+        return chargeIng != CHARGE_UNKNOWN && flashCharge == chargeIng;
+    }
+
+    /** True once the listener has said charging finished (the flash is ready). */
+    boolean isFlashCharged() {
+        return chargeDone != CHARGE_UNKNOWN && flashCharge == chargeDone;
+    }
+
     /** CameraEx.createEmptyParameters() so setParameters touches only the keys we set; falls back to getParameters(). */
     private Camera.Parameters emptyParams() {
         try {
@@ -537,6 +731,10 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             camEx.setErrorCallback(null);
         } catch (Throwable ignored) {
         }
+        flashPoll = false;
+        ui.removeCallbacks(flashTick);
+        clearReflectionListener(camEx, "setFlashChargingStateListener");
+        clearReflectionListener(camEx, "setFlashEmittingListener");
         clearReflectionListener(camEx, "setPreviewStartListener");
         clearReflectionListener(camEx, "setShutterSpeedChangeListener");
         clearReflectionListener(camEx, "setApertureChangeListener");

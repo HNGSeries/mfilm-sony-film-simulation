@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.7-beta";
+    static final String VERSION = "0.1.8-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -622,6 +622,22 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     public void onExposureChanged() {
         syncExposure(true);
         redraw();
+    }
+
+    public void onFlashChanged() {
+        syncFlash();
+        redraw();
+    }
+
+    /** The pop-up flash state (up/down, charging) from the camera into the UI model. */
+    private void syncFlash() {
+        if (uiModel.demoMode || camera == null) {
+            uiModel.flashUp = null;
+            uiModel.flashCharging = false;
+            return;
+        }
+        uiModel.flashUp = camera.getFlashStatus();
+        uiModel.flashCharging = camera.isFlashCharging();
     }
 
     /** Copies the camera exposure into the UI model and (debounced) into STATE.TXT when it changed. */
@@ -1317,6 +1333,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         uiModel.flashMode = camera.setFlashMode(Settings.FLASH_MODES[Settings.get(storeState, Settings.FLASH)]);
+        syncFlash();
     }
 
     private void moveSettings(int pos) {

@@ -284,6 +284,10 @@ final class MFilmOverlayView extends View {
         boolean badgeFlash;
         /** The camera's flash mode as it reads back ("on", "auto", "off"), or null if unknown. */
         String flashMode;
+        /** The pop-up flash is up (TRUE), down (FALSE), or the camera does not say (null). */
+        Boolean flashUp;
+        /** The camera says the flash is charging. */
+        boolean flashCharging;
         boolean expPill;
         /** Settings > Film ISO is Locked and a roll is loaded: the ISO slot cannot be chosen. */
         boolean isoLocked;
@@ -687,6 +691,10 @@ final class MFilmOverlayView extends View {
     boolean pLoading;
     long tLoad;
     String pBanner;
+    Boolean pFlashUp;
+    boolean pFlashCharging;
+    /** When the flash mark last started its short "ready" blink (flash popped up or finished charging). */
+    long tFlash;
     String pCount = "0";
     long tScreen;
     long tShelf;
@@ -1334,6 +1342,10 @@ final class MFilmOverlayView extends View {
             if (m.sheetOpen && !pSheet) tSheet = now;
         } else if (m.screen == SCREEN_SHOOTING) {
             if (m.bannerText != null && !m.bannerText.equals(pBanner)) tBanner = now;
+            if ((Boolean.TRUE.equals(m.flashUp) && !Boolean.TRUE.equals(pFlashUp))
+                    || (pFlashCharging && !m.flashCharging)) {
+                tFlash = now;
+            }
             if (m.expMode != pMode && pMode != ExposureModel.MODE_UNKNOWN) tMode = now;
             if (m.focusSlot != pFocus) {
                 slotFrom = slotShown;
@@ -1368,6 +1380,8 @@ final class MFilmOverlayView extends View {
         pSheet = m.sheetOpen;
         pPill = m.expPill;
         pBanner = m.bannerText;
+        pFlashUp = m.flashUp;
+        pFlashCharging = m.flashCharging;
         pCount = m.dCount;
     }
 
@@ -2571,16 +2585,32 @@ final class MFilmOverlayView extends View {
         }
     }
 
+    static final int FLASH_BLINK_MS = 500;
+    static final int FLASH_BLINK_PHASE_MS = 125;
+
     /**
-     * Top left while shooting: a lightning bolt when the flash will fire if it is up ("A" beside it for auto).
-     * Nothing when the flash is off or its mode is unknown. Banners are drawn over it.
+     * Top left while shooting: a lightning bolt when the flash can fire ("A" beside it for auto). Nothing when
+     * the flash is off, its mode is unknown, or the camera says the pop-up flash is down. When the flash pops up
+     * (or finishes charging) the bolt blinks for FLASH_BLINK_MS, like a film camera's ready lamp; while the
+     * camera says it is charging, the bolt keeps blinking. Banners are drawn over it.
      */
     void drawFlashMark(Canvas c) {
         String fm = m.flashMode;
         if (fm == null || "off".equals(fm)) return;
+        if (Boolean.FALSE.equals(m.flashUp) && !m.flashCharging) return;
         boolean auto = "auto".equals(fm);
         float l = 14f, t = 14f, r = auto ? 82f : 60f, b = 56f;
         roundRect(c, l, t, r, b, 8f, C_HUD_BAR);
+        if (!motionOff && !freeze) {
+            long ph = -1L;
+            if (m.flashCharging) ph = frameNow;
+            else if (tFlash != 0L && frameNow - tFlash < FLASH_BLINK_MS) ph = Math.max(0L, frameNow - tFlash);
+            if (ph >= 0L) {
+                animPending = true;
+                animArea(l, t, r, b);
+                if ((ph / FLASH_BLINK_PHASE_MS) % 2L == 1L) return;
+            }
+        }
         path.reset();
         path.moveTo(l + 27f, t + 6f);
         path.lineTo(l + 12f, t + 24f);
