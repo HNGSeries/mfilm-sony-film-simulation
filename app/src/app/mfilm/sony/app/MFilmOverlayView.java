@@ -13,6 +13,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Region;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.SystemClock;
@@ -146,6 +147,13 @@ final class MFilmOverlayView extends View {
     static final float[] CAR_U = {34f, 46f, 62f, 86f, 62f, 46f, 34f};
     static final float[] CAR_DIM = {255f, 166f, 89f, 0f, 89f, 166f, 255f};
     static final float SHELF_FLOOR = 266f;
+    /** Logical rows the shelf's C band covers (everything a slide redraws), and the selected film's text. */
+    static final float BAND_T = 48f;
+    static final float BAND_B = 400f;
+    static final float TXT_T = 292f;
+    static final float TXT_B = 400f;
+    /** Outer radius of a starred canister's star at the centre slot (u 86). */
+    static final float STAR_R0 = 86f * 0.13f;
     static final int CAR_SLOTS = 7;
 
     // Canister sprites. The pictures are drawn off the camera (art/canisters) and shipped in assets/cans, one
@@ -603,6 +611,35 @@ final class MFilmOverlayView extends View {
     final PorterDuffColorFilter[] dimFilter = new PorterDuffColorFilter[DIM_STEPS + 1];
     final RectF spDst = new RectF();
 
+    // ---- The shelf's moving part drawn in C (NativeUi), UI thread only
+    /** Set at launch: libmfilmui loaded and MFILM/JAVAUI.TXT is not on the card. */
+    boolean nativeShelf;
+    /** Device rows [bandY0, bandY1) that C draws whole on each shelf frame: the static layer, shadows, canisters,
+     *  stars and the film's text. */
+    Bitmap band;
+    int bandY0;
+    int bandY1;
+    /** This frame's band went to the screen, so drawShelf leaves out what C drew. */
+    boolean bandDrawn;
+    boolean bandText;
+    /** Slots whose canister had no sprite for C (Java draws them over the band). */
+    final boolean[] bandMissing = new boolean[CAR_SLOTS];
+    /** The first thing C could not do; after a failure the shelf stays in Java. */
+    String bandError;
+    int bandFails;
+    /** The selected film's three lines, painted once per film (device rows from txtY0). */
+    Bitmap txtBmp;
+    int txtY0;
+    String txtKey;
+    long stTxtPaints;
+    /** A starred canister's star with its backing disc, painted once at the centre slot's size. */
+    Bitmap starBmp;
+    long stShelfFrames;
+    long stShelfNs;
+    long stShelfMaxNs;
+    long stBandFrames;
+    long stBandNs;
+
     // ---- Motion state (UI thread only; all times are SystemClock.uptimeMillis, 0 = idle)
     long frameNow;
     boolean animPending;
@@ -874,6 +911,213 @@ final class MFilmOverlayView extends View {
         bgBmp = null;
         bgCanvas = null;
         bgValid = false;
+        releaseBand();
+    }
+
+    void releaseBand() {
+        if (band != null) band.recycle();
+        if (txtBmp != null) txtBmp.recycle();
+        if (starBmp != null) starBmp.recycle();
+        band = null;
+        txtBmp = null;
+        starBmp = null;
+        txtKey = null;
+    }
+
+    void bandFail(String why) {
+        bandFails++;
+        if (bandError == null) bandError = why;
+    }
+
+    /** "C", or "java" and why: how the shelf's moving part is drawn (logged with the frame times). */
+    String shelfEngine() {
+        if (!nativeShelf) return "java";
+        if (bandFails > 0) return "java (" + bandError + ")";
+        return screenMode == Settings.SCREEN_16BIT ? "java (16-bit screen)" : "C";
+    }
+
+    /** False when the shelf cannot be drawn in C this frame (then Java and Skia draw it). */
+    boolean bandOk(int w, int h) {
+        if (!nativeShelf || bandFails > 0 || cacheFailed || bgBmp == null
+                || screenMode == Settings.SCREEN_16BIT) return false;
+        float sy = h / H;
+        int y0 = Math.max(0, (int) Math.floor(BAND_T * sy));
+        int y1 = Math.min(h, (int) Math.ceil(BAND_B * sy));
+        if (y1 <= y0) return false;
+        if (band != null && band.getWidth() == w && bandY0 == y0 && bandY1 == y1) return true;
+        if (band != null) band.recycle();
+        band = null;
+        try {
+            band = opaque8888(w, y1 - y0);
+        } catch (OutOfMemoryError e) {
+            band = null;
+        }
+        if (band == null) {
+            bandFail("no memory for the band");
+            return false;
+        }
+        bandY0 = y0;
+        bandY1 = y1;
+        return true;
+    }
+
+    /**
+     * A mutable ARGB_8888 Bitmap that Skia may copy to the screen as opaque (no per-pixel blend). Android 2.3 has
+     * no setHasAlpha; a copy of an RGB_565 one keeps its opaque flag. Null if memory is short.
+     */
+    static Bitmap opaque8888(int w, int h) {
+        Bitmap b = null;
+        try {
+            Bitmap o = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+            b = o.copy(Bitmap.Config.ARGB_8888, true);
+            o.recycle();
+        } catch (RuntimeException e) {
+            b = null;
+        }
+        if (b == null) b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        return b;
+    }
+
+    /**
+     * Draws the shelf's moving part into the band in C: the static layer's rows, then each canister far to near
+     * (shadow, sprite, star) and the selected film's text. False (and Java draws the frame) if C fails.
+     */
+    boolean composeBand(int w, int h) {
+        float sx = w / W;
+        float sy = h / H;
+        float y0 = bandY0;
+        int e = NativeUi.rows(band, bgBmp, bandY0);
+        if (e != 0) {
+            bandFail("rows " + e);
+            return false;
+        }
+        layoutCarousel();
+        for (int i = 0; i < CAR_SLOTS; i++) {
+            int k = carOrder[i];
+            bandMissing[k] = false;
+            FilmCatalog.Film f = m.dCanFilm[k];
+            float p = carP[k];
+            if (f == null || p < -3f || p > 3f) continue;
+            float u = slotLerp(CAR_U, p);
+            float cx = slotLerp(CAR_CX, p);
+            int dim = (int) slotLerp(CAR_DIM, p);
+            e = NativeUi.oval(band, (cx - u * 0.66f) * sx, (SHELF_FLOOR - 4f) * sy - y0,
+                    (cx + u * 0.66f) * sx, (SHELF_FLOOR + 6f) * sy - y0, 0x80 * (255 - dim) / 255);
+            if (e != 0) {
+                bandFail("oval " + e);
+                return false;
+            }
+            if (dim >= 255) continue;
+            int si = spriteIndex(u);
+            Bitmap b = cacheFailed ? null : sprite(f, si);
+            if (b == null) {
+                bandMissing[k] = true;
+                continue;
+            }
+            // the same place drawSprite puts it, in device pixels
+            float su = SPRITE_U[si];
+            float kk = u / su;
+            float x0 = (cx - (ASSET_PAD / ASSET_SX + CAN_LEFT * su) * kk) * sx;
+            float t0 = (SHELF_FLOOR - (ASSET_PAD + CAN_FLOOR * su) * kk) * sy;
+            float x1 = x0 + b.getWidth() * kk * sx / ASSET_SX;
+            float t1 = t0 + b.getHeight() * kk * sy;
+            if (Math.abs(kk - 1f) < 0.001f && Math.abs(sx - ASSET_SX) < 0.002f && Math.abs(sy - 1f) < 0.002f) {
+                x0 = Math.round(x0);
+                t0 = Math.round(t0);
+                x1 = x0 + b.getWidth();
+                t1 = t0 + b.getHeight();
+            }
+            int base = SPRITE_DIM[si];
+            int extra = dim <= base ? 0 : 255 - (255 - dim) * 255 / (255 - base);
+            e = NativeUi.pic(band, b, x0, t0 - y0, x1, t1 - y0, extra, cBg, 255);
+            if (e != 0) {
+                bandFail("canister " + e);
+                return false;
+            }
+            if (m.dCanStar[k] && dim < 200) {
+                Bitmap st = starPic(sx, sy);
+                if (st != null) {
+                    float ks = Math.max(5f, u * 0.13f) / STAR_R0;
+                    float scx = (cx + u * 0.5f) * sx;
+                    float scy = (SHELF_FLOOR - u * 1.78f) * sy - y0;
+                    float hw = st.getWidth() * ks / 2f;
+                    float hh = st.getHeight() * ks / 2f;
+                    NativeUi.pic(band, st, scx - hw, scy - hh, scx + hw, scy + hh, 0, cBg, 255 - dim);
+                }
+            }
+        }
+        bandText = false;
+        if (!m.dShelfEmptyFav) {
+            float pText = prog(tShelf, 240);
+            if (pText < 1f) animArea(0f, TXT_T, W, TXT_B);
+            float et = easeOut(pText);
+            Bitmap tb = textPic(w, h, sx, sy);
+            if (tb != null) {
+                float dx = Math.round(shelfDir * (1f - et) * 28f * sx);
+                float ty = txtY0 - y0;
+                e = NativeUi.pic(band, tb, dx, ty, dx + tb.getWidth(), ty + tb.getHeight(), 0, cBg,
+                        (int) (255f * et));
+                if (e != 0) {
+                    bandFail("text " + e);
+                    return false;
+                }
+                bandText = true;
+            }
+        }
+        return true;
+    }
+
+    /** The selected film's brand, name and description, painted again only when they change. Null if short of memory. */
+    Bitmap textPic(int w, int h, float sx, float sy) {
+        int y0 = Math.max(0, (int) Math.floor(TXT_T * sy));
+        int y1 = Math.min(h, (int) Math.ceil(TXT_B * sy));
+        if (txtBmp == null || txtBmp.getWidth() != w || txtBmp.getHeight() != y1 - y0) {
+            if (txtBmp != null) txtBmp.recycle();
+            txtBmp = null;
+            txtKey = null;
+            try {
+                txtBmp = Bitmap.createBitmap(w, y1 - y0, Bitmap.Config.ARGB_8888);
+            } catch (OutOfMemoryError e) {
+                return null;
+            }
+            txtY0 = y0;
+        }
+        String key = m.dShelfBrand + '\u0001' + m.dShelfName + '\u0001' + m.dShelfDesc;
+        if (!key.equals(txtKey)) {
+            txtBmp.eraseColor(0);
+            Canvas tc = new Canvas(txtBmp);
+            tc.translate(0f, -txtY0);
+            tc.scale(sx, sy);
+            int saved = gAlpha;
+            gAlpha = 255;
+            drawShelfText(tc);
+            gAlpha = saved;
+            txtKey = key;
+            stTxtPaints++;
+        }
+        return txtBmp;
+    }
+
+    /** The star a starred canister wears, with its disc, centred in the picture. Null if short of memory. */
+    Bitmap starPic(float sx, float sy) {
+        if (starBmp != null) return starBmp;
+        float half = STAR_R0 * 1.55f + 1.5f;
+        try {
+            starBmp = Bitmap.createBitmap((int) Math.ceil(2f * half * sx), (int) Math.ceil(2f * half * sy),
+                    Bitmap.Config.ARGB_8888);
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
+        Canvas sc = new Canvas(starBmp);
+        sc.translate(starBmp.getWidth() / 2f, starBmp.getHeight() / 2f);
+        sc.scale(sx, sy);
+        int saved = gAlpha;
+        gAlpha = 255;
+        fill.setColor(cBg);
+        sc.drawCircle(0f, 0f, STAR_R0 * 1.55f, fill);
+        star(sc, 0f, 0f, STAR_R0, C_AMBER);
+        gAlpha = saved;
+        return starBmp;
     }
 
     /** Paints the static layer of the current screen into bgBmp. */
@@ -1134,11 +1378,24 @@ final class MFilmOverlayView extends View {
         String base = "font=" + fontState + " screen=" + Settings.CHOICES[Settings.SCREEN][Math.max(0, screenMode)]
                 + " layers=" + (cacheFailed ? "off(OOM)" : "on")
                 + " bgBuilds=" + stBgBuilds + " sprites=" + stSprites + " ";
-        if (stFrames == 0L || stAnimMs <= 0L) return base + "no animated frames";
+        if (stFrames == 0L || stAnimMs <= 0L) return base + "no animated frames" + shelfStats();
         return base + "frames=" + stFrames + " fps=" + (stFrames * 1000L / stAnimMs)
                 + " drawAvg=" + (stDrawNs / stFrames / 100000L) / 10f + "ms"
                 + " drawMax=" + (stMaxNs / 100000L) / 10f + "ms"
-                + " frameAvg=" + (stAnimMs * 10L / stFrames) / 10f + "ms worstGap=" + stMaxGap + "ms";
+                + " frameAvg=" + (stAnimMs * 10L / stFrames) / 10f + "ms worstGap=" + stMaxGap + "ms"
+                + shelfStats();
+    }
+
+    /** The shelf's own frames: how many, their draw time, and how many C drew (with C's part of the time). */
+    String shelfStats() {
+        String s = " | shelf " + shelfEngine();
+        if (stShelfFrames == 0L) return s + ": no moving frames";
+        s += ": frames=" + stShelfFrames + " drawAvg=" + (stShelfNs / stShelfFrames / 100000L) / 10f + "ms"
+                + " drawMax=" + (stShelfMaxNs / 100000L) / 10f + "ms";
+        if (stBandFrames > 0L) {
+            s += " inC=" + stBandFrames + " cAvg=" + (stBandNs / stBandFrames / 100000L) / 10f + "ms";
+        }
+        return s + " textPaints=" + stTxtPaints;
     }
 
     /** 0..1 progress of an animation that started at start (0 = idle) and lasts dur ms. */
@@ -1203,7 +1460,22 @@ final class MFilmOverlayView extends View {
             if (es < 1f) dirtyFull = true;
         }
         float rise = es < 1f ? (1f - es) * 16f : 0f;   // screens rise 16 logical px into place
-        if (cached) {
+        bandDrawn = false;
+        long bandNs = 0L;
+        if (cached && es >= 1f && m.screen == SCREEN_SHELF && !m.loading && bandOk(w, h)) {
+            long b0 = System.nanoTime();
+            bandDrawn = composeBand(w, h);
+            bandNs = System.nanoTime() - b0;
+        }
+        if (bandDrawn) {
+            // the static layer around the band, then the band C drew: two plain copies
+            c.save();
+            c.clipRect(0f, bandY0, w, bandY1, Region.Op.DIFFERENCE);
+            c.drawBitmap(bgBmp, 0f, 0f, bmpPaint);
+            c.restore();
+            c.drawBitmap(band, 0f, bandY0, bmpPaint);
+            layer = LAYER_FG;
+        } else if (cached) {
             // copy the static layer at whole device pixels (a plain copy), then paint only the moving parts
             c.drawBitmap(bgBmp, 0f, (float) Math.round(rise * h / H), bmpPaint);
             layer = LAYER_FG;
@@ -1241,6 +1513,15 @@ final class MFilmOverlayView extends View {
                 stMaxGap = frameNow - stLastFrame;
             }
             stLastFrame = frameNow;
+            if (m.screen == SCREEN_SHELF && !m.loading) {
+                stShelfFrames++;
+                stShelfNs += drawNs;
+                if (drawNs > stShelfMaxNs) stShelfMaxNs = drawNs;
+                if (bandDrawn) {
+                    stBandFrames++;
+                    stBandNs += bandNs;
+                }
+            }
             if (!animPending) {
                 stInBurst = false;
                 stAnimMs += Math.max(1L, frameNow - stBurstStart);
@@ -1448,27 +1729,11 @@ final class MFilmOverlayView extends View {
         tabValid = true;
         rectFill(c, tabX - 14f, 87f, tabX + 14f, 90f, C_AMBER);
 
-        // Carousel: films slide one slot and grow/shrink between slot sizes
-        float pt = prog(tShelf, SHELF_MS);
-        if (pt < 1f) animArea(0f, 48f, W, 296f);
-        float off = shelfOffsetAt(frameNow);
-        for (int k = 0; k < CAR_SLOTS; k++) {
-            carP[k] = (k - 3) + off;
-            carOrder[k] = k;
-        }
-        // far canisters first so nearer ones overlap them (insertion sort, |p| descending)
-        for (int i = 1; i < CAR_SLOTS; i++) {
-            int v = carOrder[i];
-            float key = Math.abs(carP[v]);
-            int j = i - 1;
-            while (j >= 0 && Math.abs(carP[carOrder[j]]) < key) {
-                carOrder[j + 1] = carOrder[j];
-                j--;
-            }
-            carOrder[j + 1] = v;
-        }
+        // Carousel: films slide one slot and grow/shrink between slot sizes (already in the band if C drew it)
+        layoutCarousel();
         for (int i = 0; i < CAR_SLOTS; i++) {
             int k = carOrder[i];
+            if (bandDrawn && !bandMissing[k]) continue;
             FilmCatalog.Film f = m.dCanFilm[k];
             float p = carP[k];
             if (f == null || p < -3f || p > 3f) continue;
@@ -1513,17 +1778,14 @@ final class MFilmOverlayView extends View {
         float pText = prog(tShelf, 240);
         if (pText < 1f) animArea(0f, 292f, W, 400f);
         float et = easeOut(pText);
-        c.save();
-        if (et < 1f) c.translate(shelfDir * (1f - et) * 28f, 0f);
-        gAlpha = (int) (255f * et);
-        text(17f, C_AMBER, true);
-        tracked(c, m.dShelfBrand, 427f, 318f, 3f, 1);
-        textCond(m.dShelfEmptyFav ? 40f : 48f, m.dShelfEmptyFav ? C_TEXT2 : C_TEXT);
-        fit(c, m.dShelfName, 427f, m.dShelfEmptyFav ? 206f : 364f, 800f, 1);
-        text(20f, C_TEXT2, false);
-        fit(c, m.dShelfDesc, 427f, m.dShelfEmptyFav ? 244f : 392f, 800f, 1);
-        gAlpha = 255;
-        c.restore();
+        if (!(bandDrawn && bandText)) {
+            c.save();
+            if (et < 1f) c.translate(shelfDir * (1f - et) * 28f, 0f);
+            gAlpha = (int) (255f * et);
+            drawShelfText(c);
+            gAlpha = 255;
+            c.restore();
+        }
         if (m.dShelfEmptyFav) {
             star(c, 427f, 142f, 20f, C_AMBER_DIM);
         }
@@ -1562,6 +1824,38 @@ final class MFilmOverlayView extends View {
             if (!m.shelfNoteWarn) strokeRound(c, 427f - ww / 2f, 96f, 427f + ww / 2f, 124f, 14f, C_AMBER_DIM, 1.5f);
             centered(c, m.shelfNote, 427f, 116f);
         }
+    }
+
+    /** Where each carousel slot's film stands this frame (carP) and the order to draw them, far ones first. */
+    void layoutCarousel() {
+        float pt = prog(tShelf, SHELF_MS);
+        if (pt < 1f) animArea(0f, 48f, W, 296f);
+        float off = shelfOffsetAt(frameNow);
+        for (int k = 0; k < CAR_SLOTS; k++) {
+            carP[k] = (k - 3) + off;
+            carOrder[k] = k;
+        }
+        // far canisters first so nearer ones overlap them (insertion sort, |p| descending)
+        for (int i = 1; i < CAR_SLOTS; i++) {
+            int v = carOrder[i];
+            float key = Math.abs(carP[v]);
+            int j = i - 1;
+            while (j >= 0 && Math.abs(carP[carOrder[j]]) < key) {
+                carOrder[j + 1] = carOrder[j];
+                j--;
+            }
+            carOrder[j + 1] = v;
+        }
+    }
+
+    /** The selected film's brand, name and description (gAlpha and any slide already set on c). */
+    void drawShelfText(Canvas c) {
+        text(17f, C_AMBER, true);
+        tracked(c, m.dShelfBrand, 427f, 318f, 3f, 1);
+        textCond(m.dShelfEmptyFav ? 40f : 48f, m.dShelfEmptyFav ? C_TEXT2 : C_TEXT);
+        fit(c, m.dShelfName, 427f, m.dShelfEmptyFav ? 206f : 364f, 800f, 1);
+        text(20f, C_TEXT2, false);
+        fit(c, m.dShelfDesc, 427f, m.dShelfEmptyFav ? 244f : 392f, 800f, 1);
     }
 
     /** A five-pointed star of outer radius r centred on (cx, cy). */

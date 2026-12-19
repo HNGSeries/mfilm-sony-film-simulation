@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.4-beta";
+    static final String VERSION = "0.1.5-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -216,6 +216,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 + " (-1 OPAQUE, -2 TRANSPARENT, -3 TRANSLUCENT, 1 RGBA_8888, 4 RGB_565) cpu: "
                 + CameraBody.cpuFeatures() + " cores=" + Runtime.getRuntime().availableProcessors());
         logger.info("darkroom engine: " + app.mfilm.sony.dark.FilmDeveloper.nativeState());
+        // the shelf's moving part and the dithering in C; MFILM/JAVAUI.TXT on the card keeps them in Java
+        boolean javaUi = new File(mfilmDir, "JAVAUI.TXT").exists();
+        boolean cUi = !javaUi && NativeUi.OK;
+        Dither.nativeOn = cUi;
+        overlay.nativeShelf = cUi;
+        logger.info("ui engine: " + (javaUi ? "java (MFILM/JAVAUI.TXT)" : NativeUi.STATE));
 
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();
