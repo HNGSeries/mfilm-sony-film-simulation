@@ -198,6 +198,47 @@ void mf_arw2_row(const mf_job *j, const uint8_t *src, uint8_t *pad, int *out) {
     arw2_decode(j->curveHalf, j->rawW, pad, out);
 }
 
+/* ------------------------------------------------------------------ the first reading (FilmDeveloper.develop) */
+
+int mf_small_rows(const mf_job *j, const uint8_t *raw, int n, int sw, int16_t *small) {
+    const int rawW = j->rawW, clip = j->clip;
+    const int *m = j->m;
+    uint8_t *pad = malloc((size_t) rawW + 2);
+    int *row0 = malloc((size_t) rawW * sizeof(int));
+    int *row1 = malloc((size_t) rawW * sizeof(int));
+    if (pad == NULL || row0 == NULL || row1 == NULL) {
+        free(pad);
+        free(row0);
+        free(row1);
+        return -1;
+    }
+    for (int y = 0; y < n; y++) {
+        mf_arw2_row(j, raw + (size_t) y * 2 * rawW, pad, row0);
+        mf_arw2_row(j, raw + (size_t) y * 2 * rawW + rawW, pad, row1);
+        int16_t *s = small + (size_t) y * sw * 3;
+        for (int x = 0; x < sw; x++, s += 3) {
+            int c = j->cropL + x * 8;
+            int r = 0, g = 0, b = 0;
+            for (int k = 0; k < 4; k++, c += 2) {
+                r += row0[c];
+                g += row0[c + 1] + row1[c];
+                b += row1[c + 1];
+            }
+            int rr = j->tabR[r >> 2], gg = j->tabG[g >> 2], bb = j->tabB[b >> 2];
+            int lr = (m[0] * rr + m[1] * gg + m[2] * bb) >> 12;
+            int lg = (m[3] * rr + m[4] * gg + m[5] * bb) >> 12;
+            int lb = (m[6] * rr + m[7] * gg + m[8] * bb) >> 12;
+            s[0] = (int16_t) (lr < 0 ? 0 : (lr > clip ? clip : lr));
+            s[1] = (int16_t) (lg < 0 ? 0 : (lg > clip ? clip : lg));
+            s[2] = (int16_t) (lb < 0 ? 0 : (lb > clip ? clip : lb));
+        }
+    }
+    free(pad);
+    free(row0);
+    free(row1);
+    return 0;
+}
+
 /* ------------------------------------------------------------------ the band (FilmDeveloper.BandTask.run) */
 
 static const int GRAIN_W[9] = {0, 139, 223, 247, 253, 246, 203, 116, 0};

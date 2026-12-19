@@ -44,6 +44,15 @@ final class NativeDev {
 
     static native void jobFree(long job);
 
+    /** A job for the first reading only (free with jobFree): ints = rawW, cropL, clip, m[0..8]. 0 out of memory. */
+    static native long smallNew(int[] ints, int[] curve, short[] tabR, short[] tabG, short[] tabB);
+
+    /**
+     * n rows of the small picture from raw (two raw rows, 2 * rawW bytes, for each) into small from index at;
+     * 0, -1 out of memory, -2 a bad call. Threads may share the job.
+     */
+    static native int smallRun(long job, byte[] raw, int n, int sw, short[] small, int at);
+
     /** 0 when memory runs out. */
     static native long bandNew(long job);
 

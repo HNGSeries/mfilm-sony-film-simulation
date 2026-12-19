@@ -144,6 +144,32 @@ public final class FilmDeveloper {
         }
     }
 
+    /**
+     * Small rows ya..yb of the first reading, decoded in C a few at a time. Only the two raw rows of each sixteen
+     * are read from the card (a seek past the rest, not a buffered stream that reads most of it anyway).
+     */
+    private static void readSmallNative(File arw, ArwInfo fi, long job, int rawW, int cropT, int sw, int ya,
+                                        int yb, short[] small) throws IOException {
+        final int chunk = 16;
+        byte[] buf = new byte[chunk * 2 * rawW];
+        RandomAccessFile raf = new RandomAccessFile(arw, "r");
+        try {
+            for (int y = ya; y < yb; ) {
+                int n = Math.min(chunk, yb - y);
+                for (int k = 0; k < n; k++) {
+                    raf.seek(fi.dataOffset + (long) rawW * (cropT + 16L * (y + k) + 6));
+                    raf.readFully(buf, k * 2 * rawW, 2 * rawW);
+                }
+                int e = NativeDev.smallRun(job, buf, n, sw, small, y * sw * 3);
+                if (e == -1) throw new OutOfMemoryError("native first reading");
+                if (e != 0) throw new IOException("native first reading failed: " + e);
+                y += n;
+            }
+        } finally {
+            raf.close();
+        }
+    }
+
     private static InputStream openRaw(File arw, ArwInfo info) throws IOException {
         InputStream in = new BufferedInputStream(new FileInputStream(arw), 1 << 16);
         skipFully(in, info.dataOffset);
@@ -236,14 +262,32 @@ public final class FilmDeveloper {
             if (w.cancelled()) throw new Cancelled();
             w.progress(STAGE_READING, 0);
         }
-        {
+        // in C when the library is there: the two rows of each sixteen are read here and decoded there
+        long sJob = 0L;
+        if (o.useNative && NativeDev.OK) {
+            int[] sv = new int[12];
+            sv[0] = rawW;
+            sv[1] = cropL;
+            sv[2] = clip;
+            System.arraycopy(m, 0, sv, 3, 9);
+            sJob = NativeDev.smallNew(sv, info.curve, tabR, tabG, tabB);
+            if (sJob == 0L) throw new OutOfMemoryError("native first reading");
+        }
+        final long smallJob = sJob;
+        Future<?>[] sFut = null;
+        try {
             final int parts = Math.min(threads, sh);
             final ArwInfo fi = info;
             Future<?>[] fut = new Future<?>[parts];
+            sFut = fut;
             for (int i = 0; i < parts; i++) {
                 final int ya = sh * i / parts, yb = sh * (i + 1) / parts;
                 Callable<Void> part = new Callable<Void>() {
                     public Void call() throws IOException {
+                        if (smallJob != 0L) {
+                            readSmallNative(arw, fi, smallJob, rawW, cropT, sw, ya, yb, small);
+                            return null;
+                        }
                         Arw2Decoder dec = new Arw2Decoder(rawW, fi.curve);
                         int[] row0 = new int[rawW];
                         int[] row1 = new int[rawW];
@@ -294,6 +338,9 @@ public final class FilmDeveloper {
             if (pool != null) {
                 for (int i = 0; i < parts; i++) await(fut[i]);
             }
+        } finally {
+            // free the C job only once no part can still be inside it (a failed part stops the awaits early)
+            if (sJob != 0L && allFinished(sFut)) NativeDev.jobFree(sJob);
         }
         if (w != null && w.cancelled()) throw new Cancelled();
 
@@ -540,6 +587,25 @@ public final class FilmDeveloper {
     }
 
     /** Waits for a piece of work on the pool; what it threw is thrown here. */
+    /** Waits for every future still running; false if interrupted first (then some may still run). */
+    private static boolean allFinished(Future<?>[] fut) {
+        if (fut == null) return true;
+        for (Future<?> f : fut) {
+            if (f == null || f.isDone()) continue;
+            try {
+                f.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (ExecutionException e) {
+                // its failure was or will be reported by await
+            } catch (java.util.concurrent.CancellationException e) {
+                // never started
+            }
+        }
+        return true;
+    }
+
     private static void await(Future<?> f) throws IOException {
         try {
             f.get();

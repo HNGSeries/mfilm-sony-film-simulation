@@ -76,6 +76,13 @@ void mf_band_free(mf_band *b);
  */
 int mf_band_run(mf_band *b, const uint8_t *raw, int band);
 
+/*
+ * FilmDeveloper's first reading: n rows of the small picture from raw (each made of two raw rows, 2 * rawW
+ * bytes), sw samples a row, three shorts a sample, into small. Uses rawW, cropL, the curve, tabR/G/B, m and
+ * clip of j. 0, or -1 when memory runs out.
+ */
+int mf_small_rows(const mf_job *j, const uint8_t *raw, int n, int sw, int16_t *small);
+
 /* The ARW2 row at src (rawW bytes; reads up to 2 bytes past it from pad, which must be zero). */
 void mf_arw2_row(const mf_job *j, const uint8_t *src, uint8_t *pad, int *out);
 

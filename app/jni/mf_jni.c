@@ -184,6 +184,63 @@ JNIEXPORT void JNICALL Java_app_mfilm_sony_dark_NativeDev_bandTimes(JNIEnv *env,
     (*env)->SetLongArrayRegion(env, ns, 0, 3, t);
 }
 
+/* A job for the first reading only: ints = rawW, cropL, clip, m[0..8]. 0 when memory runs out. */
+JNIEXPORT jlong JNICALL Java_app_mfilm_sony_dark_NativeDev_smallNew(JNIEnv *env, jclass cls, jintArray ints,
+        jintArray curve, jshortArray tabR, jshortArray tabG, jshortArray tabB) {
+    (void) cls;
+    if (ints == NULL || curve == NULL || (*env)->GetArrayLength(env, ints) < 12) return 0;
+    jint v[12];
+    (*env)->GetIntArrayRegion(env, ints, 0, 12, v);
+    mf_job *j = calloc(1, sizeof *j);
+    if (j == NULL) return 0;
+    j->rawW = v[0];
+    j->cropL = v[1];
+    j->clip = v[2];
+    for (int i = 0; i < 9; i++) j->m[i] = v[3 + i];
+    int nCurve = 0;
+    int *c = copy_array(env, curve, 4, &nCurve);
+    if (c == NULL) {
+        job_free(j);
+        return 0;
+    }
+    mf_job_curve(j, c, nCurve);
+    free(c);
+    j->tabR = copy_array(env, tabR, 2, &j->tabLen);
+    j->tabG = copy_array(env, tabG, 2, NULL);
+    j->tabB = copy_array(env, tabB, 2, NULL);
+    if (!j->tabR || !j->tabG || !j->tabB) {
+        job_free(j);
+        return 0;
+    }
+    return (jlong) (intptr_t) j;
+}
+
+/*
+ * n rows of the small picture from raw (2 * rawW bytes each) into small from index at (shorts); 0, -1 when
+ * memory runs out, -2 on a bad call. Several threads may share one job.
+ */
+JNIEXPORT jint JNICALL Java_app_mfilm_sony_dark_NativeDev_smallRun(JNIEnv *env, jclass cls, jlong job,
+        jbyteArray raw, jint n, jint sw, jshortArray small, jint at) {
+    (void) cls;
+    const mf_job *j = (const mf_job *) (intptr_t) job;
+    if (j == NULL || raw == NULL || small == NULL || n <= 0 || sw <= 0 || at < 0
+            || j->cropL + (sw - 1) * 8 + 8 > j->rawW) return -2;
+    size_t rawLen = (size_t) n * 2 * j->rawW, outLen = (size_t) n * sw * 3;
+    if ((size_t) (*env)->GetArrayLength(env, raw) < rawLen
+            || (size_t) (*env)->GetArrayLength(env, small) < (size_t) at + outLen) return -2;
+    uint8_t *r = malloc(rawLen);
+    int16_t *o = malloc(outLen * sizeof(int16_t));
+    int e = -1;
+    if (r != NULL && o != NULL) {
+        (*env)->GetByteArrayRegion(env, raw, 0, (jsize) rawLen, (jbyte *) r);
+        e = mf_small_rows(j, r, n, sw, o);
+        if (e == 0) (*env)->SetShortArrayRegion(env, small, at, (jsize) outLen, o);
+    }
+    free(r);
+    free(o);
+    return e;
+}
+
 /* A short self-check the app logs at start: proves the library loaded and runs ARM code. */
 JNIEXPORT jstring JNICALL Java_app_mfilm_sony_dark_NativeDev_hello(JNIEnv *env, jclass cls) {
     (void) cls;
