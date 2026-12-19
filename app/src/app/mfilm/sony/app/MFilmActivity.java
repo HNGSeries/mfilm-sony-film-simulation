@@ -28,6 +28,7 @@ import app.mfilm.sony.roll.ExposureModel;
 import app.mfilm.sony.roll.Favorites;
 import app.mfilm.sony.roll.FilmCatalog;
 import app.mfilm.sony.roll.KeyMap;
+import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
 
@@ -236,6 +237,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover();
         uiModel.storeState = storeState;
+        // the language: Settings > Language, or (Auto) the one the camera is set to
+        Locale camLocale = cameraLocale();
+        overlay.autoLang = Lang.detect(camLocale);
+        overlay.applyLanguage();
+        logger.info("language: " + overlay.langState() + " | camera locale=" + camLocale + " default="
+                + Locale.getDefault() + localeProps());
         // The full version on bodies already run with this build (CameraBody.TESTED), Beta on the others.
         String shown = body.tested() ? VERSION : VERSION + " Beta";
         uiModel.versionText = shown;
@@ -265,19 +272,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 interruptedSaving = true;
             }
             if (!storeState.recoveryWarnings.isEmpty()) {
-                startBanner = "WARN: " + storeState.recoveryWarnings.get(0);
+                startBanner = Lang.f("WARN: {0}", storeState.recoveryWarnings.get(0));
                 startBannerKind = MFilmOverlayView.BANNER_WARN;
                 startBannerMs = 8000;
             } else {
-                startBanner = "RESUMED ROLL " + storeState.activeRoll.rollId()
-                        + " (" + storeState.activeRoll.shotCount() + "/" + storeState.activeRoll.exposures + ")";
+                startBanner = Lang.f("RESUMED ROLL {0} ({1}/{2})", storeState.activeRoll.rollId(),
+                        storeState.activeRoll.shotCount(), storeState.activeRoll.exposures);
                 startBannerKind = MFilmOverlayView.BANNER_INFO;
                 startBannerMs = 3000;
             }
         } else {
             bootTarget = startHome ? MFilmOverlayView.SCREEN_HOME : MFilmOverlayView.SCREEN_SHELF;
             if (!storeState.recoveryWarnings.isEmpty()) {
-                startBanner = "WARN: " + storeState.recoveryWarnings.get(0);
+                startBanner = Lang.f("WARN: {0}", storeState.recoveryWarnings.get(0));
                 startBannerKind = MFilmOverlayView.BANNER_WARN;
                 startBannerMs = 8000;
             }
@@ -285,7 +292,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (!body.supported() && !"?".equals(body.model)
                 && (startBanner == null || startBannerKind == MFilmOverlayView.BANNER_INFO)) {
             // still runs: the shooting side uses the same firmware calls on every body; colour may be off
-            startBanner = "UNTESTED CAMERA " + body.model.toUpperCase(Locale.US);
+            startBanner = Lang.f("UNTESTED CAMERA {0}", body.model.toUpperCase(Locale.US));
             startBannerKind = MFilmOverlayView.BANNER_WARN;
             startBannerMs = 5000;
         }
@@ -303,6 +310,34 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB batt=" + uiModel.batteryPct + "%");
         logger.flushAtomic();
         redraw();
+    }
+
+    /** The language the camera's own menus are set to, as its Android reports it. */
+    private Locale cameraLocale() {
+        try {
+            Locale l = getResources().getConfiguration().locale;
+            if (l != null) return l;
+        } catch (RuntimeException e) {
+            // falls through
+        }
+        return Locale.getDefault();
+    }
+
+    /** The system's language properties, for the log: how a body reports its language is not known for all. */
+    private static String localeProps() {
+        String[] keys = {"persist.sys.language", "persist.sys.country", "ro.product.locale.language",
+            "ro.product.locale.region", "persist.sys.localevar"};
+        StringBuilder b = new StringBuilder();
+        try {
+            java.lang.reflect.Method get = Class.forName("android.os.SystemProperties").getMethod("get", String.class);
+            for (int i = 0; i < keys.length; i++) {
+                Object v = get.invoke(null, keys[i]);
+                if (v != null && v.toString().length() > 0) b.append(' ').append(keys[i]).append('=').append(v);
+            }
+        } catch (Throwable t) {
+            b.append(" (no system properties: ").append(t.getClass().getSimpleName()).append(')');
+        }
+        return b.toString();
     }
 
     /** The start-up mark has played, or a key cut it short. */
@@ -500,7 +535,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             checkSeq = activeShotSeq;
         }
         reconciling = true;
-        showBanner("CHECKING LAST SHOT", MFilmOverlayView.BANNER_INFO, 10000);
+        showBanner(Lang.t("CHECKING LAST SHOT"), MFilmOverlayView.BANNER_INFO, 10000);
         logger.info("reconcile start roll=" + roll.rollId() + " pre=" + (pre != null)
                 + " after=" + afterDir + "/" + afterFile);
 
@@ -556,10 +591,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 showBanner(res.message, MFilmOverlayView.BANNER_WARN, 6500);
             } catch (IOException e) {
                 logger.info("FAIL recover interrupted shot: " + e);
-                showBanner("SHOT INTERRUPTED - COULD NOT SAVE FRAME: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 8000);
+                showBanner(Lang.f("SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 8000);
             } catch (RuntimeException e) {
                 logger.info("FAIL recover interrupted shot (runtime): " + e);
-                showBanner("SHOT INTERRUPTED - CHECK LAST FRAME", MFilmOverlayView.BANNER_WARN, 8000);
+                showBanner(Lang.t("SHOT INTERRUPTED - CHECK LAST FRAME"), MFilmOverlayView.BANNER_WARN, 8000);
             }
         } else {
             logger.info("WARN " + res.message);
@@ -799,7 +834,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
         if (uiModel.rewinding || uiModel.loading) return;
         if (saving) {
-            showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
+            showBanner(Lang.t("WAIT: SAVING FRAME TO CARD"), MFilmOverlayView.BANNER_WARN, 2000);
             return;
         }
         switch (uiModel.screen) {
@@ -1033,14 +1068,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void toggleFavorite() {
         List<FilmCatalog.Film> films = uiModel.visibleFilms;
         if (films == null || films.isEmpty()) {
-            shelfNote("Pick a film on another shelf first", true);
+            shelfNote(Lang.t("Pick a film on another shelf first"), true);
             return;
         }
         int cur = Math.max(0, Math.min(uiModel.filmCursor, films.size() - 1));
         FilmCatalog.Film film = films.get(cur);
         int res = Favorites.toggle(storeState.favorites, film.key);
         if (res == Favorites.FULL) {
-            shelfNote("Favorites are full (" + Favorites.MAX + "): unstar one first", true);
+            shelfNote(Lang.f("Favorites are full ({0}): unstar one first", Favorites.MAX), true);
             return;
         }
         logger.info("favorite " + (res == Favorites.ADDED ? "+" : "-") + film.key + " -> "
@@ -1052,8 +1087,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             uiModel.filmCursor = Math.max(0, Math.min(cur, uiModel.visibleFilms.size() - 1));
         }
         shelfNote(res == Favorites.ADDED
-                ? film.name + " starred (" + storeState.favorites.size() + " of " + Favorites.MAX + ")"
-                : film.name + " unstarred", false);
+                ? Lang.f("{0} starred ({1} of {2})", film.name, storeState.favorites.size(), Favorites.MAX)
+                : Lang.f("{0} unstarred", film.name), false);
     }
 
     private void shelfNote(String text, boolean warn) {
@@ -1072,8 +1107,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.loading) return;
         refreshSystemTelemetry();
         if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
-            showBanner("CARD LOW (<100 MB): CANNOT START ROLL", MFilmOverlayView.BANNER_WARN, 3000);
-            shelfNote("Card low (<100 MB): cannot start a roll", true);
+            showBanner(Lang.t("CARD LOW (<100 MB): CANNOT START ROLL"), MFilmOverlayView.BANNER_WARN, 3000);
+            shelfNote(Lang.t("Card low (<100 MB): cannot start a roll"), true);
             return;
         }
         if (uiModel.visibleFilms == null || uiModel.visibleFilms.isEmpty()) return;
@@ -1082,7 +1117,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.loadFilm = film;
         uiModel.dLoadName = film.displayName();
         uiModel.dLoadSub = "ISO " + film.iso + " \u00b7 " + film.process + " \u00b7 "
-                + RollStore.EXPOSURE_CHOICES[uiModel.expCursor] + " exposures";
+                + Lang.f("{0} exposures", RollStore.EXPOSURE_CHOICES[uiModel.expCursor]);
         uiModel.shelfNote = null;
         uiModel.loading = true;
         redraw();
@@ -1116,7 +1151,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void loadSelectedRoll() {
         refreshSystemTelemetry();
         if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
-            showBanner("CARD LOW (<100 MB): CANNOT START ROLL", MFilmOverlayView.BANNER_WARN, 3000);
+            showBanner(Lang.t("CARD LOW (<100 MB): CANNOT START ROLL"), MFilmOverlayView.BANNER_WARN, 3000);
             redraw();
             return;
         }
@@ -1135,19 +1170,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             applyFilmIso(film);
             goShooting();
             if (storeState.lastStateWarning != null) {
-                showBanner("LOADED ROLL " + roll.rollId() + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
+                showBanner(Lang.f("LOADED ROLL {0}", roll.rollId()) + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
             } else {
-                showBanner("LOADED ROLL " + roll.rollId() + ": " + film.displayName().toUpperCase(Locale.US),
+                showBanner(Lang.f("LOADED ROLL {0}", roll.rollId()) + ": " + film.displayName().toUpperCase(Locale.US),
                         MFilmOverlayView.BANNER_INFO, 2200);
             }
         } catch (IOException e) {
             logger.info("FAIL startNewRoll: " + e);
             logger.flushAtomic();
-            showBanner("ROLL WRITE FAILED: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+            showBanner(Lang.f("ROLL WRITE FAILED: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 4000);
         } catch (RuntimeException e) {
             logger.info("FAIL startNewRoll (runtime): " + e);
             logger.flushAtomic();
-            showBanner("ROLL LOAD ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+            showBanner(Lang.f("ROLL LOAD ERROR: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 4000);
         }
     }
 
@@ -1207,7 +1242,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
      */
     private void beginRewind() {
         if (saving) {
-            showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
+            showBanner(Lang.t("WAIT: SAVING FRAME TO CARD"), MFilmOverlayView.BANNER_WARN, 2000);
             return;
         }
         if (!hasRoll() || uiModel.rewinding) return;
@@ -1227,7 +1262,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void rewindActiveRoll() {
         if (saving) {
-            showBanner("WAIT: SAVING FRAME TO CARD", MFilmOverlayView.BANNER_WARN, 2000);
+            showBanner(Lang.t("WAIT: SAVING FRAME TO CARD"), MFilmOverlayView.BANNER_WARN, 2000);
             return;
         }
         boolean thenLoad = uiModel.sheetThenLoad;
@@ -1252,19 +1287,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             resetShelfSelection();
             goShelf();
             if (storeState.lastStateWarning != null) {
-                showBanner("REWOUND ROLL " + closedId + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
+                showBanner(Lang.f("REWOUND ROLL {0}", closedId) + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 4000);
             } else {
-                showBanner("REWOUND ROLL " + closedId + " (" + count + " FRAMES) - READY FOR THE DARKROOM",
+                showBanner(Lang.f("REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM", closedId, count),
                         MFilmOverlayView.BANNER_INFO, 3500);
             }
         } catch (IOException e) {
             logger.info("FAIL rewindRoll: " + e);
             logger.flushAtomic();
-            showBanner("REWIND FAILED: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+            showBanner(Lang.f("REWIND FAILED: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 4000);
         } catch (RuntimeException e) {
             logger.info("FAIL rewindRoll (runtime): " + e);
             logger.flushAtomic();
-            showBanner("REWIND ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+            showBanner(Lang.f("REWIND ERROR: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 4000);
         }
     }
 
@@ -1347,6 +1382,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
             if (row == Settings.SOUND && !Settings.on(storeState, row)) sounds.stop();
             if (row == Settings.FLASH) applyFlash();
+            if (row == Settings.LANGUAGE) {
+                overlay.applyLanguage();
+                logger.info("language: " + overlay.langState());
+            }
             saveStateSoon();
             redraw();
         }
@@ -1375,7 +1414,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void cycleHud() {
         Settings.step(storeState, Settings.HUD, 1);
         saveStateSoon();
-        showBanner("VIEWFINDER: " + Settings.valueName(storeState, Settings.HUD).toUpperCase(Locale.US),
+        showBanner(Lang.f("VIEWFINDER: {0}", Lang.up(Settings.valueName(storeState, Settings.HUD))),
                 MFilmOverlayView.BANNER_INFO, 1200);
     }
 
@@ -1435,7 +1474,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private boolean exposureUsable() {
         if (saving) return false;
         if (camera == null || !uiModel.exposureLive) {
-            showBanner(uiModel.demoMode ? "NO CAMERA CONTROL IN DEMO MODE" : "CAMERA NOT READY",
+            showBanner(Lang.t(uiModel.demoMode ? "NO CAMERA CONTROL IN DEMO MODE" : "CAMERA NOT READY"),
                     MFilmOverlayView.BANNER_INFO, 1500);
             return false;
         }
@@ -1450,7 +1489,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("mode -> " + ExposureModel.letter(mode) + (ok ? "" : " FAILED") + " readback="
                 + ExposureModel.letter(uiModel.expMode));
         if (!ok) {
-            showBanner("MODE CHANGE FAILED", MFilmOverlayView.BANNER_WARN, 2000);
+            showBanner(Lang.t("MODE CHANGE FAILED"), MFilmOverlayView.BANNER_WARN, 2000);
             redraw();
             return;
         }
@@ -1520,7 +1559,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
-            showBanner("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)", MFilmOverlayView.BANNER_INFO, 1800);
+            showBanner(Lang.t("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)"), MFilmOverlayView.BANNER_INFO, 1800);
             return;
         }
         uiModel.focusSlot = slot;
@@ -1553,7 +1592,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 break;
             case ExposureModel.SLOT_ISO:
                 if (lockedFilmIso() > 0) {
-                    showBanner("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)", MFilmOverlayView.BANNER_INFO, 1800);
+                    showBanner(Lang.t("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)"), MFilmOverlayView.BANNER_INFO, 1800);
                     return;
                 }
                 camera.stepIso(dir);
@@ -1602,22 +1641,22 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (!bringToShooting()) return;
         if (saving) return;
         if (reconciling) {
-            showBanner("CHECKING LAST SHOT - WAIT", MFilmOverlayView.BANNER_WARN, 1500);
+            showBanner(Lang.t("CHECKING LAST SHOT - WAIT"), MFilmOverlayView.BANNER_WARN, 1500);
             return;
         }
 
         RollLog roll = storeState.activeRoll;
         if (roll.isFull()) {
-            showBanner("ROLL COMPLETE - PRESS ENTER", MFilmOverlayView.BANNER_AMBER, 2500);
+            showBanner(Lang.t("ROLL COMPLETE - PRESS ENTER"), MFilmOverlayView.BANNER_AMBER, 2500);
             return;
         }
         refreshSystemTelemetry();
         if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
-            showBanner("CARD LOW (<100 MB) - CANNOT SHOOT", MFilmOverlayView.BANNER_WARN, 3000);
+            showBanner(Lang.t("CARD LOW (<100 MB) - CANNOT SHOOT"), MFilmOverlayView.BANNER_WARN, 3000);
             return;
         }
         if (camera == null || !camera.isOpen()) {
-            showBanner("CAMERA NOT READY", MFilmOverlayView.BANNER_WARN, 2000);
+            showBanner(Lang.t("CAMERA NOT READY"), MFilmOverlayView.BANNER_WARN, 2000);
             return;
         }
 
@@ -1625,7 +1664,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         // N4: never shoot without a pre-shot DCIM baseline (it decides which file is the new frame).
         final DcimScanner.Snapshot preShotBaseline = dcimBaseline;
         if (preShotBaseline == null && !demo) {
-            showBanner("PREPARING CARD - TRY AGAIN", MFilmOverlayView.BANNER_INFO, 2000);
+            showBanner(Lang.t("PREPARING CARD - TRY AGAIN"), MFilmOverlayView.BANNER_INFO, 2000);
             refreshDcimBaselineAsync();
             return;
         }
@@ -1910,7 +1949,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     logger.info("shot failed (" + elapsedMs + " ms): " + error);
                     clearShotPendingQuiet();
                     logger.flushAtomic();
-                    showBanner(error != null ? error.toUpperCase(Locale.US) : "CAPTURE FAILED",
+                    showBanner(error != null ? error.toUpperCase(Locale.US) : Lang.t("CAPTURE FAILED"),
                             MFilmOverlayView.BANNER_WARN, 3500);
                     redraw();
                     return;
@@ -1933,29 +1972,29 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     }
                     logger.flushAtomic();
                     if (storeState.lastStateWarning != null) {
-                        showBanner("SAVED " + filename + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 3500);
+                        showBanner(Lang.f("SAVED {0}", filename) + " (STATE.TXT WARN)", MFilmOverlayView.BANNER_WARN, 3500);
                     } else if (storeState.activeRoll.isFull()) {
-                        showBanner("ROLL COMPLETE (" + storeState.activeRoll.shotCount()
-                                + "/" + storeState.activeRoll.exposures + ") - PRESS ENTER",
+                        showBanner(Lang.f("ROLL COMPLETE ({0}/{1}) - PRESS ENTER", storeState.activeRoll.shotCount(),
+                                storeState.activeRoll.exposures),
                                 MFilmOverlayView.BANNER_AMBER, 5000);
                     } else if (CameraTime.cameraClockUnset() && !clockWarned) {
                         clockWarned = true;
-                        showBanner("CAMERA CLOCK NOT SET - CHECK DATE/TIME", MFilmOverlayView.BANNER_WARN, 5000);
+                        showBanner(Lang.t("CAMERA CLOCK NOT SET - CHECK DATE/TIME"), MFilmOverlayView.BANNER_WARN, 5000);
                     } else if (jpegOnly) {
-                        showBanner("SAVED " + filename + " (JPEG ONLY! SET RAW+JPG)", MFilmOverlayView.BANNER_WARN, 3000);
+                        showBanner(Lang.f("SAVED {0}", filename) + " (" + Lang.t("JPEG ONLY! SET RAW+JPG") + ")", MFilmOverlayView.BANNER_WARN, 3000);
                     } else {
-                        showBanner("SAVED " + filename, MFilmOverlayView.BANNER_INFO, 1800);
+                        showBanner(Lang.f("SAVED {0}", filename), MFilmOverlayView.BANNER_INFO, 1800);
                     }
                 } catch (IOException e) {
                     logger.info("FAIL recordFrame: " + e);
                     clearShotPendingQuiet();
                     logger.flushAtomic();
-                    showBanner("ROLL LOG WRITE FAILED: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+                    showBanner(Lang.f("ROLL LOG WRITE FAILED: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 4000);
                 } catch (RuntimeException e) {
                     logger.info("FAIL recordFrame (runtime): " + e);
                     clearShotPendingQuiet();
                     logger.flushAtomic();
-                    showBanner("ROLL LOG ERROR: " + e.getMessage(), MFilmOverlayView.BANNER_WARN, 4000);
+                    showBanner(Lang.f("ROLL LOG ERROR: {0}", e.getMessage()), MFilmOverlayView.BANNER_WARN, 4000);
                 }
                 redraw();
             }

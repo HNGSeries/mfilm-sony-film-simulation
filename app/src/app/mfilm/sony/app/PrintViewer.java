@@ -1,6 +1,7 @@
 package app.mfilm.sony.app;
 
 import android.graphics.Bitmap;
+import app.mfilm.sony.roll.Lang;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
@@ -200,7 +201,7 @@ final class PrintViewer {
         File f = files[index];
         m.dPrintLeft = (index + 1) + " / " + files.length;
         m.dPrintMid = rollText + f.getName();
-        m.dPrintRight = zoomIdx == 0 ? "ENTER Zoom" : "Zoom " + ZOOMS[zoomIdx] + "x";
+        m.dPrintRight = zoomIdx == 0 ? Lang.t("ENTER Zoom") : Lang.f("Zoom {0}x", ZOOMS[zoomIdx]);
         String key = want().key();
         if (!key.equals(shown)) {
             int k = zoomIdx == 0 ? cached(index) : -1;
@@ -208,7 +209,7 @@ final class PrintViewer {
                 put(cacheBmp[k], key, false);
             } else {
                 m.printBusy = true;
-                m.dPrintMsg = "Bringing up the print...";
+                m.dPrintMsg = Lang.t("Bringing up the print...");
             }
         }
         // a read that nobody wants any more is told to stop
@@ -260,11 +261,11 @@ final class PrintViewer {
             public void run() {
                 try {
                     render(job, vw, vh, to4);
-                    if (job.bmp == null && job.err == null) job.err = "This print cannot be shown";
+                    if (job.bmp == null && job.err == null) job.err = Lang.t("This print cannot be shown");
                 } catch (OutOfMemoryError e) {
-                    job.err = "Not enough memory to show this print";
+                    job.err = Lang.t("Not enough memory to show this print");
                 } catch (RuntimeException e) {
-                    job.err = "This print cannot be shown";
+                    job.err = Lang.t("This print cannot be shown");
                     job.note = "FAIL " + e;
                 }
                 a.ui.post(new Runnable() {
@@ -304,7 +305,7 @@ final class PrintViewer {
                 // stopped by a later key press that came back to this view: read it again
             } else if (wanted) {
                 m.printBusy = false;
-                m.dPrintMsg = j.err != null ? j.err : "This print cannot be shown";
+                m.dPrintMsg = j.err != null ? j.err : Lang.t("This print cannot be shown");
                 Bitmap old = zoomBmp;
                 zoomBmp = null;
                 m.printBmp = null;

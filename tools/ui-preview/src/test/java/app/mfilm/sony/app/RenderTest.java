@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.os.Looper;
 import android.view.View;
 import app.mfilm.sony.roll.FilmCatalog;
+import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
 import java.io.File;
@@ -576,5 +577,336 @@ public class RenderTest {
                 }
             }
         }
+    }
+
+    /** Texts the language pictures had to shrink ("scale|text"), and the pictures they are in. */
+    final java.util.TreeMap<String, String> langShrunk = new java.util.TreeMap<>();
+
+    /** One screen at rest in language lang (a place in Lang.CODES), saved as out/&lt;name&gt;.png. */
+    MFilmOverlayView langStill(int lang, String name, int screen, Setup s) throws Exception {
+        MFilmOverlayView.UiModel m = model();
+        m.screen = screen;
+        Settings.set(m.storeState, Settings.LANGUAGE, lang + 1);
+        if (s != null) s.on(m);
+        MFilmOverlayView v = view(m, true);
+        MFilmOverlayView.shrunk = new ArrayList<>();      // from the first frame: the cached layers are painted then
+        v.refresh();
+        idle(3000);
+        shot(v);
+        save(shot(v), name);
+        for (String t : MFilmOverlayView.shrunk) {
+            String old = langShrunk.get(t);
+            if (old == null || old.length() < 40) langShrunk.put(t, old == null ? name : old + " " + name);
+        }
+        MFilmOverlayView.shrunk = null;
+        String st = v.langState();
+        org.junit.Assert.assertTrue(st, st.startsWith(Lang.CODES[lang] + " (") && !st.contains("English"));
+        return v;
+    }
+
+    /**
+     * Every screen in every language the app carries (-Dlang=th,ja for some of them), as out/&lt;code&gt;/*.png:
+     * to read for a text that runs out of its room, is shrunk too far, or has a letter the font lacks.
+     * Settings is drawn once for each of its rows, so every help text is seen.
+     */
+    @Test
+    public void languages() throws Exception {
+        String only = System.getProperty("lang", "");
+        File base = out;
+        File assets = new File(System.getProperty("assetDir", "../../app/assets"));
+        int[] size = new int[2];
+        int[] px = print(size);
+        float sc = Math.min(340f / size[0], 227f / size[1]);
+        int pw = Math.round(size[0] * sc * W / 854f), ph = Math.round(size[1] * sc * H / 480f);
+        float fs = Math.min(854f / size[0], 480f / size[1]);
+        int fw = Math.round(size[0] * fs * W / 854f), fh = Math.round(size[1] * fs * H / 480f);
+        for (int li = 1; li < Lang.CODES.length; li++) {
+            if (only.length() > 0 && !("," + only + ",").contains("," + Lang.CODES[li] + ",")) continue;
+            final int lang = li;
+            out = new File(base, Lang.CODES[li]);
+            int n;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(new File(assets, "lang/" + Lang.CODES[li] + ".txt"))) {
+                n = Lang.load(li, in);
+            }
+            System.out.println("LANG " + Lang.CODES[li] + " " + n + " texts");
+            langShrunk.clear();
+
+            langStill(lang, "home", MFilmOverlayView.SCREEN_HOME, null);
+            langStill(lang, "home-nofilm", MFilmOverlayView.SCREEN_HOME, m -> m.storeState.activeRoll = null);
+            langStill(lang, "home-full", MFilmOverlayView.SCREEN_HOME, m -> m.storeState.activeRoll = roll(12, "portra400", 36, false));
+            langStill(lang, "home-last", MFilmOverlayView.SCREEN_HOME, m -> {
+                m.storeState.activeRoll = roll(12, "portra400", 34, false);
+                m.homeCursor = 3;
+                m.jpegOnly = true;
+            });
+            for (int g = 0; g < 5; g++) {
+                final int group = g;
+                langStill(lang, "shelf-" + g, MFilmOverlayView.SCREEN_SHELF, m -> {
+                    m.groupIndex = group;
+                    m.visibleFilms = group == 0 ? app.mfilm.sony.roll.Favorites.films(m.storeState.favorites)
+                            : FilmCatalog.forGroup(group - 1);
+                    m.filmCursor = Math.min(group, m.visibleFilms.size() - 1);
+                    if (group == 1) m.shelfNote = Lang.f("{0} starred ({1} of {2})", "HP5 Plus 400", 3, 5);
+                    if (group == 2) {
+                        m.shelfNote = Lang.f("Favorites are full ({0}): unstar one first", 5);
+                        m.shelfNoteWarn = true;
+                    }
+                    if (group == 3) m.shelfNote = Lang.f("{0} unstarred", "Kodak Portra 400");
+                    if (group == 4) m.shelfNote = Lang.t("Card low (<100 MB): cannot start a roll");
+                });
+            }
+            langStill(lang, "shelf-fav-empty", MFilmOverlayView.SCREEN_SHELF, m -> {
+                m.storeState.favorites.clear();
+                m.groupIndex = 0;
+                m.visibleFilms = new ArrayList<>();
+                m.shelfNote = Lang.t("Pick a film on another shelf first");
+            });
+            langStill(lang, "roll", MFilmOverlayView.SCREEN_ROLL, null);
+            langStill(lang, "roll-jpeg", MFilmOverlayView.SCREEN_ROLL, m -> m.jpegOnly = true);
+            langStill(lang, "roll-sheet", MFilmOverlayView.SCREEN_ROLL, m -> m.sheetOpen = true);
+            langStill(lang, "roll-sheet-full", MFilmOverlayView.SCREEN_ROLL, m -> {
+                m.storeState.activeRoll = roll(12, "portra400", 36, false);
+                m.sheetOpen = true;
+                m.sheetThenLoad = true;
+            });
+            langStill(lang, "roll-none", MFilmOverlayView.SCREEN_ROLL, m -> m.storeState.activeRoll = null);
+            for (int row = 0; row < Settings.ROWS; row++) {
+                final int r = row;
+                langStill(lang, String.format("settings-%02d", row), MFilmOverlayView.SCREEN_SETTINGS, m -> {
+                    m.settingsCursor = r;
+                    m.settingsTop = Math.max(0, Math.min(r - 3, Settings.ROWS - MFilmOverlayView.SETTINGS_VISIBLE));
+                    m.uiPerf = "UI 38 fps · 11 ms";
+                    // the other choice of each row in half of the pictures
+                    if (r % 2 == 1) for (int k = 0; k < Settings.ROWS; k++) {
+                        if (k != Settings.LANGUAGE && k != Settings.SCREEN && Settings.CHOICES[k] != null
+                                && Settings.CHOICES[k].length > 1) Settings.set(m.storeState, k, 1);
+                    }
+                });
+            }
+            for (int i = 0; i < 5; i++) {
+                final int style = i;
+                langStill(lang, "hud-" + i, MFilmOverlayView.SCREEN_SHOOTING, m -> {
+                    Settings.set(m.storeState, Settings.HUD, style);
+                    m.expPill = style == Settings.HUD_OFF;
+                    m.flashMode = "on";
+                    m.flashUp = true;
+                    if (style == 1) {
+                        m.bannerText = Lang.f("REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM", "012", 36);
+                    } else if (style == 2) {
+                        m.bannerText = Lang.t("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)");
+                        m.bannerKind = MFilmOverlayView.BANNER_WARN;
+                    } else if (style == 3) {
+                        m.bannerText = Lang.f("{0}: NOT SET BY HAND IN {1}", Lang.t("SHUTTER"), "A");
+                    } else if (style == 4) {
+                        m.bannerText = Lang.f("SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}", "DSC05541.ARW");
+                        m.bannerKind = MFilmOverlayView.BANNER_WARN;
+                    }
+                });
+            }
+            langStill(lang, "hud-saving", MFilmOverlayView.SCREEN_SHOOTING, m -> m.saving = true);
+            langStill(lang, "hud-full", MFilmOverlayView.SCREEN_SHOOTING, m -> m.storeState.activeRoll = roll(12, "portra400", 36, false));
+            langStill(lang, "hud-cardlow", MFilmOverlayView.SCREEN_SHOOTING, m -> m.cardFreeMb = 50);
+            langStill(lang, "hud-jpeg", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+                m.jpegOnly = true;
+                m.clockUnset = true;
+            });
+            langStill(lang, "hud-demo", MFilmOverlayView.SCREEN_SHOOTING, m -> m.demoMode = true);
+            String[] banners = {
+                Lang.f("SAVED {0}", "DSC05541.ARW") + " (" + Lang.t("JPEG ONLY! SET RAW+JPG") + ")",
+                Lang.t("CAMERA CLOCK NOT SET - CHECK DATE/TIME"),
+                Lang.f("ROLL COMPLETE ({0}/{1}) - PRESS ENTER", 36, 36),
+                Lang.t("CARD LOW (<100 MB) - CANNOT SHOOT"),
+                Lang.t("NO CAMERA CONTROL IN DEMO MODE"),
+                Lang.t("WAIT: SAVING FRAME TO CARD"),
+                Lang.f("RESUMED ROLL {0} ({1}/{2})", "012", 14, 36),
+                Lang.t("APERTURE: SET ON THE LENS"),
+                Lang.f("VIEWFINDER: {0}", Lang.up(Lang.t("Rangefinder"))),
+                Lang.t("CHECKING LAST SHOT - WAIT"),
+                Lang.t("SHOT INTERRUPTED - CHECK LAST FRAME"),
+                Lang.f("LOADED ROLL {0}", "013"),
+                Lang.f("MODE: {0}", Lang.t("MANUAL")),
+                Lang.t("PREPARING CARD - TRY AGAIN"),
+                Lang.t("CARD LOW (<100 MB): CANNOT START ROLL"),
+            };
+            for (int i = 0; i < banners.length; i++) {
+                final String b = banners[i];
+                final int k = i;
+                langStill(lang, String.format("banner-%02d", i), MFilmOverlayView.SCREEN_SHOOTING, m -> {
+                    m.bannerText = b;
+                    m.bannerKind = k % 2 == 0 ? MFilmOverlayView.BANNER_INFO : MFilmOverlayView.BANNER_WARN;
+                    Settings.set(m.storeState, Settings.HUD, Settings.HUD_CLEAN);
+                });
+            }
+
+            // the darkroom, with its texts made as DarkroomController makes them
+            java.util.function.Supplier<ArrayList<MFilmOverlayView.DarkRoll>> rolls = () -> {
+                ArrayList<MFilmOverlayView.DarkRoll> l = darkRolls();
+                for (MFilmOverlayView.DarkRoll d : l) {
+                    d.label = Lang.f("ROLL {0}", d.roll.rollId());
+                    int shots = d.roll.frames.size();
+                    d.meta = Lang.f("{0} frames", shots) + " · 2026-12-11";
+                    d.status = d.statusKind == 0 ? Lang.t("TO DEVELOP")
+                            : (d.statusKind == 1 ? Lang.f("{0}/{1} PRINTS", d.prints, shots) : Lang.t("DEVELOPED"));
+                }
+                MFilmOverlayView.DarkRoll in = new MFilmOverlayView.DarkRoll();
+                in.roll = roll(12, "portra400", 14, false);
+                in.film = FilmCatalog.byKey("portra400");
+                in.label = Lang.f("ROLL {0}", "012") + " · " + Lang.t("IN THE CAMERA");
+                in.name = in.film.name;
+                in.meta = Lang.f("{0} of {1} frames shot", 14, 36);
+                in.status = Lang.t("REWIND");
+                in.statusKind = 4;
+                l.add(0, in);
+                l.get(3).status = Lang.t("NO RAW");
+                l.get(3).statusKind = 3;
+                return l;
+            };
+            String[] subs = {
+                Lang.f("{0} rolls to develop", 4),
+                Lang.f("Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more", "010", 24),
+                Lang.f("Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more", "012", 14, 36),
+                Lang.f("ENTER rewinds Roll {0} so it can be developed", "012"),
+                Lang.f("Roll {0} was shot as JPEG only: there is no RAW to develop", "009"),
+                Lang.f("The card is almost full: free {0} MB to develop a roll", 420),
+                Lang.t("The roll cannot be rewound just now: try again in a moment"),
+                Lang.f("No prints of Roll {0} yet: ENTER develops it", "011"),
+                Lang.t("The battery is too low to develop a roll"),
+                Lang.t("Every finished roll is developed"),
+            };
+            for (int i = 0; i < subs.length; i++) {
+                final String sub = subs[i];
+                final int k = i;
+                langStill(lang, String.format("dark-%02d", i), MFilmOverlayView.SCREEN_DARK, m -> {
+                    m.darkRolls = rolls.get();
+                    m.darkCursor = k % 4;
+                    m.dDarkSub = sub;
+                });
+            }
+            langStill(lang, "dark-empty", MFilmOverlayView.SCREEN_DARK, m -> {
+                m.darkRolls = new ArrayList<>();
+                m.dDarkSub = Lang.t("Develop a finished roll into prints, here in the camera");
+            });
+            {
+                MFilmOverlayView.UiModel m = model();
+                m.screen = MFilmOverlayView.SCREEN_DARK;
+                Settings.set(m.storeState, Settings.LANGUAGE, lang + 1);
+                m.darkRolls = rolls.get();
+                m.dDarkSub = Lang.f("Rewinding Roll {0}...", "012");
+                MFilmOverlayView v = view(m, true);
+                v.refresh();
+                idle(1500);
+                shot(v);
+                m.rewinding = true;
+                v.refresh();
+                shot(v);
+                idle(500);
+                save(shot(v), "dark-rewind");
+            }
+            String title = Lang.f("DEVELOPING ROLL {0}", "011") + " · KODAK PORTRA 400";
+            langStill(lang, "develop", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+                m.dDevTitle = title;
+                m.dDevFrame = Lang.f("Frame {0} of {1}", 7, 36);
+                m.dDevStage = Lang.t("In the developer") + " · " + Lang.f("about {0} min left", 16);
+                m.devPermille = 185;
+                m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, true, true);
+            });
+            langStill(lang, "develop-read", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+                m.dDevTitle = title;
+                m.dDevFrame = Lang.f("Frame {0} of {1}", 36, 36);
+                m.dDevStage = Lang.t("Reading the negative") + " · " + Lang.t("about a minute left");
+                m.devPermille = 985;
+                m.devStopping = true;
+            });
+            langStill(lang, "develop-mix", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+                m.dDevTitle = title;
+                m.dDevFrame = Lang.f("Roll {0}", "011");
+                m.dDevStage = Lang.t("Mixing the chemistry");
+            });
+            langStill(lang, "develop-done", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+                m.dDevTitle = title;
+                m.dDevFrame = Lang.f("{0} prints", 36);
+                m.dDevStage = Lang.f("In {0} on the card", "MFILM/ROLL011") + " · " + Lang.f("{0} failed (see MFILM.LOG)", 2);
+                m.devPermille = 1000;
+                m.devDone = true;
+                m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, false, true);
+            });
+            langStill(lang, "develop-stopped", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+                m.dDevTitle = title;
+                m.dDevFrame = Lang.t("Stopped");
+                m.dDevStage = Lang.f("{0} of {1} prints so far · develop the roll again for the rest", 20, 36);
+                m.devPermille = 560;
+                m.devDone = true;
+            });
+            langStill(lang, "develop-error", MFilmOverlayView.SCREEN_DEVELOP, m -> {
+                m.dDevTitle = title;
+                m.dDevFrame = Lang.t("Stopped");
+                m.dDevStage = Lang.t("No colour table for this film in the app") + " · "
+                        + Lang.f("{0} of {1} prints are on the card", 20, 36);
+                m.devPermille = 560;
+                m.devDone = true;
+                m.devError = true;
+            });
+            langStill(lang, "print", MFilmOverlayView.SCREEN_PRINTS, m -> {
+                m.printBmp = Dither.picture(px, size[0], size[1], fw, fh, false, true);
+                m.dPrintLeft = "7 / 36";
+                m.dPrintMid = Lang.f("Roll {0}", "011") + " · Kodak Portra 400 · R011_F07.JPG";
+                m.dPrintRight = Lang.t("ENTER Zoom");
+            });
+            langStill(lang, "print-busy", MFilmOverlayView.SCREEN_PRINTS, m -> {
+                m.printBusy = true;
+                m.dPrintMsg = Lang.t("Bringing up the print...");
+                m.dPrintLeft = "7 / 36";
+                m.dPrintRight = Lang.f("Zoom {0}x", 2);
+            });
+            langStill(lang, "print-nomem", MFilmOverlayView.SCREEN_PRINTS, m -> {
+                m.dPrintMsg = Lang.t("Not enough memory to show this print");
+                m.dPrintLeft = "7 / 36";
+            });
+            langStill(lang, "support", MFilmOverlayView.SCREEN_SUPPORT, null);
+            {
+                MFilmOverlayView.UiModel m = model();
+                m.storeState.activeRoll = null;
+                m.screen = MFilmOverlayView.SCREEN_SHELF;
+                Settings.set(m.storeState, Settings.LANGUAGE, lang + 1);
+                MFilmOverlayView v = view(m, true);
+                v.refresh();
+                idle(1500);
+                shot(v);
+                m.loading = true;
+                m.loadFilm = FilmCatalog.byKey("portra400");
+                m.dLoadName = "KODAK Portra 400";
+                m.dLoadSub = "ISO 400 \u00b7 C-41 \u00b7 " + Lang.f("{0} exposures", 36);
+                v.refresh();
+                shot(v);
+                String[] at = {"load-1", "load-2", "load-3", "load-4", "load-5"};
+                int[] wait = {250, 550, 300, 300, 500};
+                for (int i = 0; i < at.length; i++) {
+                    idle(wait[i]);
+                    save(shot(v), at[i]);
+                }
+            }
+            {
+                MFilmOverlayView.UiModel m = model();
+                m.screen = MFilmOverlayView.SCREEN_ROLL;
+                Settings.set(m.storeState, Settings.LANGUAGE, lang + 1);
+                MFilmOverlayView v = view(m, true);
+                v.refresh();
+                idle(1500);
+                shot(v);
+                m.rewinding = true;
+                v.refresh();
+                shot(v);
+                idle(700);
+                save(shot(v), "rewind-1");
+                idle(900);
+                save(shot(v), "rewind-2");
+            }
+            // the smallest first: under about 0.8 a text reads as cramped and wants a shorter translation
+            for (java.util.Map.Entry<String, String> e : langShrunk.entrySet()) {
+                System.out.println("SHRUNK " + Lang.CODES[li] + " " + e.getKey().replace("\n", " / ") + "   [" + e.getValue() + "]");
+            }
+        }
+        out = base;
+        Lang.useEnglish();
     }
 }

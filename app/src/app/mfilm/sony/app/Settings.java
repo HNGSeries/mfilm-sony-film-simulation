@@ -1,6 +1,7 @@
 package app.mfilm.sony.app;
 
 import app.mfilm.sony.roll.KeyMap;
+import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollStore;
 
 /**
@@ -31,11 +32,12 @@ final class Settings {
     static final int KEY_C3 = 19;
     static final int KEY_AEL = 20;
     static final int KEY_FN = 21;
-    static final int STORAGE = 22;      // information rows from here
-    static final int MEMORY = 23;
-    static final int ABOUT = 24;
-    static final int SUPPORT = 25;      // ENTER on it (or on About) opens the donation code
-    static final int ROWS = 26;
+    static final int LANGUAGE = 22;     // Auto (the camera's language) or one of Lang.CODES
+    static final int STORAGE = 23;      // information rows from here
+    static final int MEMORY = 24;
+    static final int ABOUT = 25;
+    static final int SUPPORT = 26;      // ENTER on it (or on About) opens the donation code
+    static final int ROWS = 27;
 
     static final int HUD_CLASSIC = 0;
     static final int HUD_MINIMAL = 1;
@@ -51,11 +53,12 @@ final class Settings {
         "Viewfinder", "Focusing screen", "Battery in viewfinder", "Shooting mode", "Film ISO", "Flash", "Film mode",
         "Sounds", "Print size", "Date stamp", "Grain", "Start screen", "Boot animation", "Motion",
         "Screen colour", "Second dial", "Third dial", "C1 button", "C2 button", "C3 button", "AEL button",
-        "Fn button", "Storage quality", "Memory & card", "About", "Support M-Film"
+        "Fn button", "Language", "Storage quality", "Memory & card", "About", "Support M-Film"
     };
     private static final String[] NAMES = {
         "hud", "focus", "batt", null, "isoLock", "flashFire", "filmMode", "sound", "printSize", "stamp", "grain", "start",
         "boot", "motion", "screen", "dial2", "dial3", "keyC1", "keyC2", "keyC3", "keyAel", "keyFn",
+        "lang",
         null, null, null, null
     };
     // Film mode is Basic and the print size Small unless the photographer says otherwise.
@@ -65,9 +68,18 @@ final class Settings {
         0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0,
         KeyMap.DIAL_SELECTED, KeyMap.DIAL_SELECTED, KeyMap.BTN_ISO, KeyMap.BTN_EV, KeyMap.BTN_MODE,
         KeyMap.BTN_OFF, KeyMap.BTN_NEXT,
+        0,
         0, 0, 0, 0
     };
     private static final String[] ON_OFF = {"Off", "On"};
+    /** "Auto", then every language by its own name (never translated). The pref is the place in this list. */
+    private static final String[] LANG_CHOICES = new String[Lang.NAMES.length + 1];
+
+    static {
+        LANG_CHOICES[0] = "Auto";
+        System.arraycopy(Lang.NAMES, 0, LANG_CHOICES, 1, Lang.NAMES.length);
+    }
+
     static final String[][] CHOICES = {
         {"Classic", "Minimal", "Rangefinder", "Clean", "Off"},
         {"Off", "Split image", "Grid", "Crosshair"},
@@ -87,6 +99,7 @@ final class Settings {
         KeyMap.DIAL_CHOICES, KeyMap.DIAL_CHOICES,
         KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES,
         KeyMap.BUTTON_CHOICES,
+        LANG_CHOICES,
         null, null, null, null
     };
     /** Two lines of help for the panel beside the list. */
@@ -113,11 +126,24 @@ final class Settings {
         {"While shooting: select a value for", "the dials, or a shooting job."},
         {"While shooting: select a value for", "the dials, or a shooting job."},
         {"While shooting: select a value for", "the dials. The camera may keep Fn."},
+        {"Auto: the language the camera is", "set to. Or choose one here."},
         {"Set by the camera. M-Film needs", "RAW or RAW+JPEG to develop a roll."},
         {"Java heap in use and free space", "on the memory card."},
         {"M-Film for Sony cameras, free and", "open source. ENTER: coffee, socials."},
         {"ENTER: a code to scan for a coffee,", "and where to follow M-Film."},
     };
+
+    /** Each row's help as one text, its two lines joined by a line break: the text a language file translates. */
+    private static final String[] HELP_TEXT = new String[ROWS];
+
+    static {
+        for (int i = 0; i < ROWS; i++) HELP_TEXT[i] = HELP[i][0] + "\n" + HELP[i][1];
+    }
+
+    /** The help for a row in the current language: two lines with a line break between them. */
+    static String help(int row) {
+        return Lang.t(HELP_TEXT[row]);
+    }
 
     /** The rows the list shows, in order: the custom control rows are left out on a body without those controls. */
     private static int[] shown = allRows(true);
@@ -180,8 +206,19 @@ final class Settings {
         set(st, row, get(st, row) + dir);
     }
 
+    /** The row's value as the photographer reads it, in the current language. */
     static String valueName(RollStore.State st, int row) {
-        return CHOICES[row][get(st, row)];
+        int v = get(st, row);
+        if (row == LANGUAGE) {
+            // a language is always named in its own words; Auto says which one it found
+            return v == 0 ? Lang.t("Auto") + " \u00b7 " + Lang.NAMES[Lang.current()] : CHOICES[row][v];
+        }
+        return Lang.t(CHOICES[row][v]);
+    }
+
+    /** The language Settings asks for: a place in Lang.CODES, or -1 for the camera's own (Auto). */
+    static int language(RollStore.State st) {
+        return get(st, LANGUAGE) - 1;
     }
 
     static boolean on(RollStore.State st, int row) {

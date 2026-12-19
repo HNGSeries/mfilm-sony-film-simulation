@@ -8,6 +8,7 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
+import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
 
 /**
@@ -42,6 +43,9 @@ final class ScenePainter {
     private final char[] keyMovie = "MOVIE".toCharArray();
     private final char[] keyArrows = {'◄', '►'};
     private final char[] keyUpDown = {'▲', '▼'};
+    private final char[][] rowKeys = new char[5][];
+    private final String[] rowLabels = new String[5];
+    private int rowN;
 
     ScenePainter(MFilmOverlayView view, MFilmOverlayView.UiModel model) {
         v = view;
@@ -143,7 +147,7 @@ final class ScenePainter {
         v.dirtyFull = true;
         float wind = rewindWind();
         v.text(16f, MFilmOverlayView.C_AMBER, true);
-        v.tracked(c, "REWINDING", 420f, 104f, 4f, 0);
+        v.tracked(c, Lang.t("REWINDING"), 420f, 104f, 4f, 0, 406f);
         v.textCond(42f, MFilmOverlayView.C_TEXT);
         v.fit(c, m.dRollName, 420f, 148f, 406f, 0);
         v.text(20f, MFilmOverlayView.C_TEXT2, false);
@@ -173,7 +177,7 @@ final class ScenePainter {
             v.drawCanister(c, canX, floor, u, m.dRollFilm, false, 0);
         }
         v.text(18f, MFilmOverlayView.C_TEXT3, false);
-        c.drawText(p < 0.9f ? "Winding the film back into its cartridge" : "Rewound", 420f, 416f, v.tp);
+        v.fit(c, Lang.t(p < 0.9f ? "Winding the film back into its cartridge" : "Rewound"), 420f, 416f, 406f, 0);
     }
 
     // ------------------------------------------------------------ DARKROOM: the rolls
@@ -184,24 +188,24 @@ final class ScenePainter {
             c.drawColor(v.cBg);
             v.drawTopBar(c, "DARKROOM");
             v.text(32f, MFilmOverlayView.C_TEXT, true);
-            c.drawText("Darkroom", 24f, 92f, v.tp);
+            v.fit(c, Lang.t("Darkroom"), 24f, 92f, 560f, 0);
             v.text(18f, MFilmOverlayView.C_TEXT3, false);
             v.fit(c, m.dDarkSub, 24f, 122f, 800f, 0);
             v.line(c, 0f, 434f, 854f, 434f, MFilmOverlayView.C_LINE, 1f);
-            float x = 24f;
-            x = hint(c, keyUpDown, "Roll", x);
-            x = hint(c, keyCtr, "Develop", x);
-            x = hint(c, keyPlay, "Prints", x);
-            x = hint(c, keyMovie, "Develop again", x);
-            hint(c, keyTrash, "Back", x);
+            hint(keyUpDown, "Roll");
+            hint(keyCtr, "Develop");
+            hint(keyPlay, "Prints");
+            hint(keyMovie, "Develop again");
+            hint(keyTrash, "Back");
+            hintRow(c);
         }
         if (!v.fgPart()) return;
         if (n == 0) {
             v.text(24f, MFilmOverlayView.C_TEXT2, true);
-            v.centered(c, m.darkRolls == null ? "Reading the rolls..." : "No finished rolls yet", 427f, 252f);
+            v.fit(c, Lang.t(m.darkRolls == null ? "Reading the rolls..." : "No finished rolls yet"), 427f, 252f, 800f, 1);
             if (m.darkRolls != null) {
                 v.text(18f, MFilmOverlayView.C_TEXT3, false);
-                v.centered(c, "Shoot a roll and rewind it, then develop it here.", 427f, 284f);
+                v.fit(c, Lang.t("Shoot a roll and rewind it, then develop it here."), 427f, 284f, 800f, 1);
             }
             return;
         }
@@ -217,14 +221,14 @@ final class ScenePainter {
                 v.drawCanister(c, 62f, y + 61f, 28f, d.film, false, 0);
             }
             v.text(15f, MFilmOverlayView.C_AMBER, true);
-            v.tracked(c, d.label, 98f, y + 24f, 2.5f, 0);
+            v.tracked(c, d.label, 98f, y + 24f, 2.5f, 0, 246f);
             v.textCond(28f, MFilmOverlayView.C_TEXT);
             v.fit(c, d.name, 98f, y + 52f, 240f, 0);
             v.text(18f, MFilmOverlayView.C_TEXT2, false);
             v.fit(c, d.meta, 352f, y + 39f, 280f, 0);
             v.text(16f, d.statusKind == 0 || d.statusKind == DarkroomController.IN_CAMERA ? MFilmOverlayView.C_AMBER
                     : (d.statusKind == 3 ? MFilmOverlayView.C_RED : MFilmOverlayView.C_TEXT2), true);
-            v.tracked(c, d.status, 808f, y + 38f, 1.5f, 2);
+            v.tracked(c, d.status, 808f, y + 38f, 1.5f, 2, 166f);
         }
         // scroll marks
         if (top > 0) v.triangle(c, 842f, 150f, 10f, '▲', MFilmOverlayView.C_TEXT3);
@@ -232,11 +236,16 @@ final class ScenePainter {
         if (m.rewinding) drawDarkRewind(c);
     }
 
-    private float hint(Canvas c, char[] key, String label, float x) {
-        x = v.drawKeycap(c, key, x, 463f) + 8f;
-        v.text(18f, MFilmOverlayView.C_TEXT2, false);
-        c.drawText(label, x, 463f, v.tp);
-        return x + v.tp.measureText(label) + 22f;
+    /** Adds a key and what it does (in the current language) to the row of hints that hintRow then draws. */
+    private void hint(char[] key, String label) {
+        if (rowN >= rowKeys.length) return;
+        rowKeys[rowN] = key;
+        rowLabels[rowN++] = Lang.t(label);
+    }
+
+    private void hintRow(Canvas c) {
+        v.drawHintRow(c, rowKeys, rowLabels, rowN);
+        rowN = 0;
     }
 
     /** Device-pixel area of the safelight's glow, for dithering once the static layer is painted. */
@@ -262,7 +271,7 @@ final class ScenePainter {
             float fr = c01(m.devPermille / 1000f);
             if (fr > 0f) v.roundRect(c, 327f, 252f, 327f + 200f * fr, 256f, 2f, 0xFF551408);
             v.text(15f, 0xFF3A0C06, false);
-            v.centered(c, "ENTER: screen off  \u00b7  any other key: screen on", 427f, 292f);
+            v.fit(c, Lang.t("ENTER: screen off  \u00b7  any other key: screen on"), 427f, 292f, 800f, 1);
             return;
         }
         v.text(15f, C_SAFE_RED, true);
@@ -281,33 +290,32 @@ final class ScenePainter {
             c.drawBitmap(b, null, dst, pic);
         } else {
             v.text(18f, 0xFF7A2A20, false);
-            v.centered(c, m.devDone ? "" : "The picture comes up here", 427f, 196f);
+            v.fit(c, m.devDone ? "" : Lang.t("The picture comes up here"), 427f, 196f, 340f, 1);
         }
         // a word for the desktop darkroom, which does in seconds what the camera does in minutes
         v.text(13f, C_SAFE_RED, true);
-        v.tracked(c, "WANT IT FASTER?", 628f, 92f, 2f, 0);
+        v.tracked(c, Lang.t("WANT IT FASTER?"), 628f, 92f, 2f, 0, 206f);
         v.text(16f, MFilmOverlayView.C_TEXT2, false);
-        c.drawText("Darkrooms on your computer", 628f, 118f, v.tp);
-        c.drawText("develops a whole roll in", 628f, 140f, v.tp);
-        c.drawText("seconds, from this card.", 628f, 162f, v.tp);
+        v.fitLines(c, Lang.t("Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card."),
+                628f, 118f, 22f, 206f);
         v.text(17f, MFilmOverlayView.C_TEXT, true);
         c.drawText("mfilm.app/darkrooms", 628f, 196f, v.tp);
 
         v.textCond(44f, MFilmOverlayView.C_TEXT);
-        v.centered(c, m.dDevFrame, 427f, 366f);
+        v.fit(c, m.dDevFrame, 427f, 366f, 800f, 1);
         v.text(18f, m.devError ? C_SAFE_RED : MFilmOverlayView.C_TEXT2, m.devError);
         v.fit(c, m.dDevStage, 427f, 394f, 800f, 1);
         v.roundRect(c, 227f, 408f, 627f, 416f, 4f, 0xFF3A0C08);
         float f = c01(m.devPermille / 1000f);
         if (f > 0f) v.roundRect(c, 227f, 408f, 227f + 400f * f, 416f, 4f, C_SAFE_RED);
-        float x = 24f;
         if (m.devDone) {
-            x = hint(c, keyCtr, "See the prints", x);
-            hint(c, keyTrash, "Back", x);
+            hint(keyCtr, "See the prints");
+            hint(keyTrash, "Back");
         } else {
-            x = hint(c, keyTrash, m.devStopping ? "Stopping after this frame" : "Stop after this frame", x);
-            hint(c, keyCtr, "Dim the screen (saves battery)", x);
+            hint(keyTrash, m.devStopping ? "Stopping after this frame" : "Stop after this frame");
+            hint(keyCtr, "Dim the screen (saves battery)");
         }
+        hintRow(c);
     }
 
     // ------------------------------------------------------------ LOADING A ROLL
@@ -408,7 +416,7 @@ final class ScenePainter {
         v.roundRect(c, 150f, 136f, 704f, 396f, 16f, MFilmOverlayView.C_PANEL);
         v.strokeRound(c, 150f, 136f, 704f, 396f, 16f, MFilmOverlayView.C_LINE_STRONG, 1.5f);
         v.text(16f, MFilmOverlayView.C_AMBER, true);
-        v.tracked(c, "REWINDING", 427f, 172f, 4f, 1);
+        v.tracked(c, Lang.t("REWINDING"), 427f, 172f, 4f, 1, 500f);
         v.textCond(30f, MFilmOverlayView.C_TEXT);
         v.fit(c, m.dRollLabel + " \u00b7 " + m.dRollName, 427f, 208f, 500f, 1);
 
@@ -434,7 +442,7 @@ final class ScenePainter {
             v.drawCanister(c, canX, floor, u, m.dRollFilm, false, 0);
         }
         v.text(18f, MFilmOverlayView.C_TEXT3, false);
-        v.centered(c, p < 0.92f ? "Winding the film back into its cartridge" : "Rewound", 427f, 380f);
+        v.fit(c, Lang.t(p < 0.92f ? "Winding the film back into its cartridge" : "Rewound"), 427f, 380f, 520f, 1);
     }
 
     void drawLoad(Canvas c) {
@@ -443,11 +451,11 @@ final class ScenePainter {
         float ms = p * LOAD_MS;
         v.rectFill(c, 0f, 47f, 854f, 480f, v.cBg);
         v.text(16f, MFilmOverlayView.C_AMBER, true);
-        v.tracked(c, "LOADING", 427f, 92f, 4f, 1);
+        v.tracked(c, Lang.t("LOADING"), 427f, 92f, 4f, 1, 700f);
         v.textCond(42f, MFilmOverlayView.C_TEXT);
         v.fit(c, m.dLoadName, 427f, 136f, 760f, 1);
         v.text(18f, MFilmOverlayView.C_TEXT2, false);
-        v.centered(c, m.dLoadSub, 427f, 164f);
+        v.fit(c, m.dLoadSub, 427f, 164f, 760f, 1);
 
         // the camera's back, open: cartridge on the left, film gate in the middle, and on the right the take-up
         // spool standing in its chamber, seen from the side as the cartridge is
@@ -496,10 +504,10 @@ final class ScenePainter {
         v.textCond(48f, ready ? MFilmOverlayView.C_TEXT : MFilmOverlayView.C_RED);
         v.centered(c, ready ? "1" : "S", 786f, 318f);
         v.text(13f, MFilmOverlayView.C_TEXT3, true);
-        v.tracked(c, "FRAME", 786f, 358f, 2.5f, 1);
+        v.tracked(c, Lang.t("FRAME"), 786f, 358f, 2.5f, 1, 110f);
         v.text(18f, MFilmOverlayView.C_TEXT3, false);
-        v.centered(c, ms < 380f ? "Cartridge in" : (ms < 1000f ? "Drawing the leader across"
-                : (ready ? "Ready for frame 1" : "Winding on to the first frame")), 427f, 446f);
+        v.fit(c, Lang.t(ms < 380f ? "Cartridge in" : (ms < 1000f ? "Drawing the leader across"
+                : (ready ? "Ready for frame 1" : "Winding on to the first frame"))), 427f, 446f, 800f, 1);
     }
 
     // ------------------------------------------------------------ ABOUT: the donation code and where to follow
@@ -543,13 +551,12 @@ final class ScenePainter {
         float tx = l + size + 2f * quiet + 36f;
         float maxW = 830f - tx;
         v.text(15f, MFilmOverlayView.C_AMBER, true);
-        v.tracked(c, "SUPPORT M-FILM", tx, 94f, 2.5f, 0);
+        v.tracked(c, Lang.t("SUPPORT M-FILM"), tx, 94f, 2.5f, 0, maxW);
         v.textCond(36f, MFilmOverlayView.C_TEXT);
-        v.fit(c, DonateCode.LABEL, tx, 134f, maxW, 0);
+        v.fit(c, Lang.t(DonateCode.LABEL), tx, 134f, maxW, 0);
         v.text(18f, MFilmOverlayView.C_TEXT2, false);
-        v.fit(c, "M-Film is free and open source. If it gave", tx, 168f, maxW, 0);
-        v.fit(c, "you pictures you like, scan the code with", tx, 192f, maxW, 0);
-        v.fit(c, "your phone. Every coffee keeps it going.", tx, 216f, maxW, 0);
+        v.fitLines(c, Lang.t("M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\n"
+                + "your phone. Every coffee keeps it going."), tx, 168f, 24f, maxW);
         v.text(15f, MFilmOverlayView.C_TEXT3, false);
         String url = DonateCode.URL.startsWith("https://") ? DonateCode.URL.substring(8) : DonateCode.URL;
         v.fit(c, url, tx, 244f, maxW, 0);
@@ -557,7 +564,7 @@ final class ScenePainter {
         // where the project lives
         v.line(c, tx, 264f, 830f, 264f, MFilmOverlayView.C_LINE, 1f);
         v.text(15f, MFilmOverlayView.C_AMBER, true);
-        v.tracked(c, "FOLLOW M-FILM", tx, 292f, 2.5f, 0);
+        v.tracked(c, Lang.t("FOLLOW M-FILM"), tx, 292f, 2.5f, 0, maxW - 110f);
         v.text(19f, MFilmOverlayView.C_TEXT, true);
         v.fit(c, "mfilm.app", 830f, 292f, 200f, 2);
         float y = 322f;
@@ -569,11 +576,12 @@ final class ScenePainter {
             y += 27f;
         }
         v.text(18f, MFilmOverlayView.C_AMBER, true);
-        c.drawText("Thank you!", tx, 416f, v.tp);
+        v.fit(c, Lang.t("Thank you!"), tx, 416f, maxW - 210f, 0);
         v.text(15f, MFilmOverlayView.C_TEXT3, false);
         v.fit(c, "M-Film " + m.versionText, 830f, 416f, 200f, 2);
         v.line(c, 0f, 434f, 854f, 434f, MFilmOverlayView.C_LINE, 1f);
-        hint(c, keyTrash, "Back", 24f);
+        hint(keyTrash, "Back");
+        hintRow(c);
     }
 
     // ------------------------------------------------------------ DARKROOM: the prints
@@ -595,11 +603,11 @@ final class ScenePainter {
                 // the next view is on its way: the one before stays up meanwhile, under a small label
                 v.rectFill(c, 327f, 16f, 527f, 48f, MFilmOverlayView.C_HUD_BAR);
                 v.text(18f, MFilmOverlayView.C_AMBER, true);
-                v.centered(c, "Loading...", 427f, 38f);
+                v.fit(c, Lang.t("Loading..."), 427f, 38f, 190f, 1);
             }
         } else {
             v.text(22f, MFilmOverlayView.C_TEXT2, true);
-            v.centered(c, m.dPrintMsg, 427f, 236f);
+            v.fit(c, m.dPrintMsg, 427f, 236f, 800f, 1);
         }
         if (!m.printInfo) return;
         v.rectFill(c, 0f, 440f, 854f, 480f, MFilmOverlayView.C_HUD_BAR);

@@ -1,0 +1,1042 @@
+# M-Film Sony: Polski (Polish, pl).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Wywołaj skończoną rolkę na odbitki, tutaj w aparacie
+
+Every finished roll is developed
+Wszystkie skończone rolki są wywołane
+
+1 roll to develop
+1 rolka do wywołania
+
+{0} rolls to develop
+Rolki do wywołania: {0}
+
+IN THE CAMERA
+W APARACIE
+
+{0} of {1} frames shot
+Naświetlono {0} z {1} klatek
+
+Nothing is shot on Roll {0} yet
+Na rolce {0} nie ma jeszcze zdjęć
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER zwija rolkę {0}, potem można ją wywołać
+
+1 frame
+1 klatka
+
+{0} frames
+Klatki: {0}
+
+NO RAW
+BRAK RAW
+
+TO DEVELOP
+DO WYWOŁANIA
+
+{0}/{1} PRINTS
+ODBITKI {0}/{1}
+
+DEVELOPED
+WYWOŁANA
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Wywołać rolkę {0} ponownie i zastąpić jej odbitki ({1})? Naciśnij MOVIE jeszcze raz
+
+No prints of Roll {0} yet: ENTER develops it
+Rolka {0} nie ma jeszcze odbitek: ENTER ją wywoła
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Zwinąć rolkę {0} teraz, przy {1} z {2} klatek? Naciśnij ENTER jeszcze raz
+
+Rewinding Roll {0}...
+Zwijanie rolki {0}...
+
+The roll cannot be rewound just now: try again in a moment
+Rolki nie można teraz zwinąć: spróbuj za chwilę
+
+The roll could not be rewound: try again in a moment
+Nie udało się zwinąć rolki: spróbuj za chwilę
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+Rolka {0} jest tylko w JPEG: nie ma RAW do wywołania
+
+The card is almost full: free {0} MB to develop a roll
+Karta jest prawie pełna: zwolnij {0} MB, aby wywołać rolkę
+
+The battery is too low to develop a roll
+Bateria jest zbyt słaba, by wywołać rolkę
+
+DEVELOPING ROLL {0}
+WYWOŁYWANIE ROLKI {0}
+
+Roll {0}
+Rolka {0}
+
+Mixing the chemistry
+Mieszanie chemii
+
+No colour table for this film in the app
+W aplikacji brak tablicy barw dla tego filmu
+
+This film has no darkroom recipe
+Ten film nie ma receptury ciemniowej
+
+Cannot make {0} on the card
+Nie można utworzyć {0} na karcie
+
+The card is full
+Karta jest pełna
+
+Frame {0} of {1}
+Klatka {0} z {1}
+
+Reading the negative
+Odczyt negatywu
+
+In the developer
+W wywoływaczu
+
+Fixed and washed
+Utrwalone i wypłukane
+
+Stopped
+Zatrzymano
+
+{0} of {1} prints are on the card
+Na karcie jest {0} z {1} odbitek
+
+{0} of {1} prints so far · develop the roll again for the rest
+Na razie {0} z {1} odbitek · wywołaj rolkę ponownie po resztę
+
+1 print
+1 odbitka
+
+{0} prints
+Odbitki: {0}
+
+In {0} on the card
+W {0} na karcie
+
+{0} failed (see MFILM.LOG)
+Nieudane: {0} (zobacz MFILM.LOG)
+
+about a minute left
+została około minuta
+
+about {0} min left
+zostało około {0} min
+
+WARN: {0}
+UWAGA: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+WZNOWIONO ROLKĘ {0} ({1}/{2})
+
+UNTESTED CAMERA {0}
+NIETESTOWANY APARAT {0}
+
+CHECKING LAST SHOT
+SPRAWDZANIE OSTATNIEGO ZDJĘCIA
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+ZDJĘCIE PRZERWANE - NIE ZAPISANO KLATKI: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+ZDJĘCIE PRZERWANE - SPRAWDŹ OSTATNIĄ KLATKĘ
+
+WAIT: SAVING FRAME TO CARD
+CZEKAJ: ZAPIS KLATKI NA KARTĘ
+
+Pick a film on another shelf first
+Najpierw wybierz film na innej półce
+
+Favorites are full ({0}): unstar one first
+Ulubione są pełne ({0}): najpierw usuń jeden
+
+{0} starred ({1} of {2})
+{0} w ulubionych ({1} z {2})
+
+{0} unstarred
+{0} usunięty z ulubionych
+
+CARD LOW (<100 MB): CANNOT START ROLL
+MAŁO MIEJSCA NA KARCIE (<100 MB): NIE MOŻNA ZACZĄĆ ROLKI
+
+Card low (<100 MB): cannot start a roll
+Mało miejsca na karcie (<100 MB): nie można zacząć rolki
+
+{0} exposures
+Liczba klatek: {0}
+
+LOADED ROLL {0}
+ZAŁADOWANO ROLKĘ {0}
+
+ROLL WRITE FAILED: {0}
+BŁĄD ZAPISU ROLKI: {0}
+
+ROLL LOAD ERROR: {0}
+BŁĄD ŁADOWANIA ROLKI: {0}
+
+REWOUND ROLL {0}
+ZWINIĘTO ROLKĘ {0}
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+ZWINIĘTO ROLKĘ {0} (KLATKI: {1}) - GOTOWA DO CIEMNI
+
+REWIND FAILED: {0}
+ZWIJANIE NIEUDANE: {0}
+
+REWIND ERROR: {0}
+BŁĄD ZWIJANIA: {0}
+
+VIEWFINDER: {0}
+WIZJER: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+W TRYBIE DEMO NIE MA STEROWANIA APARATEM
+
+CAMERA NOT READY
+APARAT NIEGOTOWY
+
+MODE CHANGE FAILED
+ZMIANA TRYBU NIEUDANA
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO ZABLOKOWANE NA FILMIE (USTAWIENIA > ISO FILMU)
+
+CHECKING LAST SHOT - WAIT
+SPRAWDZANIE OSTATNIEGO ZDJĘCIA - CZEKAJ
+
+ROLL COMPLETE - PRESS ENTER
+ROLKA SKOŃCZONA - NACIŚNIJ ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+MAŁO MIEJSCA NA KARCIE (<100 MB) - NIE MOŻNA ZROBIĆ ZDJĘCIA
+
+PREPARING CARD - TRY AGAIN
+PRZYGOTOWANIE KARTY - SPRÓBUJ PONOWNIE
+
+CAPTURE FAILED
+ZDJĘCIE NIEUDANE
+
+SAVED {0}
+ZAPISANO {0}
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+ROLKA SKOŃCZONA ({0}/{1}) - NACIŚNIJ ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+ZEGAR APARATU NIEUSTAWIONY - SPRAWDŹ DATĘ/GODZINĘ
+
+JPEG ONLY! SET RAW+JPG
+TYLKO JPEG! USTAW RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+BŁĄD ZAPISU DZIENNIKA ROLKI: {0}
+
+ROLL LOG ERROR: {0}
+BŁĄD DZIENNIKA ROLKI: {0}
+
+JPEG ONLY!
+TYLKO JPEG!
+
+END OF ROLL
+KONIEC ROLKI
+
+End of roll · rewind to load
+Koniec rolki · zwiń, aby załadować
+
+{0} shot · {1} left
+Zrobiono {0} · zostało {1}
+
+Finish Roll {0}
+Zakończ rolkę {0}
+
+{0} of {1} · rewind to load next
+{0} z {1} · zwiń, aby załadować następną
+
+{0} of {1}
+{0} z {1}
+
+{0} left · last frames · rewind roll
+Zostało {0} · ostatnie klatki · zwiń rolkę
+
+Roll {0} is finished
+Rolka {0} jest skończona
+
+Rewind Roll {0}?
+Zwinąć rolkę {0}?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+Zamyka {0} do ciemni. Zdjęcia w DCIM pozostają nietknięte.
+
+Rewind & Load
+Zwiń i załaduj
+
+Rewind & New Roll
+Zwiń i nowa rolka
+
+Load film
+Załaduj film
+
+Choose a stock and start shooting
+Wybierz film i zacznij fotografować
+
+No favorites yet
+Nie ma jeszcze ulubionych
+
+No films
+Brak filmów
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN: inne półki, potem MOVIE dodaje film do ulubionych (do 5)
+
+{0} viewfinder · Camera status
+Wizjer {0} · Stan aparatu
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Kawa i social
+
+SAVING... DO NOT POWER OFF
+ZAPISYWANIE... NIE WYŁĄCZAJ
+
+CARD LOW (<100 MB)
+MAŁO MIEJSCA NA KARCIE (<100 MB)
+
+CARD LOW!
+MAŁO MIEJSCA NA KARCIE!
+
+ROLL COMPLETE (ENTER)
+ROLKA SKOŃCZONA (ENTER)
+
+{0} GB free
+{0} GB wolne
+
+{0} MB free
+{0} MB wolne
+
+card ?
+karta ?
+
+IN CAMERA
+W APARACIE
+
+No film
+Brak filmu
+
+Load a roll to start
+Załaduj rolkę, aby zacząć
+
+Change film
+Zmień film
+
+Rewinds this roll first
+Najpierw zwija tę rolkę
+
+Darkroom
+Ciemnia
+
+Develop finished rolls in the camera
+Wywołuj skończone rolki w aparacie
+
+Settings
+Ustawienia
+
+Exit M-Film
+Wyjdź z M-Film
+
+Return to Sony camera
+Wróć do aparatu Sony
+
+PROCESS
+PROCES
+
+No roll loaded
+Nie załadowano rolki
+
+LAST FRAMES
+OSTATNIE KLATKI
+
+No frames yet
+Nie ma jeszcze klatek
+
+Cancel
+Anuluj
+
+FRAMES
+KLATKI
+
+M-Film is free.
+M-Film jest darmowy.
+
+A coffee keeps it going.
+Kawa pomaga mu działać dalej.
+
+DEMO MODE (NO SONY CAMERA)
+TRYB DEMO (BRAK APARATU SONY)
+
+Shutter simulates a shot · MENU for Home
+Spust symuluje zdjęcie · MENU: Start
+
+Select
+Wybierz
+
+Open
+Otwórz
+
+Rewind
+Zwiń
+
+Camera
+Aparat
+
+Exit
+Wyjdź
+
+Film
+Film
+
+Shelf
+Półka
+
+Exp
+Klatki
+
+Favorite
+Ulubiony
+
+Load
+Załaduj
+
+Back
+Wstecz
+
+Home
+Start
+
+Rewind roll
+Zwiń rolkę
+
+Change
+Zmień
+
+ENTER Zoom
+ENTER Zoom
+
+Zoom {0}x
+Zoom {0}x
+
+Bringing up the print...
+Wyświetlanie odbitki...
+
+This print cannot be shown
+Tej odbitki nie można pokazać
+
+Not enough memory to show this print
+Za mało pamięci, by pokazać tę odbitkę
+
+REWINDING
+ZWIJANIE
+
+Winding the film back into its cartridge
+Film wraca do kasety
+
+Rewound
+Zwinięto
+
+Reading the rolls...
+Odczyt rolek...
+
+No finished rolls yet
+Nie ma jeszcze skończonych rolek
+
+Shoot a roll and rewind it, then develop it here.
+Wypstrykaj rolkę i zwiń ją, a potem wywołaj tutaj.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: ekran wyłączony  ·  inny przycisk: ekran włączony
+
+The picture comes up here
+Tu pojawi się obraz
+
+WANT IT FASTER?
+CHCESZ SZYBCIEJ?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Darkrooms na komputerze\nwywołuje całą rolkę w kilka\nsekund, z tej karty.
+
+LOADING
+ŁADOWANIE
+
+FRAME
+KLATKA
+
+Cartridge in
+Kaseta włożona
+
+Drawing the leader across
+Przeciąganie początku filmu
+
+Ready for frame 1
+Gotowe do klatki 1
+
+Winding on to the first frame
+Przewijanie do pierwszej klatki
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film jest darmowy i otwarty. Jeśli dał ci\nzdjęcia, które lubisz, zeskanuj kod telefonem.\nKażda kawa pomaga mu działać dalej.
+
+FOLLOW M-FILM
+OBSERWUJ M-FILM
+
+Thank you!
+Dziękuję!
+
+Loading...
+Wczytywanie...
+
+Roll
+Rolka
+
+Develop
+Wywołaj
+
+Prints
+Odbitki
+
+Develop again
+Wywołaj ponownie
+
+See the prints
+Zobacz odbitki
+
+Stopping after this frame
+Zatrzymam się po tej klatce
+
+Stop after this frame
+Zatrzymaj po tej klatce
+
+Dim the screen (saves battery)
+Przyciemnij ekran (oszczędza baterię)
+
+Auto
+Auto
+
+MODE: {0}
+TRYB: {0}
+
+APERTURE: SET ON THE LENS
+PRZYSŁONA: USTAW NA OBIEKTYWIE
+
+{0}: NOT SET BY HAND IN {1}
+{0}: BEZ RĘCZNEGO USTAWIANIA W TRYBIE {1}
+
+Viewfinder
+Wizjer
+
+Focusing screen
+Matówka
+
+Battery in viewfinder
+Bateria w wizjerze
+
+Shooting mode
+Tryb fotografowania
+
+Film ISO
+ISO filmu
+
+Flash
+Lampa błyskowa
+
+Film mode
+Tryb filmu
+
+Sounds
+Dźwięki
+
+Print size
+Rozmiar odbitki
+
+Date stamp
+Datownik
+
+Grain
+Ziarno
+
+Start screen
+Ekran startowy
+
+Boot animation
+Animacja startowa
+
+Motion
+Animacje
+
+Screen colour
+Kolory ekranu
+
+Second dial
+Drugie pokrętło
+
+Third dial
+Trzecie pokrętło
+
+C1 button
+Przycisk C1
+
+C2 button
+Przycisk C2
+
+C3 button
+Przycisk C3
+
+AEL button
+Przycisk AEL
+
+Fn button
+Przycisk Fn
+
+Language
+Język / Language
+
+Storage quality
+Jakość zapisu
+
+Memory & card
+Pamięć i karta
+
+About
+O aplikacji
+
+Support M-Film
+Wesprzyj M-Film
+
+Off
+Wył.
+
+On
+Wł.
+
+Classic
+Klasyczny
+
+Minimal
+Minimalny
+
+Rangefinder
+Dalmierz
+
+Clean
+Czysty
+
+Split image
+Klin
+
+Grid
+Siatka
+
+Crosshair
+Krzyż
+
+Adjustable
+Zmienne
+
+Locked
+Zablokowane
+
+Basic
+Prosty
+
+Realistic
+Realistyczny
+
+Small
+Mały
+
+Medium
+Średni
+
+12-bit
+12 bitów
+
+16-bit
+16 bitów
+
+24-bit
+24 bity
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Co pokazuje wizjer podczas zdjęć.\nUP (DISP) też go przełącza.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Krąg z klinem, siatka lub krzyż.\nTylko ozdoba.
+
+Battery level beside the frame\ncounter while shooting.
+Poziom baterii obok licznika\nklatek podczas zdjęć.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S lub M. Przycisk MOVIE\nprzełącza go podczas zdjęć.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Nowa rolka ustawia ISO filmu.\nZablokowane: potem bez zmian.
+
+When the flash is up: fire with every\nframe, or never fire.
+Gdy lampa jest podniesiona: błyska\nprzy każdej klatce albo nigdy.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Prosty: skończona rolka się zamyka.\nRealistyczny: najpierw widać zwijanie.
+
+Rewinding a roll can be heard.\nOff is silent.
+Zwijanie rolki słychać.\nWył.: cisza.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Mały 1364 x 908, Średni 2728 x 1816.\nŚredni trwa dwa razy dłużej.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+Data zdjęcia w rogu każdej odbitki.\nMOVIE wywołuje rolkę ponownie.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Ziarno filmu na odbitkach,\ntak mocne jak ziarno danego filmu.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Aparat: od razu wizjer, gdy rolka\njest załadowana. Start: menu.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Znak M-Film przy starcie aplikacji.\nDowolny przycisk go pomija.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Przesunięcia i przenikanie ekranów.\nWył.: szybciej na wolnym aparacie.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Sposób rastrowania gradientów.\nWybierz ten bez pierścieni na LCD.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+Podczas zdjęć: kręci wybraną\nwartością, zawsze jedną albo niczym.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+Podczas zdjęć: wybiera wartość\ndla pokręteł albo funkcję.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+Podczas zdjęć: wybiera wartość.\nAparat może zachować Fn dla siebie.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Auto: język ustawiony w aparacie.\nAlbo wybierz język tutaj.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Ustawia aparat. M-Film potrzebuje\nRAW lub RAW+JPEG, by wywołać rolkę.
+
+Java heap in use and free space\non the memory card.
+Zajęta pamięć Javy i wolne\nmiejsce na karcie pamięci.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film dla aparatów Sony, darmowy\ni otwarty. ENTER: kawa, social media.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: kod do zeskanowania na kawę\ni gdzie obserwować M-Film.
+
+Selected value
+Wybrana wartość
+
+Shutter
+Migawka
+
+Aperture
+Przysłona
+
+ISO
+ISO
+
+Exp. comp
+Kor. eksp.
+
+Next value
+Następna wartość
+
+Select shutter
+Wybierz migawkę
+
+Select aperture
+Wybierz przysłonę
+
+Select ISO
+Wybierz ISO
+
+Select exp. comp
+Wybierz kor. eksp.
+
+Viewfinder style
+Styl wizjera
+
+Open roll
+Otwórz rolkę
+
+MANUAL
+RĘCZNY
+
+PROGRAM
+PROGRAM
+
+FAVORITES
+ULUBIONE
+
+COLOUR
+KOLOR
+
+SLIDE
+SLAJD
+
+B&W
+CZ-B
+
+CINE
+KINO
+
+Soft warm skin, gentle highlights
+Miękka, ciepła skóra, łagodne światła
+
+Tungsten cine film, night goes blue
+Film kinowy do światła żarowego, noc robi się niebieska
+
+Punchy colour, ultra fine grain
+Wyrazisty kolor, ultradrobne ziarno
+
+Golden hour, all day long
+Złota godzina przez cały dzień
+
+Green shadows, everyday snaps
+Zielone cienie, codzienne pstryki
+
+Vivid slide film, hard contrast
+Żywy slajd, twardy kontrast
+
+Classic B&W, forgiving latitude
+Klasyczny cz-b, wybacza błędy
+
+Gritty contrast, street classic
+Szorstki kontrast, klasyk ulicy
+
+M-Film's own cine look, cool shadows
+Własny kinowy look M-Film, chłodne cienie
+
+Fine grain, natural skin tones
+Drobne ziarno, naturalne odcienie skóry
+
+Low light portraits, warm grain
+Portrety przy słabym świetle, ciepłe ziarno
+
+Natural colour, soft contrast
+Naturalny kolor, miękki kontrast
+
+Vivid colour for portraits
+Żywy kolor do portretów
+
+Neutral skin, quiet colour
+Neutralna skóra, spokojny kolor
+
+More colour, same skin tones
+Więcej koloru, te same odcienie skóry
+
+Ultra colour, punchy everyday
+Ultra kolor, wyrazisty na co dzień
+
+Bright consumer colour
+Jasny kolor amatorski
+
+Everyday colour, more speed
+Kolor na co dzień, większa czułość
+
+Crisp colour, cool and clean
+Rześki kolor, chłodny i czysty
+
+Airy pastels, fourth colour layer
+Zwiewne pastele, czwarta warstwa barwna
+
+Night portraits, soft palette
+Nocne portrety, miękka paleta
+
+Natural colour, fine grain
+Naturalny kolor, drobne ziarno
+
+Clean daylight colour
+Czysty kolor światła dziennego
+
+Fuji greens, everyday snaps
+Zielenie Fuji, codzienne pstryki
+
+Indoor speed, Fuji colour
+Czuły do wnętrz, kolor Fuji
+
+Night snaps, bold grain
+Nocne pstryki, mocne ziarno
+
+Fast all-rounder, cool shadows
+Szybki i uniwersalny, chłodne cienie
+
+Warm reds, holiday colour
+Ciepłe czerwienie, wakacyjny kolor
+
+Saturated, punchy Agfa colour
+Nasycony, wyrazisty kolor Agfa
+
+Shot through the back: red-orange
+Naświetlony od tyłu: czerwono-pomarańczowy
+
+Rich colour, softer than the 50
+Bogaty kolor, łagodniejszy niż 50
+
+Neutral slide, balanced colour
+Neutralny slajd, wyważony kolor
+
+Fast slide, clean colour
+Szybki slajd, czysty kolor
+
+Fast slide, finer grain
+Szybki slajd, drobniejsze ziarno
+
+Soft slide film for skin
+Miękki slajd do skóry
+
+Bright consumer slide
+Jasny slajd amatorski
+
+Legendary fine grain, deep reds
+Legendarne drobne ziarno, głębokie czerwienie
+
+Magazine colour of the 70s
+Kolor magazynów z lat 70.
+
+Faster Kodachrome, warm grain
+Szybszy Kodachrome, ciepłe ziarno
+
+Warm, gentle Ektachrome
+Ciepły, łagodny Ektachrome
+
+Very saturated Ektachrome
+Bardzo nasycony Ektachrome
+
+Everyday Kodak slide
+Slajd Kodak na co dzień
+
+Fast Kodak slide, more grain
+Szybki slajd Kodak, więcej ziarna
+
+Extra saturated Kodak slide
+Ekstra nasycony slajd Kodak
+
+Cool, crisp Agfa slide
+Chłodny, rześki slajd Agfa
+
+Slide in C-41: wild contrast
+Slajd w C-41: dziki kontrast
+
+Cross-processed, yellow highlights
+Cross-proces, żółte światła
+
+Cross-process blues and yellows
+Błękity i żółcie cross-procesu
+
+Ultra fine grain, smooth tones
+Ultradrobne ziarno, gładkie tony
+
+Sharp, modern B&W
+Ostry, nowoczesny cz-b
+
+Push-ready, grainy nights
+Gotowy do forsowania, ziarniste noce
+
+Chromogenic B&W, smooth grain
+Chromogenny cz-b, gładkie ziarno
+
+Infrared impression, white leaves
+Jak podczerwień, białe liście
+
+Fine, sharp modern B&W
+Drobny, ostry nowoczesny cz-b
+
+Smooth grain at 400
+Gładkie ziarno przy 400
+
+Pushes into the dark
+Forsuje się aż w ciemność
+
+Classic medium speed B&W
+Klasyczny cz-b średniej czułości
+
+Slow, super fine grain
+Niska czułość, superdrobne ziarno
+
+Fast classic Ilford
+Szybki klasyk Ilforda
+
+C-41 B&W, smooth tones
+Cz-b w C-41, gładkie tony
+
+Fine grain, deep blacks
+Drobne ziarno, głęboka czerń
+
+Fast and contrasty B&W
+Szybki i kontrastowy cz-b
+
+Very fine, slow Agfa B&W
+Bardzo drobny, niskoczuły cz-b Agfa
+
+Classic Agfa B&W
+Klasyczny cz-b Agfa
+
+Extended red, dark skies
+Rozszerzona czerwień, ciemne niebo
+
+Soft tonal B&W
+Cz-b o miękkich tonach
+
+Orthochromatic: reds go dark
+Ortochromatyczny: czerwienie ciemnieją
+
+Infrared impression, bright leaves
+Jak podczerwień, jasne liście
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 naświetlona jak 1600, forsowana o 1 EV
+
+Portra 800 at 3200, pushed two stops
+Portra 800 jak 3200, forsowana o 2 EV
+
+Warm everyday Kodak, bright colour
+Ciepły Kodak na co dzień, jasny kolor
+
+Fuji's cheap and cheerful daylight film
+Tani i pogodny film dzienny Fuji
+
+Fuji all-rounder, cool greens
+Uniwersalny Fuji, chłodne zielenie
+
+Clean modern slide, neutral colour
+Czysty nowoczesny slajd, neutralny kolor
+
+Cine daylight, finest grain
+Kinowy dzienny, najdrobniejsze ziarno
+
+Cine tungsten, night goes blue
+Kinowy żarowy, noc robi się niebieska
+
+Cine daylight, soft movie colour
+Kinowy dzienny, miękki filmowy kolor
+
+Cine night film, tungsten blue
+Kinowy film nocny, żarowy błękit
+
+Kodak's new cine daylight stock
+Nowy kinowy film dzienny Kodaka
+
+Buy the developer a coffee
+Postaw twórcy kawę

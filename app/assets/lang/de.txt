@@ -1,0 +1,1042 @@
+# M-Film Sony: Deutsch (German, de).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Eine volle Rolle hier in der Kamera zu Abzügen entwickeln
+
+Every finished roll is developed
+Alle vollen Rollen sind entwickelt
+
+1 roll to develop
+1 Rolle zu entwickeln
+
+{0} rolls to develop
+{0} Rollen zu entwickeln
+
+IN THE CAMERA
+IN DER KAMERA
+
+{0} of {1} frames shot
+{0} von {1} Bildern belichtet
+
+Nothing is shot on Roll {0} yet
+Auf Rolle {0} ist noch nichts belichtet
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER spult Rolle {0} zurück, dann kann sie entwickelt werden
+
+1 frame
+1 Bild
+
+{0} frames
+{0} Bilder
+
+NO RAW
+KEIN RAW
+
+TO DEVELOP
+ZU ENTWICKELN
+
+{0}/{1} PRINTS
+{0}/{1} ABZÜGE
+
+DEVELOPED
+ENTWICKELT
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Rolle {0} neu entwickeln und ihre {1} Abzüge ersetzen? Noch einmal MOVIE drücken
+
+No prints of Roll {0} yet: ENTER develops it
+Noch keine Abzüge von Rolle {0}: ENTER entwickelt sie
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Rolle {0} jetzt zurückspulen, bei {1} von {2} Bildern? Noch einmal ENTER drücken
+
+Rewinding Roll {0}...
+Rolle {0} wird zurückgespult...
+
+The roll cannot be rewound just now: try again in a moment
+Die Rolle kann gerade nicht zurückgespult werden: gleich noch einmal versuchen
+
+The roll could not be rewound: try again in a moment
+Die Rolle ließ sich nicht zurückspulen: gleich noch einmal versuchen
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+Rolle {0} wurde nur als JPEG aufgenommen: kein RAW zum Entwickeln
+
+The card is almost full: free {0} MB to develop a roll
+Die Karte ist fast voll: {0} MB freigeben, um zu entwickeln
+
+The battery is too low to develop a roll
+Der Akku ist zu schwach, um eine Rolle zu entwickeln
+
+DEVELOPING ROLL {0}
+ROLLE {0} WIRD ENTWICKELT
+
+Roll {0}
+Rolle {0}
+
+Mixing the chemistry
+Chemie wird angesetzt
+
+No colour table for this film in the app
+Keine Farbtabelle für diesen Film in der App
+
+This film has no darkroom recipe
+Für diesen Film gibt es kein Dunkelkammer-Rezept
+
+Cannot make {0} on the card
+{0} kann auf der Karte nicht angelegt werden
+
+The card is full
+Die Karte ist voll
+
+Frame {0} of {1}
+Bild {0} von {1}
+
+Reading the negative
+Negativ wird gelesen
+
+In the developer
+Im Entwickler
+
+Fixed and washed
+Fixiert und gewässert
+
+Stopped
+Angehalten
+
+{0} of {1} prints are on the card
+{0} von {1} Abzügen sind auf der Karte
+
+{0} of {1} prints so far · develop the roll again for the rest
+Bisher {0} von {1} Abzügen · für den Rest die Rolle neu entwickeln
+
+1 print
+1 Abzug
+
+{0} prints
+{0} Abzüge
+
+In {0} on the card
+In {0} auf der Karte
+
+{0} failed (see MFILM.LOG)
+{0} fehlgeschlagen (siehe MFILM.LOG)
+
+about a minute left
+noch etwa eine Minute
+
+about {0} min left
+noch etwa {0} Min.
+
+WARN: {0}
+WARNUNG: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+ROLLE {0} FORTGESETZT ({1}/{2})
+
+UNTESTED CAMERA {0}
+UNGETESTETE KAMERA {0}
+
+CHECKING LAST SHOT
+LETZTE AUFNAHME WIRD GEPRÜFT
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+AUFNAHME UNTERBROCHEN - BILD NICHT GESPEICHERT: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+AUFNAHME UNTERBROCHEN - LETZTES BILD PRÜFEN
+
+WAIT: SAVING FRAME TO CARD
+WARTEN: BILD WIRD AUF DIE KARTE GESPEICHERT
+
+Pick a film on another shelf first
+Erst einen Film in einem anderen Regal wählen
+
+Favorites are full ({0}): unstar one first
+Favoriten sind voll ({0}): erst einen entfernen
+
+{0} starred ({1} of {2})
+{0} ist Favorit ({1} von {2})
+
+{0} unstarred
+{0} ist kein Favorit mehr
+
+CARD LOW (<100 MB): CANNOT START ROLL
+KARTE FAST VOLL (<100 MB): KEINE NEUE ROLLE
+
+Card low (<100 MB): cannot start a roll
+Karte fast voll (<100 MB): keine neue Rolle möglich
+
+{0} exposures
+{0} Aufnahmen
+
+LOADED ROLL {0}
+ROLLE {0} EINGELEGT
+
+ROLL WRITE FAILED: {0}
+ROLLE NICHT GESCHRIEBEN: {0}
+
+ROLL LOAD ERROR: {0}
+FEHLER BEIM EINLEGEN: {0}
+
+REWOUND ROLL {0}
+ROLLE {0} ZURÜCKGESPULT
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+ROLLE {0} ZURÜCKGESPULT ({1} BILDER) - BEREIT FÜR DIE DUNKELKAMMER
+
+REWIND FAILED: {0}
+ZURÜCKSPULEN FEHLGESCHLAGEN: {0}
+
+REWIND ERROR: {0}
+FEHLER BEIM ZURÜCKSPULEN: {0}
+
+VIEWFINDER: {0}
+SUCHER: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+KEINE KAMERASTEUERUNG IM DEMOMODUS
+
+CAMERA NOT READY
+KAMERA NICHT BEREIT
+
+MODE CHANGE FAILED
+MODUSWECHSEL FEHLGESCHLAGEN
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO IST AN DEN FILM GEBUNDEN (EINSTELLUNGEN > FILM-ISO)
+
+CHECKING LAST SHOT - WAIT
+LETZTE AUFNAHME WIRD GEPRÜFT - WARTEN
+
+ROLL COMPLETE - PRESS ENTER
+ROLLE VOLL - ENTER DRÜCKEN
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+KARTE FAST VOLL (<100 MB) - KEINE AUFNAHME
+
+PREPARING CARD - TRY AGAIN
+KARTE WIRD VORBEREITET - NOCH EINMAL
+
+CAPTURE FAILED
+AUFNAHME FEHLGESCHLAGEN
+
+SAVED {0}
+{0} GESPEICHERT
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+ROLLE VOLL ({0}/{1}) - ENTER DRÜCKEN
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+KAMERAUHR NICHT GESTELLT - DATUM/ZEIT PRÜFEN
+
+JPEG ONLY! SET RAW+JPG
+NUR JPEG! RAW+JPG EINSTELLEN
+
+ROLL LOG WRITE FAILED: {0}
+ROLLENPROTOKOLL NICHT GESCHRIEBEN: {0}
+
+ROLL LOG ERROR: {0}
+FEHLER IM ROLLENPROTOKOLL: {0}
+
+JPEG ONLY!
+NUR JPEG!
+
+END OF ROLL
+ROLLE VOLL
+
+End of roll · rewind to load
+Rolle voll · zurückspulen und neu einlegen
+
+{0} shot · {1} left
+{0} belichtet · {1} übrig
+
+Finish Roll {0}
+Rolle {0} abschließen
+
+{0} of {1} · rewind to load next
+{0} von {1} · zurückspulen, dann die nächste einlegen
+
+{0} of {1}
+{0} von {1}
+
+{0} left · last frames · rewind roll
+{0} übrig · letzte Bilder · Rolle zurückspulen
+
+Roll {0} is finished
+Rolle {0} ist voll
+
+Rewind Roll {0}?
+Rolle {0} zurückspulen?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+Schließt {0} für die Dunkelkammer. Fotos in DCIM bleiben unberührt.
+
+Rewind & Load
+Zurückspulen & einlegen
+
+Rewind & New Roll
+Zurückspulen & neue Rolle
+
+Load film
+Film einlegen
+
+Choose a stock and start shooting
+Film wählen und losfotografieren
+
+No favorites yet
+Noch keine Favoriten
+
+No films
+Keine Filme
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN zu den anderen Regalen, dann macht MOVIE einen Film zum Favoriten (bis zu 5)
+
+{0} viewfinder · Camera status
+Sucher {0} · Kamerastatus
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Kaffee & Social
+
+SAVING... DO NOT POWER OFF
+SPEICHERN... NICHT AUSSCHALTEN
+
+CARD LOW (<100 MB)
+KARTE FAST VOLL (<100 MB)
+
+CARD LOW!
+KARTE FAST VOLL!
+
+ROLL COMPLETE (ENTER)
+ROLLE VOLL (ENTER)
+
+{0} GB free
+{0} GB frei
+
+{0} MB free
+{0} MB frei
+
+card ?
+Karte ?
+
+IN CAMERA
+IN DER KAMERA
+
+No film
+Kein Film
+
+Load a roll to start
+Rolle einlegen und loslegen
+
+Change film
+Film wechseln
+
+Rewinds this roll first
+Spult erst diese Rolle zurück
+
+Darkroom
+Dunkelkammer
+
+Develop finished rolls in the camera
+Volle Rollen in der Kamera entwickeln
+
+Settings
+Einstellungen
+
+Exit M-Film
+M-Film beenden
+
+Return to Sony camera
+Zurück zur Sony-Kamera
+
+PROCESS
+PROZESS
+
+No roll loaded
+Keine Rolle eingelegt
+
+LAST FRAMES
+LETZTE BILDER
+
+No frames yet
+Noch keine Bilder
+
+Cancel
+Abbrechen
+
+FRAMES
+BILDER
+
+M-Film is free.
+M-Film ist kostenlos.
+
+A coffee keeps it going.
+Ein Kaffee hält es am Laufen.
+
+DEMO MODE (NO SONY CAMERA)
+DEMOMODUS (KEINE SONY-KAMERA)
+
+Shutter simulates a shot · MENU for Home
+Auslöser simuliert eine Aufnahme · MENU: Start
+
+Select
+Wählen
+
+Open
+Öffnen
+
+Rewind
+Zurückspulen
+
+Camera
+Kamera
+
+Exit
+Beenden
+
+Film
+Film
+
+Shelf
+Regal
+
+Exp
+Aufn.
+
+Favorite
+Favorit
+
+Load
+Einlegen
+
+Back
+Zurück
+
+Home
+Start
+
+Rewind roll
+Rolle zurückspulen
+
+Change
+Ändern
+
+ENTER Zoom
+ENTER Zoom
+
+Zoom {0}x
+Zoom {0}x
+
+Bringing up the print...
+Abzug wird geholt...
+
+This print cannot be shown
+Dieser Abzug kann nicht gezeigt werden
+
+Not enough memory to show this print
+Zu wenig Speicher, um diesen Abzug zu zeigen
+
+REWINDING
+ZURÜCKSPULEN
+
+Winding the film back into its cartridge
+Der Film wird in die Patrone zurückgespult
+
+Rewound
+Zurückgespult
+
+Reading the rolls...
+Rollen werden gelesen...
+
+No finished rolls yet
+Noch keine vollen Rollen
+
+Shoot a roll and rewind it, then develop it here.
+Eine Rolle belichten, zurückspulen und hier entwickeln.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: Bildschirm aus  ·  andere Taste: Bildschirm an
+
+The picture comes up here
+Das Bild erscheint hier
+
+WANT IT FASTER?
+SOLL ES SCHNELLER GEHEN?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Darkrooms auf dem Computer\nentwickelt eine ganze Rolle in\nSekunden, von dieser Karte.
+
+LOADING
+EINLEGEN
+
+FRAME
+BILD
+
+Cartridge in
+Patrone ist drin
+
+Drawing the leader across
+Der Filmanfang wird herübergezogen
+
+Ready for frame 1
+Bereit für Bild 1
+
+Winding on to the first frame
+Transport zum ersten Bild
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film ist kostenlos und Open Source. Wenn es dir\nBilder beschert hat, die du magst, scanne den Code\nmit dem Handy. Jeder Kaffee hält es am Laufen.
+
+FOLLOW M-FILM
+M-FILM FOLGEN
+
+Thank you!
+Danke!
+
+Loading...
+Wird geladen...
+
+Roll
+Rolle
+
+Develop
+Entwickeln
+
+Prints
+Abzüge
+
+Develop again
+Neu entwickeln
+
+See the prints
+Abzüge ansehen
+
+Stopping after this frame
+Stoppt nach diesem Bild
+
+Stop after this frame
+Nach diesem Bild stoppen
+
+Dim the screen (saves battery)
+Bildschirm abdunkeln (spart Akku)
+
+Auto
+Auto
+
+MODE: {0}
+MODUS: {0}
+
+APERTURE: SET ON THE LENS
+BLENDE: AM OBJEKTIV EINSTELLEN
+
+{0}: NOT SET BY HAND IN {1}
+{0}: IN {1} NICHT VON HAND EINSTELLBAR
+
+Viewfinder
+Sucher
+
+Focusing screen
+Mattscheibe
+
+Battery in viewfinder
+Akku im Sucher
+
+Shooting mode
+Aufnahmemodus
+
+Film ISO
+Film-ISO
+
+Flash
+Blitz
+
+Film mode
+Filmmodus
+
+Sounds
+Töne
+
+Print size
+Abzugsgröße
+
+Date stamp
+Datumsstempel
+
+Grain
+Korn
+
+Start screen
+Startbildschirm
+
+Boot animation
+Startanimation
+
+Motion
+Bewegung
+
+Screen colour
+Bildschirmfarben
+
+Second dial
+Zweites Rad
+
+Third dial
+Drittes Rad
+
+C1 button
+C1-Taste
+
+C2 button
+C2-Taste
+
+C3 button
+C3-Taste
+
+AEL button
+AEL-Taste
+
+Fn button
+Fn-Taste
+
+Language
+Sprache / Language
+
+Storage quality
+Speicherqualität
+
+Memory & card
+Speicher & Karte
+
+About
+Über
+
+Support M-Film
+M-Film unterstützen
+
+Off
+Aus
+
+On
+An
+
+Classic
+Klassisch
+
+Minimal
+Minimal
+
+Rangefinder
+Messsucher
+
+Clean
+Leer
+
+Split image
+Schnittbild
+
+Grid
+Gitter
+
+Crosshair
+Fadenkreuz
+
+Adjustable
+Einstellbar
+
+Locked
+Gesperrt
+
+Basic
+Einfach
+
+Realistic
+Realistisch
+
+Small
+Klein
+
+Medium
+Mittel
+
+12-bit
+12 Bit
+
+16-bit
+16 Bit
+
+24-bit
+24 Bit
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Was der Sucher beim Fotografieren\nzeigt. UP (DISP) schaltet auch um.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Schnittbildkreis, Gitter oder\nFadenkreuz. Nur Dekoration.
+
+Battery level beside the frame\ncounter while shooting.
+Akkustand neben dem Bildzähler\nbeim Fotografieren.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S oder M. Die MOVIE-Taste\nschaltet beim Fotografieren um.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Eine neue Rolle setzt den ISO des\nFilms. Gesperrt: danach fest.
+
+When the flash is up: fire with every\nframe, or never fire.
+Bei ausgeklapptem Blitz: bei jedem\nBild auslösen oder nie.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Einfach: die volle Rolle schließt nur.\nRealistisch: erst zurückspulen sehen.
+
+Rewinding a roll can be heard.\nOff is silent.
+Das Zurückspulen ist zu hören.\nAus ist still.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Klein 1364 x 908, Mittel 2728 x 1816.\nMittel dauert doppelt so lang.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+Das Aufnahmedatum in der Ecke jedes\nAbzugs. MOVIE entwickelt neu.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Filmkorn auf den Abzügen,\nso stark wie beim echten Film.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Kamera: mit Rolle direkt zum Sucher.\nStart: das Menü.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Das M-Film-Zeichen beim Start.\nJede Taste überspringt es.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Gleiten und Blenden zwischen Seiten.\nAus ist flotter auf langsamen Kameras.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Wie Verläufe gerastert werden. Nimm,\nwas auf dem LCD keine Ringe zeigt.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+Beim Fotografieren: gewählten Wert\ndrehen, immer einen Wert oder nichts.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+Beim Fotografieren: Wert für die\nRäder wählen oder eine Funktion.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+Beim Fotografieren: Wert für die Räder\nwählen. Die Kamera behält evtl. Fn.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Auto: die Sprache, die in der Kamera\neingestellt ist. Oder hier wählen.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Stellt die Kamera ein. M-Film braucht\nRAW oder RAW+JPEG zum Entwickeln.
+
+Java heap in use and free space\non the memory card.
+Belegter Java-Heap und freier\nPlatz auf der Speicherkarte.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film für Sony-Kameras, kostenlos\nund Open Source. ENTER: Kaffee, Social.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: ein Code für einen Kaffee\nund wo man M-Film folgen kann.
+
+Selected value
+Gewählter Wert
+
+Shutter
+Zeit
+
+Aperture
+Blende
+
+ISO
+ISO
+
+Exp. comp
+Bel.-Korr.
+
+Next value
+Nächster Wert
+
+Select shutter
+Zeit wählen
+
+Select aperture
+Blende wählen
+
+Select ISO
+ISO wählen
+
+Select exp. comp
+Bel.-Korr. wählen
+
+Viewfinder style
+Sucherstil
+
+Open roll
+Rolle öffnen
+
+MANUAL
+MANUELL
+
+PROGRAM
+PROGRAMM
+
+FAVORITES
+FAVORITEN
+
+COLOUR
+FARBE
+
+SLIDE
+DIA
+
+B&W
+S/W
+
+CINE
+KINO
+
+Soft warm skin, gentle highlights
+Weiche, warme Haut, sanfte Lichter
+
+Tungsten cine film, night goes blue
+Kunstlicht-Kinofilm, die Nacht wird blau
+
+Punchy colour, ultra fine grain
+Kräftige Farben, ultrafeines Korn
+
+Golden hour, all day long
+Goldene Stunde, den ganzen Tag
+
+Green shadows, everyday snaps
+Grüne Schatten, Alltagsbilder
+
+Vivid slide film, hard contrast
+Leuchtender Diafilm, harter Kontrast
+
+Classic B&W, forgiving latitude
+Klassisches S/W, gutmütiger Spielraum
+
+Gritty contrast, street classic
+Rauer Kontrast, Street-Klassiker
+
+M-Film's own cine look, cool shadows
+M-Films eigener Kino-Look, kühle Schatten
+
+Fine grain, natural skin tones
+Feines Korn, natürliche Hauttöne
+
+Low light portraits, warm grain
+Porträts bei wenig Licht, warmes Korn
+
+Natural colour, soft contrast
+Natürliche Farben, weicher Kontrast
+
+Vivid colour for portraits
+Lebhafte Farben für Porträts
+
+Neutral skin, quiet colour
+Neutrale Haut, ruhige Farben
+
+More colour, same skin tones
+Mehr Farbe, gleiche Hauttöne
+
+Ultra colour, punchy everyday
+Ultra-Farbe, kräftig im Alltag
+
+Bright consumer colour
+Helle Farben für jedermann
+
+Everyday colour, more speed
+Alltagsfarben, mehr Empfindlichkeit
+
+Crisp colour, cool and clean
+Klare Farben, kühl und sauber
+
+Airy pastels, fourth colour layer
+Luftige Pastelle, vierte Farbschicht
+
+Night portraits, soft palette
+Nachtporträts, sanfte Palette
+
+Natural colour, fine grain
+Natürliche Farben, feines Korn
+
+Clean daylight colour
+Saubere Tageslichtfarben
+
+Fuji greens, everyday snaps
+Fuji-Grün, Alltagsbilder
+
+Indoor speed, Fuji colour
+Schnell für drinnen, Fuji-Farben
+
+Night snaps, bold grain
+Nachtbilder, kräftiges Korn
+
+Fast all-rounder, cool shadows
+Schneller Allrounder, kühle Schatten
+
+Warm reds, holiday colour
+Warme Rottöne, Urlaubsfarben
+
+Saturated, punchy Agfa colour
+Satte, kräftige Agfa-Farben
+
+Shot through the back: red-orange
+Durch die Rückseite belichtet: Rotorange
+
+Rich colour, softer than the 50
+Satte Farben, weicher als der 50er
+
+Neutral slide, balanced colour
+Neutraler Diafilm, ausgewogene Farben
+
+Fast slide, clean colour
+Schneller Diafilm, saubere Farben
+
+Fast slide, finer grain
+Schneller Diafilm, feineres Korn
+
+Soft slide film for skin
+Weicher Diafilm für Haut
+
+Bright consumer slide
+Heller Diafilm für jedermann
+
+Legendary fine grain, deep reds
+Legendär feines Korn, tiefe Rottöne
+
+Magazine colour of the 70s
+Die Magazinfarben der 70er
+
+Faster Kodachrome, warm grain
+Schnellerer Kodachrome, warmes Korn
+
+Warm, gentle Ektachrome
+Warmer, sanfter Ektachrome
+
+Very saturated Ektachrome
+Sehr satter Ektachrome
+
+Everyday Kodak slide
+Kodak-Diafilm für den Alltag
+
+Fast Kodak slide, more grain
+Schneller Kodak-Diafilm, mehr Korn
+
+Extra saturated Kodak slide
+Extra satter Kodak-Diafilm
+
+Cool, crisp Agfa slide
+Kühler, klarer Agfa-Diafilm
+
+Slide in C-41: wild contrast
+Dia in C-41: wilder Kontrast
+
+Cross-processed, yellow highlights
+Crossentwickelt, gelbe Lichter
+
+Cross-process blues and yellows
+Crossentwicklung in Blau und Gelb
+
+Ultra fine grain, smooth tones
+Ultrafeines Korn, glatte Töne
+
+Sharp, modern B&W
+Scharfes, modernes S/W
+
+Push-ready, grainy nights
+Gut zu pushen, körnige Nächte
+
+Chromogenic B&W, smooth grain
+Chromogenes S/W, glattes Korn
+
+Infrared impression, white leaves
+Infrarot-Anmutung, weißes Laub
+
+Fine, sharp modern B&W
+Feines, scharfes modernes S/W
+
+Smooth grain at 400
+Glattes Korn bei 400
+
+Pushes into the dark
+Lässt sich ins Dunkle pushen
+
+Classic medium speed B&W
+Klassisches S/W mittlerer Empfindlichkeit
+
+Slow, super fine grain
+Langsam, superfeines Korn
+
+Fast classic Ilford
+Schneller Ilford-Klassiker
+
+C-41 B&W, smooth tones
+C-41-S/W, glatte Töne
+
+Fine grain, deep blacks
+Feines Korn, tiefes Schwarz
+
+Fast and contrasty B&W
+Schnelles, kontrastreiches S/W
+
+Very fine, slow Agfa B&W
+Sehr feines, langsames Agfa-S/W
+
+Classic Agfa B&W
+Klassisches Agfa-S/W
+
+Extended red, dark skies
+Erweitertes Rot, dunkle Himmel
+
+Soft tonal B&W
+S/W mit weichen Tönen
+
+Orthochromatic: reds go dark
+Orthochromatisch: Rot wird dunkel
+
+Infrared impression, bright leaves
+Infrarot-Anmutung, helles Laub
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 auf 1600 belichtet, eine Blende gepusht
+
+Portra 800 at 3200, pushed two stops
+Portra 800 auf 3200, zwei Blenden gepusht
+
+Warm everyday Kodak, bright colour
+Warmer Alltags-Kodak, helle Farben
+
+Fuji's cheap and cheerful daylight film
+Fujis günstiger, fröhlicher Tageslichtfilm
+
+Fuji all-rounder, cool greens
+Fuji-Allrounder, kühles Grün
+
+Clean modern slide, neutral colour
+Sauberer moderner Diafilm, neutrale Farben
+
+Cine daylight, finest grain
+Kino-Tageslichtfilm, feinstes Korn
+
+Cine tungsten, night goes blue
+Kino-Kunstlichtfilm, die Nacht wird blau
+
+Cine daylight, soft movie colour
+Kino-Tageslichtfilm, weiche Filmfarben
+
+Cine night film, tungsten blue
+Kino-Nachtfilm, Kunstlichtblau
+
+Kodak's new cine daylight stock
+Kodaks neuer Kino-Tageslichtfilm
+
+Buy the developer a coffee
+Dem Entwickler einen Kaffee spendieren

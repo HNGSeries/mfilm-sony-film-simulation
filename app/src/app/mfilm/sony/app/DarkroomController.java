@@ -16,6 +16,7 @@ import java.util.Locale;
 import app.mfilm.sony.dark.FilmDeveloper;
 import app.mfilm.sony.dark.FilmLook;
 import app.mfilm.sony.dark.PrintStore;
+import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.DcimScanner;
 import app.mfilm.sony.roll.FilmCatalog;
 import app.mfilm.sony.roll.RollLog;
@@ -73,7 +74,7 @@ final class DarkroomController {
         final int keep = selected() != null ? selected().roll.rollNumber : -1;
         a.setScreen(MFilmOverlayView.SCREEN_DARK);
         m.darkRolls = null;
-        m.dDarkSub = "Develop a finished roll into prints, here in the camera";
+        m.dDarkSub = Lang.t("Develop a finished roll into prints, here in the camera");
         a.redraw();
         final long seq = ++listSeq;
         final File mfilm = a.mfilmDir;
@@ -107,9 +108,9 @@ final class DarkroomController {
                             if (list.get(i).statusKind <= 1) todo++;
                             if (list.get(i).statusKind != IN_CAMERA) finished++;
                         }
-                        if (finished == 0) listSub = "Develop a finished roll into prints, here in the camera";
-                        else if (todo == 0) listSub = "Every finished roll is developed";
-                        else listSub = todo + (todo == 1 ? " roll" : " rolls") + " to develop";
+                        if (finished == 0) listSub = Lang.t("Develop a finished roll into prints, here in the camera");
+                        else if (todo == 0) listSub = Lang.t("Every finished roll is developed");
+                        else listSub = todo == 1 ? Lang.t("1 roll to develop") : Lang.f("{0} rolls to develop", todo);
                         m.dDarkSub = subFor(selected());
                         a.redraw();
                     }
@@ -126,11 +127,11 @@ final class DarkroomController {
         MFilmOverlayView.DarkRoll d = new MFilmOverlayView.DarkRoll();
         d.roll = r;
         d.film = FilmCatalog.byKey(r.filmKey);
-        d.label = "ROLL " + r.rollId() + " · IN THE CAMERA";
+        d.label = Lang.f("ROLL {0}", r.rollId()) + " · " + Lang.t("IN THE CAMERA");
         d.name = d.film != null ? d.film.name : r.filmKey;
         int n = r.shotCount();
-        d.meta = n + " of " + r.exposures + (r.exposures == 1 ? " frame" : " frames") + " shot";
-        d.status = "REWIND";
+        d.meta = Lang.f("{0} of {1} frames shot", n, r.exposures);
+        d.status = Lang.t("REWIND");
         d.statusKind = IN_CAMERA;
         return d;
     }
@@ -138,8 +139,8 @@ final class DarkroomController {
     /** The line under the title for the selected roll. */
     private String subFor(MFilmOverlayView.DarkRoll d) {
         if (d != null && d.statusKind == IN_CAMERA) {
-            return d.roll.shotCount() == 0 ? "Nothing is shot on Roll " + d.roll.rollId() + " yet"
-                    : "ENTER rewinds Roll " + d.roll.rollId() + " so it can be developed";
+            return d.roll.shotCount() == 0 ? Lang.f("Nothing is shot on Roll {0} yet", d.roll.rollId())
+                    : Lang.f("ENTER rewinds Roll {0} so it can be developed", d.roll.rollId());
         }
         return listSub;
     }
@@ -148,7 +149,7 @@ final class DarkroomController {
         MFilmOverlayView.DarkRoll d = new MFilmOverlayView.DarkRoll();
         d.roll = r;
         d.film = FilmCatalog.byKey(r.filmKey);
-        d.label = "ROLL " + r.rollId();
+        d.label = Lang.f("ROLL {0}", r.rollId());
         d.name = d.film != null ? d.film.name : r.filmKey;
         int raw = 0;
         int prints = 0;
@@ -162,18 +163,18 @@ final class DarkroomController {
         d.prints = prints;
         String day = r.rewound != null && r.rewound.length() >= 10 ? r.rewound.substring(0, 10) : "";
         int n = r.frames.size();
-        d.meta = n + (n == 1 ? " frame" : " frames") + (day.length() > 0 ? " · " + day : "");
+        d.meta = (n == 1 ? Lang.t("1 frame") : Lang.f("{0} frames", n)) + (day.length() > 0 ? " · " + day : "");
         if (raw == 0) {
-            d.status = "NO RAW";
+            d.status = Lang.t("NO RAW");
             d.statusKind = 3;
         } else if (prints == 0) {
-            d.status = "TO DEVELOP";
+            d.status = Lang.t("TO DEVELOP");
             d.statusKind = 0;
         } else if (prints < raw) {
-            d.status = prints + "/" + raw + " PRINTS";
+            d.status = Lang.f("{0}/{1} PRINTS", prints, raw);
             d.statusKind = 1;
         } else {
-            d.status = "DEVELOPED";
+            d.status = Lang.t("DEVELOPED");
             d.statusKind = 2;
         }
         return d;
@@ -299,8 +300,8 @@ final class DarkroomController {
             } else if (againAsked != d.roll.rollNumber) {
                 // the prints on the card are replaced one by one: ask once more first
                 againAsked = d.roll.rollNumber;
-                say("Develop Roll " + d.roll.rollId() + " again, replacing its " + d.prints
-                        + (d.prints == 1 ? " print" : " prints") + "? Press MOVIE once more");
+                say(Lang.f("Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more",
+                        d.roll.rollId(), d.prints));
             } else {
                 againAsked = -1;
                 startDevelop(d, true);
@@ -308,7 +309,7 @@ final class DarkroomController {
         } else if (SonyKeys.isPlayback(keyCode, sc)) {
             if (d == null) return;
             if (d.prints > 0) showPrints(d);
-            else say("No prints of Roll " + d.roll.rollId() + " yet: ENTER develops it");
+            else say(Lang.f("No prints of Roll {0} yet: ENTER develops it", d.roll.rollId()));
         } else if (SonyKeys.isMenu(keyCode, sc)) {
             listSeq++;
             a.goHome();
@@ -333,20 +334,20 @@ final class DarkroomController {
         }
         if (rewindAsked != d.roll.rollNumber) {
             rewindAsked = d.roll.rollNumber;
-            say("Rewind Roll " + d.roll.rollId() + " now, with " + shot + " of " + d.roll.exposures
-                    + " frames shot? Press ENTER once more");
+            say(Lang.f("Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more",
+                    d.roll.rollId(), shot, d.roll.exposures));
             return;
         }
         rewindAsked = -1;
-        if (a.rewindForDarkroom()) say("Rewinding Roll " + d.roll.rollId() + "...");
-        else say("The roll cannot be rewound just now: try again in a moment");
+        if (a.rewindForDarkroom()) say(Lang.f("Rewinding Roll {0}...", d.roll.rollId()));
+        else say(Lang.t("The roll cannot be rewound just now: try again in a moment"));
     }
 
     /** The activity's answer once the rewind has played: the list is read again, the roll now ready to develop. */
     void rewound(boolean ok) {
         if (m.screen != MFilmOverlayView.SCREEN_DARK) return;
         if (ok) open();                             // the roll stays selected
-        else say("The roll could not be rewound: try again in a moment");
+        else say(Lang.t("The roll could not be rewound: try again in a moment"));
     }
 
     // ------------------------------------------------------------ developing
@@ -355,15 +356,15 @@ final class DarkroomController {
         if (devRunning) return;
         a.refreshSystemTelemetry();
         if (d.raw == 0) {
-            say("Roll " + d.roll.rollId() + " was shot as JPEG only: there is no RAW to develop");
+            say(Lang.f("Roll {0} was shot as JPEG only: there is no RAW to develop", d.roll.rollId()));
             return;
         }
         if (m.cardFreeMb >= 0 && m.cardFreeMb < MIN_FREE_MB) {
-            say("The card is almost full: free " + MIN_FREE_MB + " MB to develop a roll");
+            say(Lang.f("The card is almost full: free {0} MB to develop a roll", MIN_FREE_MB));
             return;
         }
         if (m.batteryPct >= 0 && m.batteryPct < 10) {
-            say("The battery is too low to develop a roll");
+            say(Lang.t("The battery is too low to develop a roll"));
             return;
         }
         devRoll = d;
@@ -372,9 +373,9 @@ final class DarkroomController {
         devAbort = false;
         a.setScreen(MFilmOverlayView.SCREEN_DEVELOP);
         String film = d.film != null ? d.film.displayName() : d.roll.filmKey;
-        m.dDevTitle = ("DEVELOPING ROLL " + d.roll.rollId() + " · " + film).toUpperCase(Locale.US);
-        m.dDevFrame = "Roll " + d.roll.rollId();
-        m.dDevStage = "Mixing the chemistry";
+        m.dDevTitle = Lang.f("DEVELOPING ROLL {0}", d.roll.rollId()) + " · " + film.toUpperCase(Locale.US);
+        m.dDevFrame = Lang.f("Roll {0}", d.roll.rollId());
+        m.dDevStage = Lang.t("Mixing the chemistry");
         m.devPermille = 0;
         m.devDone = false;
         m.devError = false;
@@ -443,7 +444,7 @@ final class DarkroomController {
             in = a.getAssets().open("looks/" + roll.filmKey + ".lut");
             lut = FilmDeveloper.readLut(in);
         } catch (IOException e) {
-            error = "No colour table for this film in the app";
+            error = Lang.t("No colour table for this film in the app");
             a.logger.info("FAIL darkroom: looks/" + roll.filmKey + ".lut: " + e);
         } finally {
             if (in != null) {
@@ -454,10 +455,10 @@ final class DarkroomController {
                 }
             }
         }
-        if (look == null && error == null) error = "This film has no darkroom recipe";
+        if (look == null && error == null) error = Lang.t("This film has no darkroom recipe");
 
         File dir = PrintStore.rollDir(mfilm, roll.rollNumber);
-        if (error == null && !dir.isDirectory() && !dir.mkdirs()) error = "Cannot make " + dir.getName() + " on the card";
+        if (error == null && !dir.isDirectory() && !dir.mkdirs()) error = Lang.f("Cannot make {0} on the card", dir.getName());
         if (error == null) PrintStore.sweepTemp(mfilm, roll.rollNumber);
 
         long workMs = 0L;
@@ -470,7 +471,7 @@ final class DarkroomController {
                 continue;
             }
             if (freeMb() < MIN_FREE_MB) {
-                error = "The card is full";
+                error = Lang.t("The card is full");
                 break;
             }
             File arw = findArw(f);
@@ -481,9 +482,9 @@ final class DarkroomController {
             }
             final int index = i;
             int left = n - i;
-            final String eta = made > 0 ? " · about " + minutes(workMs / made * left) + " left" : "";
-            final String frameText = "Frame " + (i + 1) + " of " + n;
-            post(frameText, "Reading the negative" + eta, index * 1000 / n);
+            final String eta = made > 0 ? " · " + minutes(workMs / made * left) : "";
+            final String frameText = Lang.f("Frame {0} of {1}", i + 1, n);
+            post(frameText, Lang.t("Reading the negative") + eta, index * 1000 / n);
 
             FilmDeveloper.Options o = new FilmDeveloper.Options();
             o.scale = opt.scale;
@@ -501,7 +502,7 @@ final class DarkroomController {
                         long now = SystemClock.uptimeMillis();
                         if (now - shown < UI_STEP_MS) return;
                         shown = now;
-                        post(frameText, (stage == FilmDeveloper.STAGE_READING ? "Reading the negative"
+                        post(frameText, Lang.t(stage == FilmDeveloper.STAGE_READING ? "Reading the negative"
                                 : (stage == FilmDeveloper.STAGE_DEVELOPING ? "In the developer" : "Fixed and washed"))
                                 + eta, (index * 1000 + Math.max(0, Math.min(1000, permille))) / n);
                     }
@@ -570,15 +571,15 @@ final class DarkroomController {
         m.devStopping = false;
         m.devError = error != null || (failed > 0 && total == 0);
         if (error != null) {
-            m.dDevFrame = "Stopped";
-            m.dDevStage = error + (total > 0 ? " · " + total + " of " + n + " prints are on the card" : "");
+            m.dDevFrame = Lang.t("Stopped");
+            m.dDevStage = error + (total > 0 ? " · " + Lang.f("{0} of {1} prints are on the card", total, n) : "");
         } else if (stopped) {
-            m.dDevFrame = "Stopped";
-            m.dDevStage = total + " of " + n + " prints so far · develop the roll again for the rest";
+            m.dDevFrame = Lang.t("Stopped");
+            m.dDevStage = Lang.f("{0} of {1} prints so far · develop the roll again for the rest", total, n);
         } else {
-            m.dDevFrame = total + (total == 1 ? " print" : " prints");
-            m.dDevStage = "In MFILM/" + PrintStore.rollDir(a.mfilmDir, d.roll.rollNumber).getName() + " on the card"
-                    + (failed > 0 ? " · " + failed + " failed (see MFILM.LOG)" : "");
+            m.dDevFrame = total == 1 ? Lang.t("1 print") : Lang.f("{0} prints", total);
+            m.dDevStage = Lang.f("In {0} on the card", "MFILM/" + PrintStore.rollDir(a.mfilmDir, d.roll.rollNumber).getName())
+                    + (failed > 0 ? " · " + Lang.f("{0} failed (see MFILM.LOG)", failed) : "");
             m.devPermille = 1000;
         }
         a.logger.info("darkroom: roll " + d.roll.rollId() + " made=" + made + " had=" + had + " failed=" + failed
@@ -644,7 +645,7 @@ final class DarkroomController {
 
     private static String minutes(long ms) {
         long min = (ms + 30000L) / 60000L;
-        return min <= 0 ? "a minute" : (min + " min");
+        return min <= 0 ? Lang.t("about a minute left") : Lang.f("about {0} min left", min);
     }
 
     // ------------------------------------------------------------ the prints
@@ -659,14 +660,14 @@ final class DarkroomController {
             }
         }
         if (jpgs.isEmpty()) {
-            if (m.screen == MFilmOverlayView.SCREEN_DARK) say("No prints of Roll " + d.roll.rollId() + " yet: ENTER develops it");
+            if (m.screen == MFilmOverlayView.SCREEN_DARK) say(Lang.f("No prints of Roll {0} yet: ENTER develops it", d.roll.rollId()));
             return;
         }
         File[] prints = jpgs.toArray(new File[jpgs.size()]);
         Arrays.sort(prints);
         String film = d.film != null ? d.film.displayName() : d.roll.filmKey;
         a.setScreen(MFilmOverlayView.SCREEN_PRINTS);
-        viewer.open(prints, "Roll " + d.roll.rollId() + " \u00b7 " + film + " \u00b7 ");
+        viewer.open(prints, Lang.f("Roll {0}", d.roll.rollId()) + " \u00b7 " + film + " \u00b7 ");
     }
 
     // ------------------------------------------------------------ lifecycle

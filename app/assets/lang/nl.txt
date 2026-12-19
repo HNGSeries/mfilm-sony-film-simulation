@@ -1,0 +1,1042 @@
+# M-Film Sony: Nederlands (Dutch, nl).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Ontwikkel een vol rolletje tot afdrukken, hier in de camera
+
+Every finished roll is developed
+Alle volle rolletjes zijn ontwikkeld
+
+1 roll to develop
+1 rolletje te ontwikkelen
+
+{0} rolls to develop
+{0} rolletjes te ontwikkelen
+
+IN THE CAMERA
+IN DE CAMERA
+
+{0} of {1} frames shot
+{0} van {1} opnamen gemaakt
+
+Nothing is shot on Roll {0} yet
+Op rolletje {0} staat nog niets
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER spoelt rolletje {0} terug, dan kan het ontwikkeld worden
+
+1 frame
+1 opname
+
+{0} frames
+{0} opnamen
+
+NO RAW
+GEEN RAW
+
+TO DEVELOP
+TE ONTWIKKELEN
+
+{0}/{1} PRINTS
+{0}/{1} AFDRUKKEN
+
+DEVELOPED
+ONTWIKKELD
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Rolletje {0} opnieuw ontwikkelen en de {1} afdrukken vervangen? Druk nog eens op MOVIE
+
+No prints of Roll {0} yet: ENTER develops it
+Nog geen afdrukken van rolletje {0}: ENTER ontwikkelt het
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Rolletje {0} nu terugspoelen, met {1} van {2} opnamen gemaakt? Druk nog eens op ENTER
+
+Rewinding Roll {0}...
+Rolletje {0} wordt teruggespoeld...
+
+The roll cannot be rewound just now: try again in a moment
+Het rolletje kan nu niet teruggespoeld worden: probeer het zo nog eens
+
+The roll could not be rewound: try again in a moment
+Het rolletje kon niet teruggespoeld worden: probeer het zo nog eens
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+Rolletje {0} is alleen als JPEG gemaakt: er is geen RAW om te ontwikkelen
+
+The card is almost full: free {0} MB to develop a roll
+De kaart is bijna vol: maak {0} MB vrij om te ontwikkelen
+
+The battery is too low to develop a roll
+De batterij is te zwak om een rolletje te ontwikkelen
+
+DEVELOPING ROLL {0}
+ROLLETJE {0} WORDT ONTWIKKELD
+
+Roll {0}
+Rolletje {0}
+
+Mixing the chemistry
+De chemie wordt gemengd
+
+No colour table for this film in the app
+Geen kleurtabel voor deze film in de app
+
+This film has no darkroom recipe
+Deze film heeft geen doka-recept
+
+Cannot make {0} on the card
+Kan {0} niet aanmaken op de kaart
+
+The card is full
+De kaart is vol
+
+Frame {0} of {1}
+Opname {0} van {1}
+
+Reading the negative
+Het negatief wordt gelezen
+
+In the developer
+In de ontwikkelaar
+
+Fixed and washed
+Gefixeerd en gespoeld
+
+Stopped
+Gestopt
+
+{0} of {1} prints are on the card
+{0} van {1} afdrukken staan op de kaart
+
+{0} of {1} prints so far · develop the roll again for the rest
+{0} van {1} afdrukken tot nu toe · ontwikkel opnieuw voor de rest
+
+1 print
+1 afdruk
+
+{0} prints
+{0} afdrukken
+
+In {0} on the card
+In {0} op de kaart
+
+{0} failed (see MFILM.LOG)
+{0} mislukt (zie MFILM.LOG)
+
+about a minute left
+nog ongeveer een minuut
+
+about {0} min left
+nog ongeveer {0} min
+
+WARN: {0}
+LET OP: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+ROLLETJE {0} HERVAT ({1}/{2})
+
+UNTESTED CAMERA {0}
+NIET-GETESTE CAMERA {0}
+
+CHECKING LAST SHOT
+LAATSTE OPNAME WORDT GECONTROLEERD
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+OPNAME ONDERBROKEN - NIET OPGESLAGEN: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+OPNAME ONDERBROKEN - CONTROLEER DE LAATSTE OPNAME
+
+WAIT: SAVING FRAME TO CARD
+WACHT: OPNAME WORDT OP DE KAART GEZET
+
+Pick a film on another shelf first
+Kies eerst een film op een andere plank
+
+Favorites are full ({0}): unstar one first
+Favorieten zijn vol ({0}): haal er eerst een weg
+
+{0} starred ({1} of {2})
+{0} is favoriet ({1} van {2})
+
+{0} unstarred
+{0} is geen favoriet meer
+
+CARD LOW (<100 MB): CANNOT START ROLL
+KAART BIJNA VOL (<100 MB): GEEN NIEUW ROLLETJE
+
+Card low (<100 MB): cannot start a roll
+Kaart bijna vol (<100 MB): geen nieuw rolletje mogelijk
+
+{0} exposures
+{0} opnamen
+
+LOADED ROLL {0}
+ROLLETJE {0} GELADEN
+
+ROLL WRITE FAILED: {0}
+ROLLETJE NIET WEGGESCHREVEN: {0}
+
+ROLL LOAD ERROR: {0}
+FOUT BIJ HET LADEN: {0}
+
+REWOUND ROLL {0}
+ROLLETJE {0} TERUGGESPOELD
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+ROLLETJE {0} TERUGGESPOELD ({1} OPNAMEN) - KLAAR VOOR DE DOKA
+
+REWIND FAILED: {0}
+TERUGSPOELEN MISLUKT: {0}
+
+REWIND ERROR: {0}
+FOUT BIJ TERUGSPOELEN: {0}
+
+VIEWFINDER: {0}
+ZOEKER: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+GEEN CAMERABEDIENING IN DEMOMODUS
+
+CAMERA NOT READY
+CAMERA NIET GEREED
+
+MODE CHANGE FAILED
+MODUS WISSELEN MISLUKT
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO LIGT VAST OP DE FILM (INSTELLINGEN > FILM-ISO)
+
+CHECKING LAST SHOT - WAIT
+LAATSTE OPNAME WORDT GECONTROLEERD - WACHT
+
+ROLL COMPLETE - PRESS ENTER
+ROLLETJE VOL - DRUK OP ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+KAART BIJNA VOL (<100 MB) - KAN NIET FOTOGRAFEREN
+
+PREPARING CARD - TRY AGAIN
+KAART WORDT VOORBEREID - PROBEER OPNIEUW
+
+CAPTURE FAILED
+OPNAME MISLUKT
+
+SAVED {0}
+{0} OPGESLAGEN
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+ROLLETJE VOL ({0}/{1}) - DRUK OP ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+CAMERAKLOK NIET INGESTELD - CONTROLEER DATUM/TIJD
+
+JPEG ONLY! SET RAW+JPG
+ALLEEN JPEG! KIES RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+LOGBOEK NIET WEGGESCHREVEN: {0}
+
+ROLL LOG ERROR: {0}
+FOUT IN HET ROLLETJESLOGBOEK: {0}
+
+JPEG ONLY!
+ALLEEN JPEG!
+
+END OF ROLL
+EINDE ROLLETJE
+
+End of roll · rewind to load
+Einde rolletje · terugspoelen om te laden
+
+{0} shot · {1} left
+{0} gemaakt · {1} over
+
+Finish Roll {0}
+Rolletje {0} afronden
+
+{0} of {1} · rewind to load next
+{0} van {1} · terugspoelen en het volgende laden
+
+{0} of {1}
+{0} van {1}
+
+{0} left · last frames · rewind roll
+{0} over · laatste opnamen · terugspoelen
+
+Roll {0} is finished
+Rolletje {0} is vol
+
+Rewind Roll {0}?
+Rolletje {0} terugspoelen?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+Sluit {0} af voor de doka. Foto's in DCIM blijven onaangeroerd.
+
+Rewind & Load
+Terugspoelen en laden
+
+Rewind & New Roll
+Terugspoelen en nieuw rolletje
+
+Load film
+Film laden
+
+Choose a stock and start shooting
+Kies een film en ga fotograferen
+
+No favorites yet
+Nog geen favorieten
+
+No films
+Geen films
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN voor de andere planken, daarna maakt MOVIE een film favoriet (max. 5)
+
+{0} viewfinder · Camera status
+Zoeker {0} · Camerastatus
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Koffie en socials
+
+SAVING... DO NOT POWER OFF
+OPSLAAN... NIET UITZETTEN
+
+CARD LOW (<100 MB)
+KAART BIJNA VOL (<100 MB)
+
+CARD LOW!
+KAART BIJNA VOL!
+
+ROLL COMPLETE (ENTER)
+ROLLETJE VOL (ENTER)
+
+{0} GB free
+{0} GB vrij
+
+{0} MB free
+{0} MB vrij
+
+card ?
+kaart ?
+
+IN CAMERA
+IN CAMERA
+
+No film
+Geen film
+
+Load a roll to start
+Laad een rolletje om te beginnen
+
+Change film
+Film wisselen
+
+Rewinds this roll first
+Spoelt eerst dit rolletje terug
+
+Darkroom
+Donkere kamer
+
+Develop finished rolls in the camera
+Ontwikkel volle rolletjes in de camera
+
+Settings
+Instellingen
+
+Exit M-Film
+M-Film afsluiten
+
+Return to Sony camera
+Terug naar de Sony-camera
+
+PROCESS
+PROCES
+
+No roll loaded
+Geen rolletje geladen
+
+LAST FRAMES
+LAATSTE OPNAMEN
+
+No frames yet
+Nog geen opnamen
+
+Cancel
+Annuleren
+
+FRAMES
+OPNAMEN
+
+M-Film is free.
+M-Film is gratis.
+
+A coffee keeps it going.
+Een kop koffie houdt het gaande.
+
+DEMO MODE (NO SONY CAMERA)
+DEMOMODUS (GEEN SONY-CAMERA)
+
+Shutter simulates a shot · MENU for Home
+Ontspanknop bootst een opname na · MENU: Start
+
+Select
+Kiezen
+
+Open
+Openen
+
+Rewind
+Terugspoelen
+
+Camera
+Camera
+
+Exit
+Afsluiten
+
+Film
+Film
+
+Shelf
+Plank
+
+Exp
+Opn.
+
+Favorite
+Favoriet
+
+Load
+Laden
+
+Back
+Terug
+
+Home
+Start
+
+Rewind roll
+Terugspoelen
+
+Change
+Wijzigen
+
+ENTER Zoom
+ENTER Zoom
+
+Zoom {0}x
+Zoom {0}x
+
+Bringing up the print...
+De afdruk wordt opgehaald...
+
+This print cannot be shown
+Deze afdruk kan niet getoond worden
+
+Not enough memory to show this print
+Te weinig geheugen om deze afdruk te tonen
+
+REWINDING
+TERUGSPOELEN
+
+Winding the film back into its cartridge
+De film wordt terug in de cassette gespoeld
+
+Rewound
+Teruggespoeld
+
+Reading the rolls...
+Rolletjes worden gelezen...
+
+No finished rolls yet
+Nog geen volle rolletjes
+
+Shoot a roll and rewind it, then develop it here.
+Schiet een rolletje vol, spoel het terug en ontwikkel het hier.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: scherm uit  ·  andere toets: scherm aan
+
+The picture comes up here
+Het beeld komt hier op
+
+WANT IT FASTER?
+MOET HET SNELLER?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Darkrooms op je computer\nontwikkelt een heel rolletje in\nseconden, vanaf deze kaart.
+
+LOADING
+LADEN
+
+FRAME
+OPNAME
+
+Cartridge in
+Cassette erin
+
+Drawing the leader across
+De aanloopstrook wordt overgetrokken
+
+Ready for frame 1
+Klaar voor opname 1
+
+Winding on to the first frame
+Doorspoelen naar de eerste opname
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film is gratis en open source. Heeft het je\nfoto's opgeleverd die je mooi vindt, scan dan de\ncode met je telefoon. Elke koffie houdt het gaande.
+
+FOLLOW M-FILM
+VOLG M-FILM
+
+Thank you!
+Dank je wel!
+
+Loading...
+Laden...
+
+Roll
+Rolletje
+
+Develop
+Ontwikkelen
+
+Prints
+Afdrukken
+
+Develop again
+Opnieuw ontwikkelen
+
+See the prints
+Afdrukken bekijken
+
+Stopping after this frame
+Stopt na deze opname
+
+Stop after this frame
+Stoppen na deze opname
+
+Dim the screen (saves battery)
+Scherm dimmen (spaart de batterij)
+
+Auto
+Auto
+
+MODE: {0}
+MODUS: {0}
+
+APERTURE: SET ON THE LENS
+DIAFRAGMA: INSTELLEN OP HET OBJECTIEF
+
+{0}: NOT SET BY HAND IN {1}
+{0}: NIET MET DE HAND IN TE STELLEN IN {1}
+
+Viewfinder
+Zoeker
+
+Focusing screen
+Matglas
+
+Battery in viewfinder
+Batterij in de zoeker
+
+Shooting mode
+Opnamemodus
+
+Film ISO
+Film-ISO
+
+Flash
+Flits
+
+Film mode
+Filmmodus
+
+Sounds
+Geluiden
+
+Print size
+Afdrukformaat
+
+Date stamp
+Datumstempel
+
+Grain
+Korrel
+
+Start screen
+Startscherm
+
+Boot animation
+Opstartanimatie
+
+Motion
+Beweging
+
+Screen colour
+Schermkleur
+
+Second dial
+Tweede wiel
+
+Third dial
+Derde wiel
+
+C1 button
+C1-knop
+
+C2 button
+C2-knop
+
+C3 button
+C3-knop
+
+AEL button
+AEL-knop
+
+Fn button
+Fn-knop
+
+Language
+Taal / Language
+
+Storage quality
+Opslagkwaliteit
+
+Memory & card
+Geheugen en kaart
+
+About
+Over
+
+Support M-Film
+Steun M-Film
+
+Off
+Uit
+
+On
+Aan
+
+Classic
+Klassiek
+
+Minimal
+Minimaal
+
+Rangefinder
+Meetzoeker
+
+Clean
+Leeg
+
+Split image
+Snijbeeld
+
+Grid
+Raster
+
+Crosshair
+Kruisdraad
+
+Adjustable
+Instelbaar
+
+Locked
+Vast
+
+Basic
+Eenvoudig
+
+Realistic
+Realistisch
+
+Small
+Klein
+
+Medium
+Middel
+
+12-bit
+12 bits
+
+16-bit
+16 bits
+
+24-bit
+24 bits
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Wat de zoeker toont tijdens het\nfotograferen. UP (DISP) wisselt ook.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Een snijbeeldcirkel, een raster of een\nkruisdraad. Alleen decoratie.
+
+Battery level beside the frame\ncounter while shooting.
+Batterijniveau naast de teller\ntijdens het fotograferen.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S of M. De MOVIE-knop\nwisselt tijdens het fotograferen.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Een nieuw rolletje zet de ISO van de\nfilm. Vast: daarna niet te wijzigen.
+
+When the flash is up: fire with every\nframe, or never fire.
+Als de flitser omhoog staat: flitst\nbij elke opname, of nooit.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Eenvoudig: een vol rolletje sluit.\nRealistisch: zie het eerst terugspoelen.
+
+Rewinding a roll can be heard.\nOff is silent.
+Het terugspoelen is te horen.\nUit is stil.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Klein 1364 x 908, Middel 2728 x 1816.\nMiddel duurt twee keer zo lang.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+De opnamedatum in de hoek van elke\nafdruk. MOVIE ontwikkelt opnieuw.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Filmkorrel op de afdrukken,\nzo sterk als die van de film zelf.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Camera: met een rolletje direct naar\nde zoeker. Start: het menu.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Het M-Film-beeldmerk bij het starten.\nElke toets slaat het over.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Schuiven en vervagen tussen schermen.\nUit is vlotter op een trage camera.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Hoe verlopen gerasterd worden. Kies\nwat geen ringen geeft op je LCD.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+Bij het fotograferen: draait de gekozen\nwaarde, altijd één waarde, of niets.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+Bij het fotograferen: kiest een waarde\nvoor de wielen, of een functie.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+Bij het fotograferen: kiest een waarde.\nDe camera kan Fn zelf houden.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Auto: de taal die in de camera is\ningesteld. Of kies er hier een.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Bepaalt de camera. M-Film heeft RAW\nof RAW+JPEG nodig om te ontwikkelen.
+
+Java heap in use and free space\non the memory card.
+Java-heap in gebruik en vrije\nruimte op de geheugenkaart.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film voor Sony-camera's, gratis en\nopen source. ENTER: koffie, socials.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: een code om te scannen voor\neen koffie, en waar je M-Film volgt.
+
+Selected value
+Gekozen waarde
+
+Shutter
+Sluitertijd
+
+Aperture
+Diafragma
+
+ISO
+ISO
+
+Exp. comp
+Bel.-comp.
+
+Next value
+Volgende waarde
+
+Select shutter
+Sluitertijd kiezen
+
+Select aperture
+Diafragma kiezen
+
+Select ISO
+ISO kiezen
+
+Select exp. comp
+Bel.-comp. kiezen
+
+Viewfinder style
+Zoekerstijl
+
+Open roll
+Rolletje openen
+
+MANUAL
+HANDMATIG
+
+PROGRAM
+PROGRAMMA
+
+FAVORITES
+FAVORIETEN
+
+COLOUR
+KLEUR
+
+SLIDE
+DIA
+
+B&W
+Z/W
+
+CINE
+CINE
+
+Soft warm skin, gentle highlights
+Zachte warme huid, milde hooglichten
+
+Tungsten cine film, night goes blue
+Kunstlicht-cinefilm, de nacht wordt blauw
+
+Punchy colour, ultra fine grain
+Pittige kleur, ultrafijne korrel
+
+Golden hour, all day long
+Het gouden uur, de hele dag
+
+Green shadows, everyday snaps
+Groene schaduwen, alledaagse kiekjes
+
+Vivid slide film, hard contrast
+Levendige diafilm, hard contrast
+
+Classic B&W, forgiving latitude
+Klassiek zwart-wit, vergevingsgezind
+
+Gritty contrast, street classic
+Rauw contrast, straatklassieker
+
+M-Film's own cine look, cool shadows
+M-Films eigen cinelook, koele schaduwen
+
+Fine grain, natural skin tones
+Fijne korrel, natuurlijke huidtinten
+
+Low light portraits, warm grain
+Portretten bij weinig licht, warme korrel
+
+Natural colour, soft contrast
+Natuurlijke kleur, zacht contrast
+
+Vivid colour for portraits
+Levendige kleur voor portretten
+
+Neutral skin, quiet colour
+Neutrale huid, rustige kleur
+
+More colour, same skin tones
+Meer kleur, dezelfde huidtinten
+
+Ultra colour, punchy everyday
+Ultrakleur, pittig voor elke dag
+
+Bright consumer colour
+Heldere consumentenkleur
+
+Everyday colour, more speed
+Kleur voor elke dag, meer gevoeligheid
+
+Crisp colour, cool and clean
+Frisse kleur, koel en schoon
+
+Airy pastels, fourth colour layer
+Luchtige pastels, vierde kleurlaag
+
+Night portraits, soft palette
+Nachtportretten, zacht palet
+
+Natural colour, fine grain
+Natuurlijke kleur, fijne korrel
+
+Clean daylight colour
+Schone daglichtkleur
+
+Fuji greens, everyday snaps
+Fuji-groen, alledaagse kiekjes
+
+Indoor speed, Fuji colour
+Snel voor binnen, Fuji-kleur
+
+Night snaps, bold grain
+Nachtkiekjes, stevige korrel
+
+Fast all-rounder, cool shadows
+Snelle allrounder, koele schaduwen
+
+Warm reds, holiday colour
+Warm rood, vakantiekleuren
+
+Saturated, punchy Agfa colour
+Verzadigde, pittige Agfa-kleur
+
+Shot through the back: red-orange
+Door de achterkant belicht: roodoranje
+
+Rich colour, softer than the 50
+Rijke kleur, zachter dan de 50
+
+Neutral slide, balanced colour
+Neutrale dia, kleur in balans
+
+Fast slide, clean colour
+Snelle dia, schone kleur
+
+Fast slide, finer grain
+Snelle dia, fijnere korrel
+
+Soft slide film for skin
+Zachte diafilm voor huid
+
+Bright consumer slide
+Heldere consumentendia
+
+Legendary fine grain, deep reds
+Legendarisch fijne korrel, diep rood
+
+Magazine colour of the 70s
+Tijdschriftkleur van de jaren 70
+
+Faster Kodachrome, warm grain
+Snellere Kodachrome, warme korrel
+
+Warm, gentle Ektachrome
+Warme, milde Ektachrome
+
+Very saturated Ektachrome
+Zeer verzadigde Ektachrome
+
+Everyday Kodak slide
+Kodak-dia voor elke dag
+
+Fast Kodak slide, more grain
+Snelle Kodak-dia, meer korrel
+
+Extra saturated Kodak slide
+Extra verzadigde Kodak-dia
+
+Cool, crisp Agfa slide
+Koele, frisse Agfa-dia
+
+Slide in C-41: wild contrast
+Dia in C-41: wild contrast
+
+Cross-processed, yellow highlights
+Cross-processed, gele hooglichten
+
+Cross-process blues and yellows
+Blauw en geel van cross-processing
+
+Ultra fine grain, smooth tones
+Ultrafijne korrel, vloeiende tinten
+
+Sharp, modern B&W
+Scherp, modern zwart-wit
+
+Push-ready, grainy nights
+Klaar om te pushen, korrelige nachten
+
+Chromogenic B&W, smooth grain
+Chromogeen zwart-wit, gladde korrel
+
+Infrared impression, white leaves
+Infraroodindruk, witte bladeren
+
+Fine, sharp modern B&W
+Fijn, scherp modern zwart-wit
+
+Smooth grain at 400
+Gladde korrel bij 400
+
+Pushes into the dark
+Pusht tot in het donker
+
+Classic medium speed B&W
+Klassiek zwart-wit, middelsnel
+
+Slow, super fine grain
+Traag, superfijne korrel
+
+Fast classic Ilford
+Snelle klassieke Ilford
+
+C-41 B&W, smooth tones
+C-41-zwart-wit, vloeiende tinten
+
+Fine grain, deep blacks
+Fijne korrel, diep zwart
+
+Fast and contrasty B&W
+Snel en contrastrijk zwart-wit
+
+Very fine, slow Agfa B&W
+Zeer fijn, traag Agfa-zwart-wit
+
+Classic Agfa B&W
+Klassiek Agfa-zwart-wit
+
+Extended red, dark skies
+Uitgebreid rood, donkere luchten
+
+Soft tonal B&W
+Zwart-wit met zachte tinten
+
+Orthochromatic: reds go dark
+Orthochromatisch: rood wordt donker
+
+Infrared impression, bright leaves
+Infraroodindruk, heldere bladeren
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 belicht op 1600, één stop gepusht
+
+Portra 800 at 3200, pushed two stops
+Portra 800 op 3200, twee stops gepusht
+
+Warm everyday Kodak, bright colour
+Warme Kodak voor elke dag, heldere kleur
+
+Fuji's cheap and cheerful daylight film
+Fuji's goedkope en vrolijke daglichtfilm
+
+Fuji all-rounder, cool greens
+Fuji-allrounder, koel groen
+
+Clean modern slide, neutral colour
+Schone moderne dia, neutrale kleur
+
+Cine daylight, finest grain
+Cine-daglicht, de fijnste korrel
+
+Cine tungsten, night goes blue
+Cine-kunstlicht, de nacht wordt blauw
+
+Cine daylight, soft movie colour
+Cine-daglicht, zachte filmkleur
+
+Cine night film, tungsten blue
+Cine-nachtfilm, kunstlichtblauw
+
+Kodak's new cine daylight stock
+Kodaks nieuwe cine-daglichtfilm
+
+Buy the developer a coffee
+Trakteer de ontwikkelaar op koffie

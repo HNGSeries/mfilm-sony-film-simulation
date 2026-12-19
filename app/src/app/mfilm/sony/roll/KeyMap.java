@@ -71,12 +71,12 @@ public final class KeyMap {
 
     /** "SHUTTER", "APERTURE", "ISO", "EXP. COMP" for a banner, "" for none. */
     public static String slotName(int slot) {
-        return slot >= 0 && slot < SLOT_NAMES.length ? SLOT_NAMES[slot] : "";
+        return slot >= 0 && slot < SLOT_NAMES.length ? Lang.t(SLOT_NAMES[slot]) : "";
     }
 
     /** Why a value cannot be set in this mode, for a short banner. */
     public static String notInMode(int slot, int mode, boolean apertureKnown) {
-        if (slot == ExposureModel.SLOT_F && !apertureKnown) return "APERTURE: SET ON THE LENS";
-        return slotName(slot) + ": NOT SET BY HAND IN " + ExposureModel.letter(mode);
+        if (slot == ExposureModel.SLOT_F && !apertureKnown) return Lang.t("APERTURE: SET ON THE LENS");
+        return Lang.f("{0}: NOT SET BY HAND IN {1}", slotName(slot), ExposureModel.letter(mode));
     }
 }
