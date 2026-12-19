@@ -50,7 +50,7 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.5-beta";
+    static final String VERSION = "0.1.6-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -197,6 +197,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         dcimDir = new File(sdRoot, "DCIM");
         logger = new AppLogger(mfilmDir);
         logger.info("======== M-Film " + VERSION + " launch ========");
+        installCrashLog();
         logger.info("ui font: " + overlay.fontState());
         body = CameraBody.read();
         Settings.showCustomControls(body.hasCustomControls());
@@ -654,6 +655,31 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             ui.removeCallbacks(saveExposureTask);
             ui.postDelayed(saveExposureTask, EXPOSURE_SAVE_DELAY_MS);
         }
+    }
+
+    /**
+     * Writes an uncaught exception (any thread) to MFILM.LOG before Android ends the app, so a crash on the
+     * camera leaves its cause on the card instead of a log that just stops.
+     */
+    private void installCrashLog() {
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    StringBuilder sb = new StringBuilder("CRASH in thread ").append(t.getName()).append(": ").append(e);
+                    for (Throwable c = e; c != null; c = c.getCause()) {
+                        if (c != e) sb.append(" | caused by ").append(c);
+                        StackTraceElement[] st = c.getStackTrace();
+                        for (int i = 0; i < st.length && i < 12; i++) sb.append("\n    at ").append(st[i]);
+                    }
+                    logger.info(sb.toString());
+                    logger.flushAtomic();
+                } catch (Throwable ignored) {
+                    // the log itself failed: nothing more to do
+                }
+                if (prev != null) prev.uncaughtException(t, e);
+            }
+        });
     }
 
     // ------------------------------------------------------------ Key handling

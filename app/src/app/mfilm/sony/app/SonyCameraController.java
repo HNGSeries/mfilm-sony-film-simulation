@@ -786,7 +786,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             return "color-space=" + p.get("color-space")
                     + " storage-fmt=" + p.get("storage-fmt")
                     + " color-mode=" + p.get("color-mode")
-                    + " picture-effect=" + p.get("picture-effect");
+                    + " picture-effect=" + p.get("picture-effect")
+                    + " flash-mode=" + p.get("flash-mode") + " (" + p.get("flash-mode-values") + ")";
         } catch (Throwable t) {
             return "unreadable: " + t;
         }
