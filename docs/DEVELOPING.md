@@ -11,13 +11,14 @@ The user-facing README is [../README.md](../README.md).
 | `core/test` | `CoreTests`: 9 unit tests + 4 tests against a real a5000 ARW and a LibRaw reference dump |
 | `probe/` | "M-Film Probe" camera app (Android 2.3 / API 10): measures heap, card speed, ARW decode and develop time on the body, writes `MFILM/PROBE.TXT` + `PROBE.JPG` (1/2 size) + `PROBE_Q.JPG` (1/4 size), then runs a guided key test |
 | `app/` | The M-Film camera app: film shelf, roll logging, five viewfinder styles, boot and rewind animations, and the in-camera darkroom (`app/src/.../dark`: develops a roll's ARW files into JPEG prints in `MFILM/ROLLnnn`). Canvas UI in `MFilmOverlayView` with `HudPainter`, `ScenePainter`, `Dither`; name and icon in `app/res` |
-| `app/assets` | Barlow fonts, the 79 film colour tables (`looks/`, CC BY-SA 4.0 in part, see `THIRD_PARTY.md`) and the cartridge pictures (`cans/`) |
+| `app/assets` | The fonts (`fonts/`, Barlow with Cyrillic, Greek, Thai and CJK added, see `THIRD_PARTY.md`), the translations (`lang/<code>.txt`, one file per language, see [../tools/i18n/README.md](../tools/i18n/README.md)), the 79 film colour tables (`looks/`, CC BY-SA 4.0 in part, see `THIRD_PARTY.md`) and the cartridge pictures (`cans/`) |
 | `art/canisters` | The cartridge drawings: `liveries.py` describes each stock's label after a photograph of the real one, `render.py` draws it, `gen.py` writes `masters/<key>.png` (square pixels, with the leader, for any port to use) and the Sony app's sizes |
 | `art/icon` | The launcher icon and its script |
 | `art/sounds` | `make_sounds.py` synthesises the rewind sounds (no recordings) into `app/assets/sounds/*.wav` |
 | `app/donate.txt`, `tools/gen_donate.py` | The donate link and the social accounts of the About page; the script turns them into `DonateCode.java` (QR code drawn by the app; needs `pip install segno`) |
 | `installer/` | The one-click desktop installer (Windows, macOS), built on Sony-PMCA-RE. User guide: [installer.md](installer.md) |
 | `tools/gen_looks.py` | Brings the colour tables and per-stock numbers over from the Canon repository |
+| `tools/i18n/` | `check.py` checks the translation files against the texts in the code; `build_fonts.py` builds the fonts in `app/assets/fonts` |
 | `tools/build_app.ps1` | Build and sign the M-Film app APK, then copy it once per camera with the M-Film Canon naming: `build\mfilm-<camera>-<version>[_BETA].apk` (e.g. `mfilm-a6000-0.1.3_BETA.apk`; `_BETA` for a beta version or a camera not yet tried, `-Tested a5000` drops it; all copies are the same APK, no firmware in the name because one APK runs on every firmware) |
 | `tools/run_core_tests.ps1` | Compile and run the core tests on the PC |
 | `tools/build_probe.ps1` | Build and sign the probe APK without Gradle (javac, d8, aapt2, zipalign, apksigner) |

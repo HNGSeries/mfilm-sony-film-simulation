@@ -1,7 +1,7 @@
 # Third-party credits
 
-No third-party code is bundled in the APK. The APK bundles these third-party assets: the Barlow typeface and the
-film colour tables. The other projects below were used as references.
+No third-party code is bundled in the APK. The APK bundles these third-party assets: the fonts (built from
+Barlow, Sofia Sans, Prompt and Noto Sans CJK) and the film colour tables. The other projects below were used as references.
 
 ## The film colour tables (CC BY-SA 4.0)
 
@@ -35,12 +35,25 @@ endorsed by Kodak, Fujifilm, Ilford, Agfa, CineStill, Lomography, Rollei or othe
 Used only by the drawing tool (`art/canisters/fonts/LiberationSerif-*.ttf`, licence `LIBERATION-OFL.txt`) for the
 serif words on some cartridges. Not bundled in the APK as a font.
 
-## Barlow typeface (SIL Open Font License 1.1)
+## The fonts (SIL Open Font License 1.1)
 
-Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). Bundled since the pre-beta test builds as
-`app/assets/fonts/Barlow-Medium.ttf`, `Barlow-SemiBold.ttf` and `BarlowCondensed-SemiBold.ttf`, subset to Latin-1
-plus a few punctuation marks with fontTools `pyftsubset` (GSUB/GPOS/GDEF dropped; Android 2.3 does not use them).
-The same TTFs are in `mfilm-canon-film-simulation` (`ml-dev/filmos/fonts`). Licence text: `app/assets/fonts/OFL.txt`.
+`app/assets/fonts/MFilm-*.ttf` (family name "MFilm Sans") are built by `tools/i18n/build_fonts.py` from these
+typefaces, each under the SIL Open Font License 1.1:
+
+- **Barlow** and **Barlow Condensed** (Medium, SemiBold, Condensed SemiBold), the face of every Latin-script
+  text, kept as it is. Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow). The same
+  face is in `mfilm-canon-film-simulation` (`ml-dev/filmos/fonts`).
+- **Sofia Sans** and **Sofia Sans Condensed**, for the Cyrillic (in its international forms) and Greek
+  letters. Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans).
+- **Prompt**, for the Thai letters. Copyright (c) 2015, Cadson Demak (info@cadsondemak.com).
+- **Noto Sans JP / SC / TC / KR**, for the Japanese, Chinese and Korean characters the translations use
+  (`MFilm-ja-*`, `MFilm-sc-*`, `MFilm-tc-*`, `MFilm-kr-*`). (c) 2014-2021 Adobe (http://www.adobe.com/), with
+  Reserved Font Name 'Source'.
+
+The added letters are scaled to stand beside Barlow's, the layout tables are dropped (Android 2.3 does not
+use them) and some Thai mark forms are given private-use codes. The built fonts are modified versions under
+the same licence and use none of the original font names. Licence text and the notices:
+`app/assets/fonts/OFL.txt`.
 
 ## PMCADemo and OpenMemories-Framework (MIT)
 

@@ -77,8 +77,8 @@ public final class ExposureModel {
     }
 
     public static String modeToast(int mode) {
-        if (mode < MODE_M || mode > MODE_P) return "MODE: --";
-        return "MODE: " + MODE_LETTERS[mode] + " · " + MODE_NAMES[mode];
+        if (mode < MODE_M || mode > MODE_P) return Lang.f("MODE: {0}", "--");
+        return Lang.f("MODE: {0}", MODE_LETTERS[mode] + " · " + Lang.t(MODE_NAMES[mode]));
     }
 
     public static boolean slotAvailable(int mode, int slot, boolean apertureKnown) {

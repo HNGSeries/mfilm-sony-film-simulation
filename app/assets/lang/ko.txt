@@ -1,0 +1,1042 @@
+# M-Film Sony: 한국어 (Korean, ko).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+다 찍은 롤을 카메라 안에서 현상해 사진으로 만듭니다
+
+Every finished roll is developed
+다 찍은 롤은 모두 현상했습니다
+
+1 roll to develop
+현상할 롤 1개
+
+{0} rolls to develop
+현상할 롤 {0}개
+
+IN THE CAMERA
+카메라 안
+
+{0} of {1} frames shot
+{1}컷 중 {0}컷 촬영
+
+Nothing is shot on Roll {0} yet
+롤 {0}: 아직 찍은 컷이 없습니다
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER로 롤 {0} 되감기 후 현상할 수 있습니다
+
+1 frame
+1컷
+
+{0} frames
+{0}컷
+
+NO RAW
+RAW 없음
+
+TO DEVELOP
+현상 대기
+
+{0}/{1} PRINTS
+사진 {0}/{1}
+
+DEVELOPED
+현상 완료
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+롤 {0} 다시 현상해 사진 {1}장을 바꿀까요? MOVIE를 한 번 더
+
+No prints of Roll {0} yet: ENTER develops it
+롤 {0}의 사진이 아직 없습니다: ENTER로 현상
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+롤 {0} ({1}/{2}컷 촬영) 지금 되감을까요? ENTER를 한 번 더
+
+Rewinding Roll {0}...
+롤 {0} 되감는 중...
+
+The roll cannot be rewound just now: try again in a moment
+지금은 되감을 수 없습니다: 잠시 후 다시 시도
+
+The roll could not be rewound: try again in a moment
+되감지 못했습니다: 잠시 후 다시 시도
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+롤 {0}: JPEG로만 촬영되어 현상할 RAW가 없습니다
+
+The card is almost full: free {0} MB to develop a roll
+카드가 거의 찼습니다: 현상하려면 {0} MB를 비우세요
+
+The battery is too low to develop a roll
+배터리가 부족해 롤을 현상할 수 없습니다
+
+DEVELOPING ROLL {0}
+롤 {0} 현상 중
+
+Roll {0}
+롤 {0}
+
+Mixing the chemistry
+약품 섞는 중
+
+No colour table for this film in the app
+앱에 이 필름의 색상표가 없습니다
+
+This film has no darkroom recipe
+이 필름은 암실 레시피가 없습니다
+
+Cannot make {0} on the card
+카드에 {0} 폴더를 만들 수 없습니다
+
+The card is full
+카드가 가득 찼습니다
+
+Frame {0} of {1}
+컷 {0}/{1}
+
+Reading the negative
+네거티브 읽는 중
+
+In the developer
+현상액 속
+
+Fixed and washed
+정착과 수세 완료
+
+Stopped
+중지됨
+
+{0} of {1} prints are on the card
+사진 {1}장 중 {0}장이 카드에 있습니다
+
+{0} of {1} prints so far · develop the roll again for the rest
+지금까지 {1}장 중 {0}장 · 나머지는 롤을 다시 현상하세요
+
+1 print
+사진 1장
+
+{0} prints
+사진 {0}장
+
+In {0} on the card
+카드의 {0} 안
+
+{0} failed (see MFILM.LOG)
+{0}장 실패 (MFILM.LOG 참고)
+
+about a minute left
+약 1분 남음
+
+about {0} min left
+약 {0}분 남음
+
+WARN: {0}
+경고: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+롤 {0} 이어서 촬영 ({1}/{2})
+
+UNTESTED CAMERA {0}
+테스트되지 않은 카메라 {0}
+
+CHECKING LAST SHOT
+마지막 컷 확인 중
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+촬영 중단 - 컷을 저장하지 못함: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+촬영 중단 - 마지막 컷을 확인하세요
+
+WAIT: SAVING FRAME TO CARD
+잠시만요: 컷을 카드에 저장 중
+
+Pick a film on another shelf first
+먼저 다른 선반에서 필름을 고르세요
+
+Favorites are full ({0}): unstar one first
+즐겨찾기가 가득 찼습니다 ({0}): 먼저 하나를 해제하세요
+
+{0} starred ({1} of {2})
+{0} 즐겨찾기 추가 ({1}/{2})
+
+{0} unstarred
+{0} 즐겨찾기 해제
+
+CARD LOW (<100 MB): CANNOT START ROLL
+카드 공간 부족 (<100 MB): 롤을 시작할 수 없음
+
+Card low (<100 MB): cannot start a roll
+카드 공간 부족 (<100 MB): 롤을 시작할 수 없습니다
+
+{0} exposures
+{0}컷
+
+LOADED ROLL {0}
+롤 {0} 장전됨
+
+ROLL WRITE FAILED: {0}
+롤 쓰기 실패: {0}
+
+ROLL LOAD ERROR: {0}
+롤 장전 오류: {0}
+
+REWOUND ROLL {0}
+롤 {0} 되감기 완료
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+롤 {0} ({1}컷) 되감기 완료 - 암실 준비됨
+
+REWIND FAILED: {0}
+되감기 실패: {0}
+
+REWIND ERROR: {0}
+되감기 오류: {0}
+
+VIEWFINDER: {0}
+뷰파인더: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+데모 모드에서는 카메라를 제어할 수 없음
+
+CAMERA NOT READY
+카메라가 준비되지 않음
+
+MODE CHANGE FAILED
+모드 변경 실패
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO가 필름에 고정됨 (설정 > 필름 ISO)
+
+CHECKING LAST SHOT - WAIT
+마지막 컷 확인 중 - 잠시만요
+
+ROLL COMPLETE - PRESS ENTER
+롤 완료 - ENTER를 누르세요
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+카드 공간 부족 (<100 MB) - 촬영할 수 없음
+
+PREPARING CARD - TRY AGAIN
+카드 준비 중 - 다시 시도하세요
+
+CAPTURE FAILED
+촬영 실패
+
+SAVED {0}
+{0} 저장됨
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+롤 완료 ({0}/{1}) - ENTER를 누르세요
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+카메라 시계 미설정 - 날짜/시간을 확인하세요
+
+JPEG ONLY! SET RAW+JPG
+JPEG만! RAW+JPG로 설정하세요
+
+ROLL LOG WRITE FAILED: {0}
+롤 기록 쓰기 실패: {0}
+
+ROLL LOG ERROR: {0}
+롤 기록 오류: {0}
+
+JPEG ONLY!
+JPEG만!
+
+END OF ROLL
+롤 끝
+
+End of roll · rewind to load
+롤 끝 · 되감고 새로 장전
+
+{0} shot · {1} left
+{0}컷 촬영 · {1}컷 남음
+
+Finish Roll {0}
+롤 {0} 마치기
+
+{0} of {1} · rewind to load next
+{0}/{1} · 되감고 다음 롤 장전
+
+{0} of {1}
+{0}/{1}
+
+{0} left · last frames · rewind roll
+{0}컷 남음 · 마지막 컷 · 롤 되감기
+
+Roll {0} is finished
+롤 {0} 촬영 완료
+
+Rewind Roll {0}?
+롤 {0} 되감을까요?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+암실용으로 {0} 파일을 닫습니다. DCIM의 사진은 그대로입니다.
+
+Rewind & Load
+되감고 장전
+
+Rewind & New Roll
+되감고 새 롤
+
+Load film
+필름 장전
+
+Choose a stock and start shooting
+필름을 골라 촬영을 시작하세요
+
+No favorites yet
+아직 즐겨찾기가 없습니다
+
+No films
+필름 없음
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN으로 다른 선반으로 가서 MOVIE로 즐겨찾기 (최대 5개)
+
+{0} viewfinder · Camera status
+{0} 뷰파인더 · 카메라 상태
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+커피와 SNS
+
+SAVING... DO NOT POWER OFF
+저장 중... 전원을 끄지 마세요
+
+CARD LOW (<100 MB)
+카드 공간 부족 (<100 MB)
+
+CARD LOW!
+카드 공간 부족!
+
+ROLL COMPLETE (ENTER)
+롤 완료 (ENTER)
+
+{0} GB free
+{0} GB 남음
+
+{0} MB free
+{0} MB 남음
+
+card ?
+카드 ?
+
+IN CAMERA
+카메라 안
+
+No film
+필름 없음
+
+Load a roll to start
+롤을 장전해 시작하세요
+
+Change film
+필름 교체
+
+Rewinds this roll first
+먼저 이 롤을 되감습니다
+
+Darkroom
+암실
+
+Develop finished rolls in the camera
+다 찍은 롤을 카메라에서 현상
+
+Settings
+설정
+
+Exit M-Film
+M-Film 종료
+
+Return to Sony camera
+Sony 카메라로 돌아가기
+
+PROCESS
+현상 방식
+
+No roll loaded
+장전된 롤 없음
+
+LAST FRAMES
+마지막 컷
+
+No frames yet
+아직 찍은 컷이 없습니다
+
+Cancel
+취소
+
+FRAMES
+컷
+
+M-Film is free.
+M-Film은 무료입니다.
+
+A coffee keeps it going.
+커피 한 잔이 큰 힘이 됩니다.
+
+DEMO MODE (NO SONY CAMERA)
+데모 모드 (SONY 카메라 없음)
+
+Shutter simulates a shot · MENU for Home
+셔터로 촬영을 흉내 냅니다 · MENU로 홈
+
+Select
+선택
+
+Open
+열기
+
+Rewind
+되감기
+
+Camera
+카메라
+
+Exit
+종료
+
+Film
+필름
+
+Shelf
+선반
+
+Exp
+컷 수
+
+Favorite
+즐겨찾기
+
+Load
+장전
+
+Back
+뒤로
+
+Home
+홈
+
+Rewind roll
+롤 되감기
+
+Change
+변경
+
+ENTER Zoom
+ENTER 확대
+
+Zoom {0}x
+확대 {0}x
+
+Bringing up the print...
+사진을 불러오는 중...
+
+This print cannot be shown
+이 사진은 표시할 수 없습니다
+
+Not enough memory to show this print
+메모리가 부족해 이 사진을 표시할 수 없습니다
+
+REWINDING
+되감는 중
+
+Winding the film back into its cartridge
+필름을 카트리지에 다시 감는 중
+
+Rewound
+되감기 완료
+
+Reading the rolls...
+롤을 읽는 중...
+
+No finished rolls yet
+아직 다 찍은 롤이 없습니다
+
+Shoot a roll and rewind it, then develop it here.
+롤을 찍고 되감은 뒤 여기서 현상하세요.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: 화면 끄기  ·  다른 키: 화면 켜기
+
+The picture comes up here
+사진이 여기에 나타납니다
+
+WANT IT FASTER?
+더 빠르게 하고 싶다면?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+컴퓨터의 Darkrooms는\n이 카드에서 롤 하나를\n몇 초 만에 현상합니다.
+
+LOADING
+장전 중
+
+FRAME
+컷
+
+Cartridge in
+카트리지 넣음
+
+Drawing the leader across
+필름 끝을 당기는 중
+
+Ready for frame 1
+1번 컷 준비 완료
+
+Winding on to the first frame
+첫 컷까지 감는 중
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film은 무료 오픈 소스입니다. 마음에 드는\n사진을 얻었다면 휴대폰으로 코드를 스캔하세요.\n커피 한 잔 한 잔이 큰 힘이 됩니다.
+
+FOLLOW M-FILM
+M-FILM 팔로우
+
+Thank you!
+감사합니다!
+
+Loading...
+불러오는 중...
+
+Roll
+롤
+
+Develop
+현상
+
+Prints
+사진
+
+Develop again
+다시 현상
+
+See the prints
+사진 보기
+
+Stopping after this frame
+이 컷이 끝나면 중지합니다
+
+Stop after this frame
+이 컷 후 중지
+
+Dim the screen (saves battery)
+화면 어둡게 (배터리 절약)
+
+Auto
+자동
+
+MODE: {0}
+모드: {0}
+
+APERTURE: SET ON THE LENS
+조리개: 렌즈에서 설정
+
+{0}: NOT SET BY HAND IN {1}
+{0}: {1}에서는 직접 설정 불가
+
+Viewfinder
+뷰파인더
+
+Focusing screen
+포커싱 스크린
+
+Battery in viewfinder
+뷰파인더에 배터리
+
+Shooting mode
+촬영 모드
+
+Film ISO
+필름 ISO
+
+Flash
+플래시
+
+Film mode
+필름 모드
+
+Sounds
+소리
+
+Print size
+사진 크기
+
+Date stamp
+날짜 표시
+
+Grain
+그레인
+
+Start screen
+시작 화면
+
+Boot animation
+시작 애니메이션
+
+Motion
+모션
+
+Screen colour
+화면 색상
+
+Second dial
+두 번째 다이얼
+
+Third dial
+세 번째 다이얼
+
+C1 button
+C1 버튼
+
+C2 button
+C2 버튼
+
+C3 button
+C3 버튼
+
+AEL button
+AEL 버튼
+
+Fn button
+Fn 버튼
+
+Language
+언어 / Language
+
+Storage quality
+저장 화질
+
+Memory & card
+메모리와 카드
+
+About
+정보
+
+Support M-Film
+M-Film 후원
+
+Off
+끔
+
+On
+켬
+
+Classic
+클래식
+
+Minimal
+미니멀
+
+Rangefinder
+레인지파인더
+
+Clean
+클린
+
+Split image
+스플릿 이미지
+
+Grid
+격자
+
+Crosshair
+십자선
+
+Adjustable
+변경 가능
+
+Locked
+고정
+
+Basic
+기본
+
+Realistic
+리얼
+
+Small
+소
+
+Medium
+중
+
+12-bit
+12비트
+
+16-bit
+16비트
+
+24-bit
+24비트
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+촬영 중 뷰파인더에 표시할 내용.\nUP (DISP)으로도 바꿉니다.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+스플릿 이미지 원, 격자 또는\n십자선. 장식일 뿐입니다.
+
+Battery level beside the frame\ncounter while shooting.
+촬영 중 컷 카운터 옆에\n배터리 잔량을 표시합니다.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S 또는 M. 촬영 중에는\nMOVIE 버튼으로 바꿉니다.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+새 롤은 필름 고유의 ISO로 설정.\n고정: 이후 바꿀 수 없습니다.
+
+When the flash is up: fire with every\nframe, or never fire.
+플래시를 올렸을 때:\n매 컷 발광 또는 발광 안 함.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+기본: 다 찍은 롤을 바로 닫습니다.\n리얼: 되감기를 먼저 보여줍니다.
+
+Rewinding a roll can be heard.\nOff is silent.
+롤을 되감는 소리가 납니다.\n끔은 무음입니다.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+소 1364 x 908, 중 2728 x 1816.\n중은 시간이 두 배 걸립니다.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+사진 모서리에 촬영 날짜를 넣습니다.\nMOVIE로 롤을 다시 현상합니다.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+암실 사진에 필름 그레인을 넣습니다.\n세기는 필름마다 다릅니다.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+카메라: 롤이 있으면 바로 뷰파인더.\n홈: 메뉴를 엽니다.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+앱을 시작할 때의 M-Film 마크.\n아무 키나 누르면 건너뜁니다.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+화면 사이의 슬라이드와 페이드.\n느린 카메라는 끔이 빠릅니다.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+그라데이션 디더링 방식. LCD에\n띠가 보이지 않는 것을 고르세요.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+촬영 중: 선택한 값을 돌리거나,\n항상 한 값만, 또는 동작 없음.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+촬영 중: 다이얼로 바꿀 값을\n선택하거나 촬영 기능을 실행.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+촬영 중: 다이얼로 바꿀 값을 선택.\nFn은 카메라가 쓸 수도 있습니다.
+
+Auto: the language the camera is\nset to. Or choose one here.
+자동: 카메라에 설정된 언어.\n또는 여기서 직접 고르세요.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+카메라에서 설정합니다. 현상에는\nRAW 또는 RAW+JPEG가 필요합니다.
+
+Java heap in use and free space\non the memory card.
+사용 중인 Java 힙과\n메모리 카드의 남은 공간.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+Sony 카메라용 M-Film. 무료 오픈\n소스입니다. ENTER: 커피, SNS
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: 커피 한 잔을 위한 코드와\nM-Film을 팔로우할 곳.
+
+Selected value
+선택한 값
+
+Shutter
+셔터
+
+Aperture
+조리개
+
+ISO
+ISO
+
+Exp. comp
+노출 보정
+
+Next value
+다음 값
+
+Select shutter
+셔터 선택
+
+Select aperture
+조리개 선택
+
+Select ISO
+ISO 선택
+
+Select exp. comp
+노출 보정 선택
+
+Viewfinder style
+뷰파인더 스타일
+
+Open roll
+롤 열기
+
+MANUAL
+수동
+
+PROGRAM
+프로그램
+
+FAVORITES
+즐겨찾기
+
+COLOUR
+컬러
+
+SLIDE
+슬라이드
+
+B&W
+흑백
+
+CINE
+시네
+
+Soft warm skin, gentle highlights
+부드럽고 따뜻한 피부, 은은한 하이라이트
+
+Tungsten cine film, night goes blue
+텅스텐 시네 필름, 밤이 푸르게
+
+Punchy colour, ultra fine grain
+강렬한 색, 초미립자
+
+Golden hour, all day long
+하루 종일 골든아워
+
+Green shadows, everyday snaps
+녹색 그림자, 일상 스냅
+
+Vivid slide film, hard contrast
+선명한 슬라이드, 강한 콘트라스트
+
+Classic B&W, forgiving latitude
+클래식 흑백, 넉넉한 관용도
+
+Gritty contrast, street classic
+거친 콘트라스트, 거리 사진의 고전
+
+M-Film's own cine look, cool shadows
+M-Film만의 시네 룩, 차가운 그림자
+
+Fine grain, natural skin tones
+고운 입자, 자연스러운 피부 톤
+
+Low light portraits, warm grain
+저조도 인물, 따뜻한 그레인
+
+Natural colour, soft contrast
+자연스러운 색, 부드러운 콘트라스트
+
+Vivid colour for portraits
+인물을 위한 선명한 색
+
+Neutral skin, quiet colour
+중립적인 피부, 차분한 색
+
+More colour, same skin tones
+색은 더 진하게, 피부 톤은 그대로
+
+Ultra colour, punchy everyday
+울트라 컬러, 강렬한 일상
+
+Bright consumer colour
+밝은 보급형 컬러
+
+Everyday colour, more speed
+일상 컬러, 더 높은 감도
+
+Crisp colour, cool and clean
+또렷한 색, 차갑고 깨끗하게
+
+Airy pastels, fourth colour layer
+산뜻한 파스텔, 네 번째 감색층
+
+Night portraits, soft palette
+밤 인물, 부드러운 색조
+
+Natural colour, fine grain
+자연스러운 색, 고운 입자
+
+Clean daylight colour
+깨끗한 데이라이트 컬러
+
+Fuji greens, everyday snaps
+Fuji의 녹색, 일상 스냅
+
+Indoor speed, Fuji colour
+실내용 감도, Fuji 컬러
+
+Night snaps, bold grain
+밤 스냅, 굵은 그레인
+
+Fast all-rounder, cool shadows
+고감도 만능, 차가운 그림자
+
+Warm reds, holiday colour
+따뜻한 빨강, 휴일의 색
+
+Saturated, punchy Agfa colour
+진하고 강렬한 Agfa 컬러
+
+Shot through the back: red-orange
+뒷면으로 노광: 붉은 주황
+
+Rich colour, softer than the 50
+풍부한 색, 50보다 부드럽게
+
+Neutral slide, balanced colour
+중립적인 슬라이드, 균형 잡힌 색
+
+Fast slide, clean colour
+고감도 슬라이드, 깨끗한 색
+
+Fast slide, finer grain
+고감도 슬라이드, 더 고운 입자
+
+Soft slide film for skin
+피부를 위한 부드러운 슬라이드
+
+Bright consumer slide
+밝은 보급형 슬라이드
+
+Legendary fine grain, deep reds
+전설적인 고운 입자, 깊은 빨강
+
+Magazine colour of the 70s
+70년대 잡지의 색
+
+Faster Kodachrome, warm grain
+더 빠른 Kodachrome, 따뜻한 그레인
+
+Warm, gentle Ektachrome
+따뜻하고 부드러운 Ektachrome
+
+Very saturated Ektachrome
+채도가 매우 높은 Ektachrome
+
+Everyday Kodak slide
+일상용 Kodak 슬라이드
+
+Fast Kodak slide, more grain
+고감도 Kodak 슬라이드, 그레인 더 많음
+
+Extra saturated Kodak slide
+채도를 더 높인 Kodak 슬라이드
+
+Cool, crisp Agfa slide
+차갑고 또렷한 Agfa 슬라이드
+
+Slide in C-41: wild contrast
+슬라이드를 C-41로: 거친 콘트라스트
+
+Cross-processed, yellow highlights
+크로스 현상, 노란 하이라이트
+
+Cross-process blues and yellows
+크로스 현상의 파랑과 노랑
+
+Ultra fine grain, smooth tones
+초미립자, 매끄러운 톤
+
+Sharp, modern B&W
+선명하고 현대적인 흑백
+
+Push-ready, grainy nights
+증감에 강함, 거친 입자의 밤
+
+Chromogenic B&W, smooth grain
+발색 흑백, 매끄러운 그레인
+
+Infrared impression, white leaves
+적외선 느낌, 하얀 잎
+
+Fine, sharp modern B&W
+곱고 선명한 현대 흑백
+
+Smooth grain at 400
+400에서 매끄러운 그레인
+
+Pushes into the dark
+어둠 속까지 증감
+
+Classic medium speed B&W
+클래식 중감도 흑백
+
+Slow, super fine grain
+저감도, 초미립자
+
+Fast classic Ilford
+고감도 클래식 Ilford
+
+C-41 B&W, smooth tones
+C-41 흑백, 매끄러운 톤
+
+Fine grain, deep blacks
+고운 입자, 깊은 검정
+
+Fast and contrasty B&W
+고감도 고콘트라스트 흑백
+
+Very fine, slow Agfa B&W
+매우 고운 저감도 Agfa 흑백
+
+Classic Agfa B&W
+클래식 Agfa 흑백
+
+Extended red, dark skies
+확장된 적색 감도, 어두운 하늘
+
+Soft tonal B&W
+부드러운 톤의 흑백
+
+Orthochromatic: reds go dark
+오르토크로매틱: 빨강이 어둡게
+
+Infrared impression, bright leaves
+적외선 느낌, 밝은 잎
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800을 1600으로 촬영, 1스톱 증감
+
+Portra 800 at 3200, pushed two stops
+Portra 800을 3200으로, 2스톱 증감
+
+Warm everyday Kodak, bright colour
+따뜻한 일상 Kodak, 밝은 색
+
+Fuji's cheap and cheerful daylight film
+Fuji의 저렴하고 경쾌한 데이라이트 필름
+
+Fuji all-rounder, cool greens
+Fuji 만능 필름, 차가운 녹색
+
+Clean modern slide, neutral colour
+깨끗한 현대 슬라이드, 중립적인 색
+
+Cine daylight, finest grain
+시네 데이라이트, 가장 고운 입자
+
+Cine tungsten, night goes blue
+시네 텅스텐, 밤이 푸르게
+
+Cine daylight, soft movie colour
+시네 데이라이트, 부드러운 영화 색
+
+Cine night film, tungsten blue
+시네 야간 필름, 텅스텐 블루
+
+Kodak's new cine daylight stock
+Kodak의 새 시네 데이라이트 필름
+
+Buy the developer a coffee
+개발자에게 커피 한 잔

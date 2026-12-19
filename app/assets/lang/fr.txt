@@ -1,0 +1,1042 @@
+# M-Film Sony: Français (French, fr).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Développez une pellicule terminée en tirages, ici dans l'appareil
+
+Every finished roll is developed
+Toutes les pellicules terminées sont développées
+
+1 roll to develop
+1 pellicule à développer
+
+{0} rolls to develop
+{0} pellicules à développer
+
+IN THE CAMERA
+DANS L'APPAREIL
+
+{0} of {1} frames shot
+{0} vues prises sur {1}
+
+Nothing is shot on Roll {0} yet
+Rien n'est encore pris sur la pellicule {0}
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER rembobine la pellicule {0} pour la développer
+
+1 frame
+1 vue
+
+{0} frames
+{0} vues
+
+NO RAW
+PAS DE RAW
+
+TO DEVELOP
+À DÉVELOPPER
+
+{0}/{1} PRINTS
+{0}/{1} TIRAGES
+
+DEVELOPED
+DÉVELOPPÉE
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Redévelopper la pellicule {0} et remplacer ses {1} tirages ? Appuyez encore sur MOVIE
+
+No prints of Roll {0} yet: ENTER develops it
+Pas encore de tirages de la pellicule {0} : ENTER la développe
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Rembobiner la pellicule {0} maintenant, avec {1} vues sur {2} ? Appuyez encore sur ENTER
+
+Rewinding Roll {0}...
+Rembobinage de la pellicule {0}...
+
+The roll cannot be rewound just now: try again in a moment
+Rembobinage impossible pour l'instant : réessayez dans un moment
+
+The roll could not be rewound: try again in a moment
+La pellicule n'a pas pu être rembobinée : réessayez dans un moment
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+La pellicule {0} est en JPEG seul : aucun RAW à développer
+
+The card is almost full: free {0} MB to develop a roll
+La carte est presque pleine : libérez {0} Mo pour développer
+
+The battery is too low to develop a roll
+Batterie trop faible pour développer une pellicule
+
+DEVELOPING ROLL {0}
+DÉVELOPPEMENT DE LA PELLICULE {0}
+
+Roll {0}
+Pellicule {0}
+
+Mixing the chemistry
+Préparation de la chimie
+
+No colour table for this film in the app
+Pas de table de couleurs pour ce film dans l'appli
+
+This film has no darkroom recipe
+Ce film n'a pas de recette de développement
+
+Cannot make {0} on the card
+Impossible de créer {0} sur la carte
+
+The card is full
+La carte est pleine
+
+Frame {0} of {1}
+Vue {0} sur {1}
+
+Reading the negative
+Lecture du négatif
+
+In the developer
+Dans le révélateur
+
+Fixed and washed
+Fixé et lavé
+
+Stopped
+Arrêté
+
+{0} of {1} prints are on the card
+{0} tirages sur {1} sont sur la carte
+
+{0} of {1} prints so far · develop the roll again for the rest
+{0} tirages sur {1} pour l'instant · redéveloppez pour le reste
+
+1 print
+1 tirage
+
+{0} prints
+{0} tirages
+
+In {0} on the card
+Dans {0} sur la carte
+
+{0} failed (see MFILM.LOG)
+{0} en échec (voir MFILM.LOG)
+
+about a minute left
+environ une minute restante
+
+about {0} min left
+environ {0} min restantes
+
+WARN: {0}
+ATTENTION : {0}
+
+RESUMED ROLL {0} ({1}/{2})
+PELLICULE {0} REPRISE ({1}/{2})
+
+UNTESTED CAMERA {0}
+APPAREIL NON TESTÉ {0}
+
+CHECKING LAST SHOT
+VÉRIFICATION DE LA DERNIÈRE VUE
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+PRISE INTERROMPUE - VUE NON ENREGISTRÉE : {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+PRISE INTERROMPUE - VÉRIFIEZ LA DERNIÈRE VUE
+
+WAIT: SAVING FRAME TO CARD
+PATIENTEZ : ENREGISTREMENT SUR LA CARTE
+
+Pick a film on another shelf first
+Choisissez d'abord un film sur une autre étagère
+
+Favorites are full ({0}): unstar one first
+Favoris pleins ({0}) : retirez-en un d'abord
+
+{0} starred ({1} of {2})
+{0} ajouté aux favoris ({1} sur {2})
+
+{0} unstarred
+{0} retiré des favoris
+
+CARD LOW (<100 MB): CANNOT START ROLL
+CARTE PRESQUE PLEINE (<100 Mo) : PELLICULE IMPOSSIBLE
+
+Card low (<100 MB): cannot start a roll
+Carte presque pleine (<100 Mo) : impossible de commencer une pellicule
+
+{0} exposures
+{0} poses
+
+LOADED ROLL {0}
+PELLICULE {0} CHARGÉE
+
+ROLL WRITE FAILED: {0}
+ÉCHEC D'ÉCRITURE DE LA PELLICULE : {0}
+
+ROLL LOAD ERROR: {0}
+ERREUR DE CHARGEMENT : {0}
+
+REWOUND ROLL {0}
+PELLICULE {0} REMBOBINÉE
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+PELLICULE {0} REMBOBINÉE ({1} VUES) - PRÊTE POUR LA CHAMBRE NOIRE
+
+REWIND FAILED: {0}
+ÉCHEC DU REMBOBINAGE : {0}
+
+REWIND ERROR: {0}
+ERREUR DE REMBOBINAGE : {0}
+
+VIEWFINDER: {0}
+VISEUR : {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+PAS DE CONTRÔLE DE L'APPAREIL EN MODE DÉMO
+
+CAMERA NOT READY
+APPAREIL PAS PRÊT
+
+MODE CHANGE FAILED
+ÉCHEC DU CHANGEMENT DE MODE
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO VERROUILLÉ SUR LE FILM (RÉGLAGES > ISO DU FILM)
+
+CHECKING LAST SHOT - WAIT
+VÉRIFICATION DE LA DERNIÈRE VUE - PATIENTEZ
+
+ROLL COMPLETE - PRESS ENTER
+PELLICULE TERMINÉE - APPUYEZ SUR ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+CARTE PRESQUE PLEINE (<100 Mo) - PRISE IMPOSSIBLE
+
+PREPARING CARD - TRY AGAIN
+PRÉPARATION DE LA CARTE - RÉESSAYEZ
+
+CAPTURE FAILED
+ÉCHEC DE LA PRISE DE VUE
+
+SAVED {0}
+{0} ENREGISTRÉE
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+PELLICULE TERMINÉE ({0}/{1}) - APPUYEZ SUR ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+HORLOGE NON RÉGLÉE - VÉRIFIEZ DATE/HEURE
+
+JPEG ONLY! SET RAW+JPG
+JPEG SEUL ! RÉGLEZ RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+ÉCHEC D'ÉCRITURE DU JOURNAL : {0}
+
+ROLL LOG ERROR: {0}
+ERREUR DU JOURNAL DE PELLICULE : {0}
+
+JPEG ONLY!
+JPEG SEUL !
+
+END OF ROLL
+FIN DE PELLICULE
+
+End of roll · rewind to load
+Fin de pellicule · rembobinez pour charger
+
+{0} shot · {1} left
+{0} prises · {1} restantes
+
+Finish Roll {0}
+Terminer la pellicule {0}
+
+{0} of {1} · rewind to load next
+{0} sur {1} · rembobinez pour charger la suivante
+
+{0} of {1}
+{0} sur {1}
+
+{0} left · last frames · rewind roll
+{0} restantes · dernières vues · rembobiner
+
+Roll {0} is finished
+La pellicule {0} est terminée
+
+Rewind Roll {0}?
+Rembobiner la pellicule {0} ?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+Ferme {0} pour la chambre noire. Les photos du DCIM restent intactes.
+
+Rewind & Load
+Rembobiner et charger
+
+Rewind & New Roll
+Rembobiner et nouvelle pellicule
+
+Load film
+Charger un film
+
+Choose a stock and start shooting
+Choisissez un film et commencez à photographier
+
+No favorites yet
+Pas encore de favoris
+
+No films
+Aucun film
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN pour les autres étagères, puis MOVIE met un film en favori (5 max.)
+
+{0} viewfinder · Camera status
+Viseur {0} · État de l'appareil
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Café et réseaux
+
+SAVING... DO NOT POWER OFF
+ENREGISTREMENT... N'ÉTEIGNEZ PAS
+
+CARD LOW (<100 MB)
+CARTE PRESQUE PLEINE (<100 Mo)
+
+CARD LOW!
+CARTE PRESQUE PLEINE !
+
+ROLL COMPLETE (ENTER)
+PELLICULE TERMINÉE (ENTER)
+
+{0} GB free
+{0} Go libres
+
+{0} MB free
+{0} Mo libres
+
+card ?
+carte ?
+
+IN CAMERA
+DANS L'APPAREIL
+
+No film
+Pas de film
+
+Load a roll to start
+Chargez une pellicule pour commencer
+
+Change film
+Changer de film
+
+Rewinds this roll first
+Rembobine d'abord cette pellicule
+
+Darkroom
+Chambre noire
+
+Develop finished rolls in the camera
+Développez les pellicules terminées dans l'appareil
+
+Settings
+Réglages
+
+Exit M-Film
+Quitter M-Film
+
+Return to Sony camera
+Retour à l'appareil Sony
+
+PROCESS
+PROCÉDÉ
+
+No roll loaded
+Aucune pellicule chargée
+
+LAST FRAMES
+DERNIÈRES VUES
+
+No frames yet
+Pas encore de vues
+
+Cancel
+Annuler
+
+FRAMES
+VUES
+
+M-Film is free.
+M-Film est gratuit.
+
+A coffee keeps it going.
+Un café le fait vivre.
+
+DEMO MODE (NO SONY CAMERA)
+MODE DÉMO (PAS D'APPAREIL SONY)
+
+Shutter simulates a shot · MENU for Home
+Le déclencheur simule une prise · MENU : Accueil
+
+Select
+Choisir
+
+Open
+Ouvrir
+
+Rewind
+Rembobiner
+
+Camera
+Appareil
+
+Exit
+Quitter
+
+Film
+Film
+
+Shelf
+Étagère
+
+Exp
+Poses
+
+Favorite
+Favori
+
+Load
+Charger
+
+Back
+Retour
+
+Home
+Accueil
+
+Rewind roll
+Rembobiner
+
+Change
+Changer
+
+ENTER Zoom
+ENTER Zoom
+
+Zoom {0}x
+Zoom {0}x
+
+Bringing up the print...
+Affichage du tirage...
+
+This print cannot be shown
+Ce tirage ne peut pas être affiché
+
+Not enough memory to show this print
+Pas assez de mémoire pour afficher ce tirage
+
+REWINDING
+REMBOBINAGE
+
+Winding the film back into its cartridge
+Le film rentre dans sa cartouche
+
+Rewound
+Rembobinée
+
+Reading the rolls...
+Lecture des pellicules...
+
+No finished rolls yet
+Pas encore de pellicule terminée
+
+Shoot a roll and rewind it, then develop it here.
+Finissez une pellicule, rembobinez-la, puis développez-la ici.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER : écran éteint  ·  autre touche : écran allumé
+
+The picture comes up here
+L'image apparaît ici
+
+WANT IT FASTER?
+PLUS RAPIDE ?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Sur ordinateur, Darkrooms\ndéveloppe toute la pellicule\nen secondes, depuis cette carte.
+
+LOADING
+CHARGEMENT
+
+FRAME
+VUE
+
+Cartridge in
+Cartouche en place
+
+Drawing the leader across
+L'amorce est tirée
+
+Ready for frame 1
+Prêt pour la vue 1
+
+Winding on to the first frame
+Avance jusqu'à la première vue
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film est gratuit et open source. S'il vous a\ndonné des images que vous aimez, scannez le code\navec votre téléphone. Chaque café le fait vivre.
+
+FOLLOW M-FILM
+SUIVRE M-FILM
+
+Thank you!
+Merci !
+
+Loading...
+Chargement...
+
+Roll
+Pellicule
+
+Develop
+Développer
+
+Prints
+Tirages
+
+Develop again
+Redévelopper
+
+See the prints
+Voir les tirages
+
+Stopping after this frame
+Arrêt après cette vue
+
+Stop after this frame
+Arrêter après cette vue
+
+Dim the screen (saves battery)
+Assombrir l'écran (économise la batterie)
+
+Auto
+Auto
+
+MODE: {0}
+MODE : {0}
+
+APERTURE: SET ON THE LENS
+OUVERTURE : SE RÈGLE SUR L'OBJECTIF
+
+{0}: NOT SET BY HAND IN {1}
+{0} : PAS DE RÉGLAGE MANUEL EN {1}
+
+Viewfinder
+Viseur
+
+Focusing screen
+Verre de visée
+
+Battery in viewfinder
+Batterie dans le viseur
+
+Shooting mode
+Mode de prise de vue
+
+Film ISO
+ISO du film
+
+Flash
+Flash
+
+Film mode
+Mode film
+
+Sounds
+Sons
+
+Print size
+Taille des tirages
+
+Date stamp
+Date imprimée
+
+Grain
+Grain
+
+Start screen
+Écran de départ
+
+Boot animation
+Animation de démarrage
+
+Motion
+Animations
+
+Screen colour
+Couleurs de l'écran
+
+Second dial
+Deuxième molette
+
+Third dial
+Troisième molette
+
+C1 button
+Bouton C1
+
+C2 button
+Bouton C2
+
+C3 button
+Bouton C3
+
+AEL button
+Bouton AEL
+
+Fn button
+Bouton Fn
+
+Language
+Langue / Language
+
+Storage quality
+Qualité d'enregistrement
+
+Memory & card
+Mémoire et carte
+
+About
+À propos
+
+Support M-Film
+Soutenir M-Film
+
+Off
+Non
+
+On
+Oui
+
+Classic
+Classique
+
+Minimal
+Minimal
+
+Rangefinder
+Télémétrique
+
+Clean
+Épuré
+
+Split image
+Stigmomètre
+
+Grid
+Grille
+
+Crosshair
+Croix
+
+Adjustable
+Réglable
+
+Locked
+Verrouillé
+
+Basic
+Simple
+
+Realistic
+Réaliste
+
+Small
+Petit
+
+Medium
+Moyen
+
+12-bit
+12 bits
+
+16-bit
+16 bits
+
+24-bit
+24 bits
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Ce que montre le viseur en prise de\nvue. UP (DISP) le change aussi.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Un stigmomètre, une grille ou une\ncroix. Simple décoration.
+
+Battery level beside the frame\ncounter while shooting.
+Niveau de batterie près du compteur\nde vues en prise de vue.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S ou M. Le bouton MOVIE\nle change en prise de vue.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Une nouvelle pellicule règle l'ISO du\nfilm. Verrouillé : il ne change plus.
+
+When the flash is up: fire with every\nframe, or never fire.
+Flash relevé : il se déclenche à\nchaque vue, ou jamais.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Simple : la pellicule finie se ferme.\nRéaliste : on la voit se rembobiner.
+
+Rewinding a roll can be heard.\nOff is silent.
+On entend la pellicule se rembobiner.\nNon : silencieux.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Petit 1364 x 908, Moyen 2728 x 1816.\nMoyen prend deux fois plus de temps.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+La date de prise de vue dans le coin\ndu tirage. MOVIE redéveloppe.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Grain du film sur les tirages,\naussi marqué que celui du film.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Appareil : droit au viseur si une\npellicule est chargée. Accueil : menu.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Le logo M-Film au lancement.\nUne touche le passe.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Glissements et fondus entre écrans.\nNon : plus vif sur un appareil lent.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Tramage des dégradés. Prenez celui\nqui ne fait pas d'anneaux sur l'écran.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+En prise de vue : tourne la valeur\nchoisie, toujours une valeur, ou rien.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+En prise de vue : choisit une valeur\npour les molettes, ou une fonction.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+En prise de vue : choisit une valeur.\nL'appareil peut garder Fn.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Auto : la langue réglée sur\nl'appareil. Ou choisissez ici.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Réglé par l'appareil. M-Film a besoin\nde RAW ou RAW+JPEG pour développer.
+
+Java heap in use and free space\non the memory card.
+Mémoire Java utilisée et espace\nlibre sur la carte mémoire.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film pour appareils Sony, gratuit\net open source. ENTER : café, réseaux.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER : un code à scanner pour un\ncafé, et où suivre M-Film.
+
+Selected value
+Valeur choisie
+
+Shutter
+Vitesse
+
+Aperture
+Ouverture
+
+ISO
+ISO
+
+Exp. comp
+Corr. expo
+
+Next value
+Valeur suivante
+
+Select shutter
+Choisir la vitesse
+
+Select aperture
+Choisir l'ouverture
+
+Select ISO
+Choisir l'ISO
+
+Select exp. comp
+Choisir corr. expo
+
+Viewfinder style
+Style de viseur
+
+Open roll
+Ouvrir la pellicule
+
+MANUAL
+MANUEL
+
+PROGRAM
+PROGRAMME
+
+FAVORITES
+FAVORIS
+
+COLOUR
+COULEUR
+
+SLIDE
+DIAPO
+
+B&W
+N&B
+
+CINE
+CINÉ
+
+Soft warm skin, gentle highlights
+Peau douce et chaude, hautes lumières tendres
+
+Tungsten cine film, night goes blue
+Film ciné tungstène, la nuit vire au bleu
+
+Punchy colour, ultra fine grain
+Couleurs franches, grain ultra fin
+
+Golden hour, all day long
+L'heure dorée, toute la journée
+
+Green shadows, everyday snaps
+Ombres vertes, photos de tous les jours
+
+Vivid slide film, hard contrast
+Diapo éclatante, contraste dur
+
+Classic B&W, forgiving latitude
+N&B classique, latitude généreuse
+
+Gritty contrast, street classic
+Contraste brut, classique de la rue
+
+M-Film's own cine look, cool shadows
+Le rendu ciné de M-Film, ombres froides
+
+Fine grain, natural skin tones
+Grain fin, tons chair naturels
+
+Low light portraits, warm grain
+Portraits en basse lumière, grain chaud
+
+Natural colour, soft contrast
+Couleurs naturelles, contraste doux
+
+Vivid colour for portraits
+Couleurs vives pour le portrait
+
+Neutral skin, quiet colour
+Peau neutre, couleurs calmes
+
+More colour, same skin tones
+Plus de couleur, mêmes tons chair
+
+Ultra colour, punchy everyday
+Ultra couleur, punch au quotidien
+
+Bright consumer colour
+Couleur lumineuse grand public
+
+Everyday colour, more speed
+Couleur de tous les jours, plus rapide
+
+Crisp colour, cool and clean
+Couleurs nettes, froides et propres
+
+Airy pastels, fourth colour layer
+Pastels aériens, quatrième couche couleur
+
+Night portraits, soft palette
+Portraits de nuit, palette douce
+
+Natural colour, fine grain
+Couleurs naturelles, grain fin
+
+Clean daylight colour
+Couleur lumière du jour, propre
+
+Fuji greens, everyday snaps
+Verts Fuji, photos de tous les jours
+
+Indoor speed, Fuji colour
+Sensible en intérieur, couleur Fuji
+
+Night snaps, bold grain
+Photos de nuit, grain marqué
+
+Fast all-rounder, cool shadows
+Polyvalent rapide, ombres froides
+
+Warm reds, holiday colour
+Rouges chauds, couleurs de vacances
+
+Saturated, punchy Agfa colour
+Couleur Agfa saturée et franche
+
+Shot through the back: red-orange
+Exposé par le dos : rouge orangé
+
+Rich colour, softer than the 50
+Couleurs riches, plus doux que le 50
+
+Neutral slide, balanced colour
+Diapo neutre, couleurs équilibrées
+
+Fast slide, clean colour
+Diapo rapide, couleurs propres
+
+Fast slide, finer grain
+Diapo rapide, grain plus fin
+
+Soft slide film for skin
+Diapo douce pour la peau
+
+Bright consumer slide
+Diapo lumineuse grand public
+
+Legendary fine grain, deep reds
+Grain fin légendaire, rouges profonds
+
+Magazine colour of the 70s
+La couleur des magazines des années 70
+
+Faster Kodachrome, warm grain
+Kodachrome plus rapide, grain chaud
+
+Warm, gentle Ektachrome
+Ektachrome chaud et doux
+
+Very saturated Ektachrome
+Ektachrome très saturé
+
+Everyday Kodak slide
+Diapo Kodak de tous les jours
+
+Fast Kodak slide, more grain
+Diapo Kodak rapide, plus de grain
+
+Extra saturated Kodak slide
+Diapo Kodak extra saturée
+
+Cool, crisp Agfa slide
+Diapo Agfa froide et nette
+
+Slide in C-41: wild contrast
+Diapo en C-41 : contraste sauvage
+
+Cross-processed, yellow highlights
+Traitement croisé, hautes lumières jaunes
+
+Cross-process blues and yellows
+Bleus et jaunes du traitement croisé
+
+Ultra fine grain, smooth tones
+Grain ultra fin, tons lisses
+
+Sharp, modern B&W
+N&B net et moderne
+
+Push-ready, grainy nights
+Fait pour être poussé, nuits à gros grain
+
+Chromogenic B&W, smooth grain
+N&B chromogène, grain lisse
+
+Infrared impression, white leaves
+Effet infrarouge, feuilles blanches
+
+Fine, sharp modern B&W
+N&B moderne, fin et net
+
+Smooth grain at 400
+Grain lisse à 400
+
+Pushes into the dark
+Se pousse jusque dans le noir
+
+Classic medium speed B&W
+N&B classique de sensibilité moyenne
+
+Slow, super fine grain
+Lent, grain super fin
+
+Fast classic Ilford
+Ilford classique et rapide
+
+C-41 B&W, smooth tones
+N&B en C-41, tons lisses
+
+Fine grain, deep blacks
+Grain fin, noirs profonds
+
+Fast and contrasty B&W
+N&B rapide et contrasté
+
+Very fine, slow Agfa B&W
+N&B Agfa lent et très fin
+
+Classic Agfa B&W
+N&B Agfa classique
+
+Extended red, dark skies
+Rouge étendu, ciels sombres
+
+Soft tonal B&W
+N&B aux tons doux
+
+Orthochromatic: reds go dark
+Orthochromatique : les rouges foncent
+
+Infrared impression, bright leaves
+Effet infrarouge, feuilles claires
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 exposé à 1600, poussé d'un diaph
+
+Portra 800 at 3200, pushed two stops
+Portra 800 à 3200, poussé de deux diaphs
+
+Warm everyday Kodak, bright colour
+Kodak chaud de tous les jours, couleurs vives
+
+Fuji's cheap and cheerful daylight film
+Le film lumière du jour bon marché et gai de Fuji
+
+Fuji all-rounder, cool greens
+Polyvalent Fuji, verts froids
+
+Clean modern slide, neutral colour
+Diapo moderne et propre, couleurs neutres
+
+Cine daylight, finest grain
+Ciné lumière du jour, le grain le plus fin
+
+Cine tungsten, night goes blue
+Ciné tungstène, la nuit vire au bleu
+
+Cine daylight, soft movie colour
+Ciné lumière du jour, douces couleurs de cinéma
+
+Cine night film, tungsten blue
+Film ciné de nuit, bleu tungstène
+
+Kodak's new cine daylight stock
+Le nouveau film ciné lumière du jour de Kodak
+
+Buy the developer a coffee
+Offrez un café au développeur

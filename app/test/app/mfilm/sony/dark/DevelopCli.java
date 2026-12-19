@@ -7,7 +7,7 @@ import java.io.InputStream;
 /**
  * Develops an ARW on a computer with the camera's own developer, to look at the result and time it.
  *
- *   java [-Dthreads=4] [-Dgrain=0] -cp ... app.mfilm.sony.dark.DevelopCli frame.ARW out.JPG portra400
+ *   java [-Dthreads=4] [-Dgrain=0] [-Dnative=0] [-Djava.library.path=build/native-host] -cp ... app.mfilm.sony.dark.DevelopCli frame.ARW out.JPG portra400
  *        [scale] [looks dir] [date stamp]
  */
 public final class DevelopCli {
@@ -21,6 +21,7 @@ public final class DevelopCli {
         if (a.length > 5) o.stamp = a[5];
         o.threads = Integer.getInteger("threads", 0);
         o.grain = Integer.getInteger("grain", 1) != 0;
+        o.useNative = Integer.getInteger("native", 1) != 0;
         FilmLook look = FilmLook.of(key);
         if (look == null) throw new IllegalArgumentException("no such film: " + key);
         InputStream in = new FileInputStream(new File(looks, key + ".lut"));
@@ -46,7 +47,7 @@ public final class DevelopCli {
         });
         System.out.println(out.getName() + " " + r.width + "x" + r.height + " ev=" + r.ev + " read=" + r.readMs
                 + "ms total=" + r.totalMs + "ms (threads=" + r.threads + " io=" + r.ioMs + " decode=" + r.decodeMs
-                + " pixel=" + r.pixelMs + " jpeg=" + r.jpegMs + ") preview=" + pv[0] + "x" + pv[1] + " bytes="
+                + " pixel=" + r.pixelMs + " jpeg=" + r.jpegMs + " native=" + r.nativeUsed + ") preview=" + pv[0] + "x" + pv[1] + " bytes="
                 + out.length());
     }
 }

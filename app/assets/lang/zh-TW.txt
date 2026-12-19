@@ -1,0 +1,1042 @@
+# M-Film Sony: 繁體中文 (Chinese (Traditional), zh-TW).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+在相機裡把拍完的底片沖洗成相片
+
+Every finished roll is developed
+拍完的底片都已沖洗
+
+1 roll to develop
+1 卷待沖洗
+
+{0} rolls to develop
+{0} 卷待沖洗
+
+IN THE CAMERA
+相機內
+
+{0} of {1} frames shot
+已拍 {0}/{1} 張
+
+Nothing is shot on Roll {0} yet
+底片 {0} 還沒有拍攝
+
+ENTER rewinds Roll {0} so it can be developed
+按 ENTER 回捲底片 {0} 後即可沖洗
+
+1 frame
+1 張
+
+{0} frames
+{0} 張
+
+NO RAW
+無 RAW
+
+TO DEVELOP
+待沖洗
+
+{0}/{1} PRINTS
+{0}/{1} 張相片
+
+DEVELOPED
+已沖洗
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+重新沖洗底片 {0} 並取代原有 {1} 張相片？再按一次 MOVIE
+
+No prints of Roll {0} yet: ENTER develops it
+底片 {0} 還沒有相片：按 ENTER 沖洗
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+底片 {0} 只拍了 {1}/{2} 張，現在回捲？再按一次 ENTER
+
+Rewinding Roll {0}...
+正在回捲底片 {0}...
+
+The roll cannot be rewound just now: try again in a moment
+現在無法回捲：請稍後再試
+
+The roll could not be rewound: try again in a moment
+回捲失敗：請稍後再試
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+底片 {0} 只拍了 JPEG：沒有可沖洗的 RAW
+
+The card is almost full: free {0} MB to develop a roll
+記憶卡快滿了：請清出 {0} MB 再沖洗
+
+The battery is too low to develop a roll
+電量太低，無法沖洗底片
+
+DEVELOPING ROLL {0}
+正在沖洗底片 {0}
+
+Roll {0}
+底片 {0}
+
+Mixing the chemistry
+正在調配藥水
+
+No colour table for this film in the app
+App 中沒有這款底片的色彩表
+
+This film has no darkroom recipe
+這款底片沒有暗房配方
+
+Cannot make {0} on the card
+無法在記憶卡上建立 {0}
+
+The card is full
+記憶卡已滿
+
+Frame {0} of {1}
+第 {0}/{1} 張
+
+Reading the negative
+正在讀取負片
+
+In the developer
+顯影中
+
+Fixed and washed
+已定影水洗
+
+Stopped
+已停止
+
+{0} of {1} prints are on the card
+記憶卡上已有 {0}/{1} 張相片
+
+{0} of {1} prints so far · develop the roll again for the rest
+目前 {0}/{1} 張 · 再沖洗一次可補齊其餘
+
+1 print
+1 張相片
+
+{0} prints
+{0} 張相片
+
+In {0} on the card
+在記憶卡的 {0} 中
+
+{0} failed (see MFILM.LOG)
+{0} 張失敗 (見 MFILM.LOG)
+
+about a minute left
+約剩 1 分鐘
+
+about {0} min left
+約剩 {0} 分鐘
+
+WARN: {0}
+警告：{0}
+
+RESUMED ROLL {0} ({1}/{2})
+已繼續底片 {0} ({1}/{2})
+
+UNTESTED CAMERA {0}
+未測試的相機 {0}
+
+CHECKING LAST SHOT
+正在檢查上一張
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+拍攝中斷 - 無法儲存這一張：{0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+拍攝中斷 - 請檢查上一張
+
+WAIT: SAVING FRAME TO CARD
+請稍候：正在儲存到記憶卡
+
+Pick a film on another shelf first
+請先在其他片架上選一款底片
+
+Favorites are full ({0}): unstar one first
+最愛已滿 ({0})：請先取消一個
+
+{0} starred ({1} of {2})
+已加入最愛 {0} ({1}/{2})
+
+{0} unstarred
+已取消最愛 {0}
+
+CARD LOW (<100 MB): CANNOT START ROLL
+記憶卡空間不足 (<100 MB)：無法開始新卷
+
+Card low (<100 MB): cannot start a roll
+記憶卡空間不足 (<100 MB)：無法開始新卷
+
+{0} exposures
+{0} 張
+
+LOADED ROLL {0}
+已裝入底片 {0}
+
+ROLL WRITE FAILED: {0}
+底片寫入失敗：{0}
+
+ROLL LOAD ERROR: {0}
+裝片錯誤：{0}
+
+REWOUND ROLL {0}
+已回捲底片 {0}
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+已回捲底片 {0} ({1} 張) - 可以進暗房了
+
+REWIND FAILED: {0}
+回捲失敗：{0}
+
+REWIND ERROR: {0}
+回捲錯誤：{0}
+
+VIEWFINDER: {0}
+觀景窗：{0}
+
+NO CAMERA CONTROL IN DEMO MODE
+展示模式下無法控制相機
+
+CAMERA NOT READY
+相機尚未就緒
+
+MODE CHANGE FAILED
+模式切換失敗
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO 已鎖定為底片感光度 (設定 > 底片 ISO)
+
+CHECKING LAST SHOT - WAIT
+正在檢查上一張 - 請稍候
+
+ROLL COMPLETE - PRESS ENTER
+底片已拍完 - 按 ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+記憶卡空間不足 (<100 MB) - 無法拍攝
+
+PREPARING CARD - TRY AGAIN
+正在準備記憶卡 - 請再試一次
+
+CAPTURE FAILED
+拍攝失敗
+
+SAVED {0}
+已儲存 {0}
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+底片已拍完 ({0}/{1}) - 按 ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+相機時鐘未設定 - 請檢查日期/時間
+
+JPEG ONLY! SET RAW+JPG
+只有 JPEG！請設為 RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+底片紀錄寫入失敗：{0}
+
+ROLL LOG ERROR: {0}
+底片紀錄錯誤：{0}
+
+JPEG ONLY!
+只有 JPEG！
+
+END OF ROLL
+底片已拍完
+
+End of roll · rewind to load
+底片已拍完 · 回捲後再裝片
+
+{0} shot · {1} left
+已拍 {0} · 剩 {1}
+
+Finish Roll {0}
+完成底片 {0}
+
+{0} of {1} · rewind to load next
+{0}/{1} · 回捲後裝下一卷
+
+{0} of {1}
+{0}/{1}
+
+{0} left · last frames · rewind roll
+剩 {0} 張 · 最後幾張 · 回捲
+
+Roll {0} is finished
+底片 {0} 已拍完
+
+Rewind Roll {0}?
+回捲底片 {0}？
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+關閉 {0} 以便送暗房。DCIM 裡的相片不受影響。
+
+Rewind & Load
+回捲並裝片
+
+Rewind & New Roll
+回捲並換新卷
+
+Load film
+裝入底片
+
+Choose a stock and start shooting
+選一款底片開始拍攝
+
+No favorites yet
+還沒有最愛
+
+No films
+沒有底片
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+按 DOWN 到其他片架，再按 MOVIE 把底片加入最愛 (最多 5 款)
+
+{0} viewfinder · Camera status
+{0}觀景窗 · 相機狀態
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+咖啡與社群
+
+SAVING... DO NOT POWER OFF
+正在儲存... 請勿關機
+
+CARD LOW (<100 MB)
+記憶卡空間不足 (<100 MB)
+
+CARD LOW!
+記憶卡空間不足！
+
+ROLL COMPLETE (ENTER)
+底片已拍完 (ENTER)
+
+{0} GB free
+剩餘 {0} GB
+
+{0} MB free
+剩餘 {0} MB
+
+card ?
+記憶卡 ?
+
+IN CAMERA
+相機內
+
+No film
+未裝底片
+
+Load a roll to start
+裝入一卷底片開始
+
+Change film
+更換底片
+
+Rewinds this roll first
+會先回捲這一卷
+
+Darkroom
+暗房
+
+Develop finished rolls in the camera
+在相機裡沖洗拍完的底片
+
+Settings
+設定
+
+Exit M-Film
+離開 M-Film
+
+Return to Sony camera
+返回 Sony 相機
+
+PROCESS
+沖洗方式
+
+No roll loaded
+未裝底片
+
+LAST FRAMES
+最近幾張
+
+No frames yet
+還沒有拍攝
+
+Cancel
+取消
+
+FRAMES
+張數
+
+M-Film is free.
+M-Film 免費使用。
+
+A coffee keeps it going.
+一杯咖啡讓它繼續走下去。
+
+DEMO MODE (NO SONY CAMERA)
+展示模式 (沒有 SONY 相機)
+
+Shutter simulates a shot · MENU for Home
+快門鍵模擬拍攝 · MENU 回主畫面
+
+Select
+選擇
+
+Open
+開啟
+
+Rewind
+回捲
+
+Camera
+相機
+
+Exit
+離開
+
+Film
+底片
+
+Shelf
+片架
+
+Exp
+張數
+
+Favorite
+最愛
+
+Load
+裝片
+
+Back
+返回
+
+Home
+主畫面
+
+Rewind roll
+回捲底片
+
+Change
+變更
+
+ENTER Zoom
+ENTER 放大
+
+Zoom {0}x
+放大 {0}x
+
+Bringing up the print...
+正在顯示相片...
+
+This print cannot be shown
+無法顯示這張相片
+
+Not enough memory to show this print
+記憶體不足，無法顯示這張相片
+
+REWINDING
+正在回捲
+
+Winding the film back into its cartridge
+正在把底片捲回片匣
+
+Rewound
+已回捲
+
+Reading the rolls...
+正在讀取底片...
+
+No finished rolls yet
+還沒有拍完的底片
+
+Shoot a roll and rewind it, then develop it here.
+拍完一卷並回捲，然後在這裡沖洗。
+
+ENTER: screen off  ·  any other key: screen on
+ENTER：關閉螢幕  ·  其他按鍵：開啟螢幕
+
+The picture comes up here
+相片會在這裡顯現
+
+WANT IT FASTER?
+想要更快？
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+電腦上的 Darkrooms\n幾秒鐘就能從這張卡\n沖洗一整卷。
+
+LOADING
+正在裝片
+
+FRAME
+張
+
+Cartridge in
+片匣已裝入
+
+Drawing the leader across
+正在拉出片頭
+
+Ready for frame 1
+第 1 張已就緒
+
+Winding on to the first frame
+正在捲到第一張
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film 免費且開放原始碼。如果它為你帶來了\n喜歡的相片，請用手機掃描條碼。\n每一杯咖啡都讓它繼續走下去。
+
+FOLLOW M-FILM
+追蹤 M-FILM
+
+Thank you!
+謝謝！
+
+Loading...
+正在載入...
+
+Roll
+底片
+
+Develop
+沖洗
+
+Prints
+相片
+
+Develop again
+重新沖洗
+
+See the prints
+查看相片
+
+Stopping after this frame
+這一張完成後將停止
+
+Stop after this frame
+這一張完成後停止
+
+Dim the screen (saves battery)
+調暗螢幕 (省電)
+
+Auto
+自動
+
+MODE: {0}
+模式：{0}
+
+APERTURE: SET ON THE LENS
+光圈：在鏡頭上設定
+
+{0}: NOT SET BY HAND IN {1}
+{0}：{1} 模式下不能手動設定
+
+Viewfinder
+觀景窗
+
+Focusing screen
+對焦屏
+
+Battery in viewfinder
+觀景窗顯示電量
+
+Shooting mode
+拍攝模式
+
+Film ISO
+底片 ISO
+
+Flash
+閃光燈
+
+Film mode
+底片模式
+
+Sounds
+聲音
+
+Print size
+相片尺寸
+
+Date stamp
+日期印記
+
+Grain
+顆粒
+
+Start screen
+啟動畫面
+
+Boot animation
+開機動畫
+
+Motion
+動態效果
+
+Screen colour
+螢幕色彩
+
+Second dial
+第二轉盤
+
+Third dial
+第三轉盤
+
+C1 button
+C1 按鈕
+
+C2 button
+C2 按鈕
+
+C3 button
+C3 按鈕
+
+AEL button
+AEL 按鈕
+
+Fn button
+Fn 按鈕
+
+Language
+語言 / Language
+
+Storage quality
+儲存畫質
+
+Memory & card
+記憶體與記憶卡
+
+About
+關於
+
+Support M-Film
+支持 M-Film
+
+Off
+關
+
+On
+開
+
+Classic
+經典
+
+Minimal
+極簡
+
+Rangefinder
+連動測距
+
+Clean
+純淨
+
+Split image
+裂像
+
+Grid
+格線
+
+Crosshair
+十字線
+
+Adjustable
+可調
+
+Locked
+鎖定
+
+Basic
+基本
+
+Realistic
+擬真
+
+Small
+小
+
+Medium
+中
+
+12-bit
+12 位元
+
+16-bit
+16 位元
+
+24-bit
+24 位元
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+拍攝時觀景窗顯示的內容。\n按 UP (DISP) 也可切換。
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+裂像圓、格線或十字線。\n僅作裝飾。
+
+Battery level beside the frame\ncounter while shooting.
+拍攝時在張數旁邊\n顯示電池電量。
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P、A、S 或 M。拍攝時\n按 MOVIE 鍵切換。
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+新底片會設為底片本身的 ISO。\n鎖定：之後不能變更。
+
+When the flash is up: fire with every\nframe, or never fire.
+閃光燈彈起時：\n每張都閃，或從不閃。
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+基本：拍完的底片直接關閉。\n擬真：先看它回捲。
+
+Rewinding a roll can be heard.\nOff is silent.
+回捲時發出聲音。\n關則靜音。
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+小 1364 x 908，中 2728 x 1816。\n中尺寸要多花一倍時間。
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+在每張相片角落印上拍攝日期。\n按 MOVIE 重新沖洗底片。
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+暗房相片上的底片顆粒，\n強度依底片而定。
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+相機：裝了底片就直接進觀景窗。\n主畫面：顯示選單。
+
+The M-Film mark when the app\nstarts. Any key skips it.
+App 啟動時的 M-Film 標誌。\n按任意鍵略過。
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+畫面之間的滑動與淡入淡出。\n相機較慢時關閉更快。
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+漸層的遞色方式。請選擇\n螢幕上不出現色帶的一種。
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+拍攝時：轉動所選數值、\n固定一個數值，或不動作。
+
+While shooting: select a value for\nthe dials, or a shooting job.
+拍攝時：選擇轉盤調整的\n數值，或一項拍攝功能。
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+拍攝時：選擇轉盤調整的數值。\n相機可能保留 Fn。
+
+Auto: the language the camera is\nset to. Or choose one here.
+自動：跟隨相機設定的語言。\n也可在這裡選擇。
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+由相機設定。M-Film 需要\nRAW 或 RAW+JPEG 才能沖洗。
+
+Java heap in use and free space\non the memory card.
+已用的 Java 堆積記憶體\n和記憶卡剩餘空間。
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+適用於 Sony 相機的 M-Film，免費\n且開放原始碼。ENTER：咖啡、社群
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER：請喝咖啡的條碼\n以及追蹤 M-Film 的方式。
+
+Selected value
+所選數值
+
+Shutter
+快門
+
+Aperture
+光圈
+
+ISO
+ISO
+
+Exp. comp
+曝光補償
+
+Next value
+下一個數值
+
+Select shutter
+選擇快門
+
+Select aperture
+選擇光圈
+
+Select ISO
+選擇 ISO
+
+Select exp. comp
+選擇曝光補償
+
+Viewfinder style
+觀景窗樣式
+
+Open roll
+開啟底片
+
+MANUAL
+手動
+
+PROGRAM
+程式
+
+FAVORITES
+最愛
+
+COLOUR
+彩色
+
+SLIDE
+正片
+
+B&W
+黑白
+
+CINE
+電影底片
+
+Soft warm skin, gentle highlights
+柔和溫暖的膚色，柔美的亮部
+
+Tungsten cine film, night goes blue
+燈光型電影底片，夜色偏藍
+
+Punchy colour, ultra fine grain
+色彩濃郁，超細顆粒
+
+Golden hour, all day long
+整天都是黃金時刻
+
+Green shadows, everyday snaps
+暗部偏綠，日常隨拍
+
+Vivid slide film, hard contrast
+鮮豔正片，高反差
+
+Classic B&W, forgiving latitude
+經典黑白，寬容度高
+
+Gritty contrast, street classic
+粗獷反差，街拍經典
+
+M-Film's own cine look, cool shadows
+M-Film 自家的電影感，冷調暗部
+
+Fine grain, natural skin tones
+細顆粒，自然膚色
+
+Low light portraits, warm grain
+弱光人像，溫暖顆粒
+
+Natural colour, soft contrast
+自然色彩，柔和反差
+
+Vivid colour for portraits
+適合人像的鮮豔色彩
+
+Neutral skin, quiet colour
+中性膚色，沉靜色彩
+
+More colour, same skin tones
+色彩更濃，膚色不變
+
+Ultra colour, punchy everyday
+超高飽和，日常也濃烈
+
+Bright consumer colour
+明亮的大眾彩色
+
+Everyday colour, more speed
+日常彩色，感光度更高
+
+Crisp colour, cool and clean
+色彩清爽，冷調乾淨
+
+Airy pastels, fourth colour layer
+通透粉彩，第四感色層
+
+Night portraits, soft palette
+夜間人像，柔和色調
+
+Natural colour, fine grain
+自然色彩，細顆粒
+
+Clean daylight colour
+乾淨的日光色彩
+
+Fuji greens, everyday snaps
+Fuji 的綠，日常隨拍
+
+Indoor speed, Fuji colour
+室內感光度，Fuji 色彩
+
+Night snaps, bold grain
+夜間隨拍，粗獷顆粒
+
+Fast all-rounder, cool shadows
+高速全能，冷調暗部
+
+Warm reds, holiday colour
+溫暖的紅，假日色彩
+
+Saturated, punchy Agfa colour
+飽和濃烈的 Agfa 色彩
+
+Shot through the back: red-orange
+從片基背面曝光：橘紅色
+
+Rich colour, softer than the 50
+色彩濃郁，比 50 更柔和
+
+Neutral slide, balanced colour
+中性正片，色彩均衡
+
+Fast slide, clean colour
+高速正片，色彩乾淨
+
+Fast slide, finer grain
+高速正片，顆粒更細
+
+Soft slide film for skin
+適合膚色的柔和正片
+
+Bright consumer slide
+明亮的大眾正片
+
+Legendary fine grain, deep reds
+傳奇細顆粒，深邃的紅
+
+Magazine colour of the 70s
+70 年代的雜誌色彩
+
+Faster Kodachrome, warm grain
+更高速的 Kodachrome，溫暖顆粒
+
+Warm, gentle Ektachrome
+溫暖柔和的 Ektachrome
+
+Very saturated Ektachrome
+高飽和的 Ektachrome
+
+Everyday Kodak slide
+日常 Kodak 正片
+
+Fast Kodak slide, more grain
+高速 Kodak 正片，顆粒更粗
+
+Extra saturated Kodak slide
+超飽和 Kodak 正片
+
+Cool, crisp Agfa slide
+冷調清爽的 Agfa 正片
+
+Slide in C-41: wild contrast
+正片用 C-41 沖洗：狂野反差
+
+Cross-processed, yellow highlights
+正片負沖，亮部偏黃
+
+Cross-process blues and yellows
+正片負沖的藍與黃
+
+Ultra fine grain, smooth tones
+超細顆粒，影調平滑
+
+Sharp, modern B&W
+銳利的現代黑白
+
+Push-ready, grainy nights
+適合增感，顆粒感的夜
+
+Chromogenic B&W, smooth grain
+染料型黑白，顆粒平滑
+
+Infrared impression, white leaves
+紅外線效果，樹葉發白
+
+Fine, sharp modern B&W
+細膩銳利的現代黑白
+
+Smooth grain at 400
+400 度下顆粒平滑
+
+Pushes into the dark
+可增感到暗處
+
+Classic medium speed B&W
+經典中速黑白
+
+Slow, super fine grain
+低速，超細顆粒
+
+Fast classic Ilford
+高速經典 Ilford
+
+C-41 B&W, smooth tones
+C-41 黑白，影調平滑
+
+Fine grain, deep blacks
+細顆粒，深邃的黑
+
+Fast and contrasty B&W
+高速高反差黑白
+
+Very fine, slow Agfa B&W
+極細膩的低速 Agfa 黑白
+
+Classic Agfa B&W
+經典 Agfa 黑白
+
+Extended red, dark skies
+延伸感紅，天空深暗
+
+Soft tonal B&W
+影調柔和的黑白
+
+Orthochromatic: reds go dark
+正色片：紅色變暗
+
+Infrared impression, bright leaves
+紅外線效果，樹葉明亮
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 以 1600 拍攝，增感一級
+
+Portra 800 at 3200, pushed two stops
+Portra 800 以 3200，增感兩級
+
+Warm everyday Kodak, bright colour
+溫暖的日常 Kodak，色彩明亮
+
+Fuji's cheap and cheerful daylight film
+Fuji 便宜又討喜的日光片
+
+Fuji all-rounder, cool greens
+Fuji 全能底片，冷調的綠
+
+Clean modern slide, neutral colour
+乾淨的現代正片，中性色彩
+
+Cine daylight, finest grain
+電影日光片，顆粒最細
+
+Cine tungsten, night goes blue
+電影燈光片，夜色偏藍
+
+Cine daylight, soft movie colour
+電影日光片，柔和的電影色彩
+
+Cine night film, tungsten blue
+電影夜景片，燈光藍調
+
+Kodak's new cine daylight stock
+Kodak 新款電影日光片
+
+Buy the developer a coffee
+請開發者喝杯咖啡
