@@ -12,7 +12,7 @@ param(
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
     [string]$Ndk = "D:\Claude\_tools\android-ndk-r16b",
     [switch]$NoNative,
-    [string]$Version = "0.1.10",
+    [string]$Version = "0.1.0",
     [int]$VersionCode = 119,
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
     # on a beta version and on cameras not yet tried with this version (all the same APK inside).

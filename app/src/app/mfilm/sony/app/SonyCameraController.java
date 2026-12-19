@@ -574,7 +574,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     }
 
     /**
-     * 0.1.10: the camera's equipment callback (internal flash available / unavailable), which the 0.1.9 test
+     * 0.1.0 (full): the camera's equipment callback (internal flash available / unavailable), which the 0.1.9 test
      * showed is needed: nothing else speaks when the flash is pushed down. Not yet seen on a real body, so
      * every call is logged. Also, for the log only, the camera's "setting changed" notices about the flash.
      */
