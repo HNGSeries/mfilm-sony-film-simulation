@@ -14,7 +14,7 @@ Free and open source, for everyone.
 [![Try it in your browser](https://img.shields.io/badge/Try%20it%20in%20your%20browser-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-3b352f)](../../releases)
+[![Version 0.1.0 Full](https://img.shields.io/badge/version-0.1.0%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
 [![Cameras](https://img.shields.io/badge/cameras-1%20ready%20%C2%B7%204%20beta-3b352f)](#cameras)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#79-films)
@@ -175,7 +175,7 @@ Take the `.apk` for your camera from the [releases page](../../releases) and ins
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.3.apk
+pmca-console install -f mfilm-a5000-0.1.0.apk
 ```
 
 ### Before you shoot
