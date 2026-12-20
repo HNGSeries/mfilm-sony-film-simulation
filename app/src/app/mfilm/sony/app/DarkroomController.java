@@ -155,8 +155,7 @@ final class DarkroomController {
         int prints = 0;
         for (int i = 0; i < r.frames.size(); i++) {
             RollLog.Frame f = r.frames.get(i);
-            if (f.jpegOnly) continue;
-            raw++;
+            raw++;      // a frame with no RAW is developed from its JPEG
             if (PrintStore.hasPrint(mfilm, r.rollNumber, f.no)) prints++;
         }
         d.raw = raw;
@@ -426,9 +425,8 @@ final class DarkroomController {
         final RollLog roll = d.roll;
         final File mfilm = a.mfilmDir;
         final ArrayList<RollLog.Frame> frames = new ArrayList<RollLog.Frame>();
-        for (int i = 0; i < roll.frames.size(); i++) {
-            if (!roll.frames.get(i).jpegOnly) frames.add(roll.frames.get(i));
-        }
+        // every frame: one without a RAW (an HX or WX zoom, or the camera set to JPEG) is developed from its JPEG
+        frames.addAll(roll.frames);
         final int n = frames.size();
         int made = 0;
         int had = 0;
@@ -475,11 +473,13 @@ final class DarkroomController {
                 break;
             }
             File arw = findArw(f);
-            if (arw == null) {
+            File jpg = arw == null ? findShot(f, ".JPG") : null;
+            if (arw == null && jpg == null) {
                 failed++;
                 a.logger.info("WARN darkroom: frame " + f.no + " " + f.filename + " not found in DCIM");
                 continue;
             }
+            final File src = arw != null ? arw : jpg;
             final int index = i;
             int left = n - i;
             final String eta = made > 0 ? " · " + minutes(workMs / made * left) : "";
@@ -495,7 +495,7 @@ final class DarkroomController {
             o.useNative = !new File(a.mfilmDir, "JAVADEV.TXT").exists();
             long t0 = SystemClock.uptimeMillis();
             try {
-                FilmDeveloper.Result res = FilmDeveloper.develop(arw, out, look, lut, o, new FilmDeveloper.Watcher() {
+                FilmDeveloper.Watcher watch = new FilmDeveloper.Watcher() {
                     private long shown;
 
                     public void progress(int stage, int permille) {
@@ -517,25 +517,36 @@ final class DarkroomController {
                         lastSize[1] = h;
                         showPreview(argb, w, h, true, opt);
                     }
-                });
+                };
+                FilmDeveloper.Result res;
+                if (arw != null) {
+                    res = FilmDeveloper.develop(arw, out, look, lut, o, watch);
+                } else {
+                    RegionSource rs = new RegionSource(jpg);
+                    try {
+                        res = FilmDeveloper.developJpeg(rs, out, look, lut, o, watch);
+                    } finally {
+                        rs.close();
+                    }
+                }
                 made++;
                 workMs += SystemClock.uptimeMillis() - t0;
                 a.logger.info("darkroom: frame " + f.no + " -> " + out.getName() + " " + res.width + "x" + res.height
                         + (o.stamp != null ? " stamp=" + (o.stamp.length() >= 10 ? o.stamp.substring(0, 10) : o.stamp) : "")
                         + " ev=" + res.ev + " read=" + res.readMs + "ms total=" + res.totalMs + "ms threads="
                         + res.threads + " card=" + res.ioMs + "ms decode=" + res.decodeMs + "ms pixel=" + res.pixelMs
-                        + "ms jpeg=" + res.jpegMs + "ms " + (res.nativeUsed ? "C" : "java"));
+                        + "ms jpeg=" + res.jpegMs + "ms " + (res.nativeUsed ? "C" : "java") + (arw == null ? " from JPEG" : ""));
             } catch (FilmDeveloper.Cancelled e) {
                 break;
             } catch (IOException e) {
                 failed++;
-                a.logger.info("FAIL darkroom: frame " + f.no + " " + arw.getName() + ": " + e);
+                a.logger.info("FAIL darkroom: frame " + f.no + " " + src.getName() + ": " + e);
             } catch (RuntimeException e) {
                 failed++;
-                a.logger.info("FAIL darkroom: frame " + f.no + " " + arw.getName() + " (runtime): " + e);
+                a.logger.info("FAIL darkroom: frame " + f.no + " " + src.getName() + " (runtime): " + e);
             } catch (OutOfMemoryError e) {
                 failed++;
-                a.logger.info("FAIL darkroom: frame " + f.no + " " + arw.getName() + ": out of memory");
+                a.logger.info("FAIL darkroom: frame " + f.no + " " + src.getName() + ": out of memory");
                 System.gc();
             }
         }
@@ -624,14 +635,82 @@ final class DarkroomController {
     }
 
     private File findArw(RollLog.Frame f) {
+        return findShot(f, ".ARW");
+    }
+
+    /** The frame's file in DCIM with this extension (".ARW", ".JPG"), or null. */
+    private File findShot(RollLog.Frame f, String ext) {
         if (f.filename == null) return null;
         File dir = DcimScanner.findDir(a.dcimDir, f.dirNo);
         if (dir == null) return null;
         String name = f.filename;
         int dot = name.lastIndexOf('.');
-        String arwName = (dot > 0 ? name.substring(0, dot) : name) + ".ARW";
-        File arw = new File(dir, arwName);
-        return arw.isFile() ? arw : null;
+        File file = new File(dir, (dot > 0 ? name.substring(0, dot) : name) + ext);
+        return file.isFile() ? file : null;
+    }
+
+    /**
+     * A camera JPEG for {@link FilmDeveloper#developJpeg}, read a band at a time by Android's region decoder
+     * (Android 2.3.3 / API 10 has it), shrunk by inSampleSize as it is decoded, so a whole 18 MP frame is never
+     * held in memory.
+     */
+    static final class RegionSource implements FilmDeveloper.RgbSource {
+        private final android.graphics.BitmapRegionDecoder dec;
+        private final int orient;
+
+        RegionSource(File f) throws IOException {
+            dec = android.graphics.BitmapRegionDecoder.newInstance(f.getPath(), false);
+            if (dec == null) throw new IOException("cannot read " + f.getName());
+            int o = 1;
+            try {
+                o = new android.media.ExifInterface(f.getPath()).getAttributeInt(
+                        android.media.ExifInterface.TAG_ORIENTATION, 1);
+            } catch (IOException ignored) {
+                // no EXIF: upright
+            }
+            orient = o < 1 || o > 8 ? 1 : o;
+        }
+
+        public int width() {
+            return dec.getWidth();
+        }
+
+        public int height() {
+            return dec.getHeight();
+        }
+
+        public int orientation() {
+            return orient;
+        }
+
+        public void read(int y, int rows, int sample, int[] out, int outW) throws IOException {
+            android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options();
+            op.inSampleSize = sample;
+            op.inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888;
+            int w = dec.getWidth(), h = dec.getHeight();
+            android.graphics.Rect r = new android.graphics.Rect(0, y, Math.min(w, outW * sample), Math.min(h, y + rows));
+            android.graphics.Bitmap b = dec.decodeRegion(r, op);
+            if (b == null) throw new IOException("JPEG region " + r.toShortString() + " unreadable");
+            try {
+                int n = Math.min(rows / sample, b.getHeight());
+                int bw = Math.min(outW, b.getWidth());
+                b.getPixels(out, 0, outW, 0, 0, bw, n);
+                // a row the decoder made a pixel short: repeat its last pixel
+                for (int yy = 0; yy < n && bw < outW; yy++) {
+                    int last = out[yy * outW + bw - 1];
+                    for (int x = bw; x < outW; x++) out[yy * outW + x] = last;
+                }
+                for (int yy = n; yy < rows / sample; yy++) {
+                    System.arraycopy(out, Math.max(0, n - 1) * outW, out, yy * outW, outW);
+                }
+            } finally {
+                b.recycle();
+            }
+        }
+
+        void close() {
+            dec.recycle();
+        }
     }
 
     private long freeMb() {
