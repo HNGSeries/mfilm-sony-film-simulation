@@ -1049,3 +1049,18 @@ USTAW POJEDYNCZE!
 
 WRITING BURST - WAIT
 ZAPIS SERII - CZEKAJ
+
+AF point
+Punkt AF
+
+Movable
+Ruchomy
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Ruchomy: ENTER w wizjerze, potem\nstrzałki go przesuwają. Dotyk też.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+PUNKT AF: STRZAŁKI · ENTER OK · TRASH ŚRODEK
+
+AF POINT NOT AVAILABLE
+PUNKT AF NIEDOSTĘPNY

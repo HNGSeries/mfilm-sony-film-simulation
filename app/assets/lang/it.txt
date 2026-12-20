@@ -1049,3 +1049,18 @@ IMPOSTA SCATTO SINGOLO!
 
 WRITING BURST - WAIT
 SALVO LA RAFFICA - ATTENDI
+
+AF point
+Punto AF
+
+Movable
+Mobile
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Mobile: ENTER nel mirino, poi\nle frecce lo spostano. Anche al tocco.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+PUNTO AF: FRECCE SPOSTANO · ENTER OK · TRASH CENTRO
+
+AF POINT NOT AVAILABLE
+PUNTO AF NON DISPONIBILE

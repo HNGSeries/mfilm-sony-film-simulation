@@ -1049,3 +1049,18 @@ SET DRIVE SINGLE!
 
 WRITING BURST - WAIT
 GUARDANDO RÁFAGA - ESPERA
+
+AF point
+Punto AF
+
+Movable
+Móvil
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Móvil: ENTER en el visor y luego\nlas flechas lo mueven. También tocando.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+PUNTO AF: FLECHAS MUEVEN · ENTER OK · TRASH CENTRO
+
+AF POINT NOT AVAILABLE
+PUNTO AF NO DISPONIBLE

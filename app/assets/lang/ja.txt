@@ -1049,3 +1049,18 @@ SET DRIVE SINGLE!
 
 WRITING BURST - WAIT
 連写を書き込み中 - お待ちください
+
+AF point
+AFポイント
+
+Movable
+移動可
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+移動可: ファインダーでENTER、\n矢印で動かします。タッチでも可。
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+AFポイント: 矢印で移動 · ENTERで決定 · TRASHで中央
+
+AF POINT NOT AVAILABLE
+AFポイントは使えません

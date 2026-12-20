@@ -1049,3 +1049,18 @@ SET DRIVE SINGLE!
 
 WRITING BURST - WAIT
 正在寫入連拍 - 請稍候
+
+AF point
+對焦點
+
+Movable
+可移動
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+可移動：在取景時按 ENTER，\n再用方向鍵移動。也可點觸。
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+對焦點：方向鍵移動 · ENTER 確定 · TRASH 置中
+
+AF POINT NOT AVAILABLE
+無法使用對焦點

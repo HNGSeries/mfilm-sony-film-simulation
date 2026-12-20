@@ -1049,3 +1049,18 @@ TEKLİ ÇEKİM SEÇİN!
 
 WRITING BURST - WAIT
 SERİ KAYDEDİLİYOR - BEKLEYİN
+
+AF point
+AF noktası
+
+Movable
+Taşınabilir
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Taşınabilir: vizörde ENTER, sonra\noklar onu taşır. Dokunmak da olur.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+AF NOKTASI: OKLAR · ENTER TAMAM · TRASH ORTA
+
+AF POINT NOT AVAILABLE
+AF NOKTASI KULLANILAMIYOR

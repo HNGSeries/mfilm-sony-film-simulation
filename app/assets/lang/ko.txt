@@ -1049,3 +1049,18 @@ SET DRIVE SINGLE!
 
 WRITING BURST - WAIT
 연속 촬영 저장 중 - 기다리세요
+
+AF point
+AF 포인트
+
+Movable
+이동 가능
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+이동 가능: 뷰파인더에서 ENTER 후\n화살표로 이동. 터치도 됩니다.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+AF 포인트: 화살표 이동 · ENTER 확인 · TRASH 중앙
+
+AF POINT NOT AVAILABLE
+AF 포인트를 쓸 수 없습니다

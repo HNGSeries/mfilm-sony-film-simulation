@@ -1049,3 +1049,18 @@ ATUR DRIVE TUNGGAL!
 
 WRITING BURST - WAIT
 MENYIMPAN BURST - TUNGGU
+
+AF point
+Titik AF
+
+Movable
+Bisa digeser
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Bisa digeser: ENTER di jendela bidik, lalu\npanah menggesernya. Bisa juga diketuk.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+TITIK AF: PANAH GESER · ENTER OK · TRASH TENGAH
+
+AF POINT NOT AVAILABLE
+TITIK AF TIDAK TERSEDIA

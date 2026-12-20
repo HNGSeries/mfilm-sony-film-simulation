@@ -1049,3 +1049,18 @@ EINZELBILD WÄHLEN!
 
 WRITING BURST - WAIT
 SERIE WIRD GESPEICHERT - WARTEN
+
+AF point
+AF-Punkt
+
+Movable
+Verschiebbar
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Verschiebbar: ENTER im Sucher, dann\nbewegen ihn die Pfeile. Tippen geht auch.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+AF-PUNKT: PFEILE BEWEGEN · ENTER OK · TRASH MITTE
+
+AF POINT NOT AVAILABLE
+AF-PUNKT NICHT VERFÜGBAR

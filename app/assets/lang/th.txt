@@ -1049,3 +1049,18 @@ SET DRIVE SINGLE!
 
 WRITING BURST - WAIT
 กำลังบันทึกภาพต่อเนื่อง - รอสักครู่
+
+AF point
+จุดโฟกัส
+
+Movable
+เลื่อนได้
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+เลื่อนได้: กด ENTER ตอนถ่าย แล้ว\nใช้ปุ่มลูกศรเลื่อน แตะจอก็ได้
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+จุดโฟกัส: ลูกศรเลื่อน · ENTER ตกลง · TRASH กลางภาพ
+
+AF POINT NOT AVAILABLE
+ใช้จุดโฟกัสไม่ได้

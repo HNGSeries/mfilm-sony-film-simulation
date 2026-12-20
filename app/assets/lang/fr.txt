@@ -1049,3 +1049,18 @@ VUE PAR VUE !
 
 WRITING BURST - WAIT
 ENREGISTREMENT DE LA RAFALE - PATIENTEZ
+
+AF point
+Collimateur AF
+
+Movable
+Mobile
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Mobile : ENTER dans le viseur, puis\nles flèches le déplacent. Ou touchez.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+COLLIMATEUR : FLÈCHES · ENTER OK · TRASH CENTRE
+
+AF POINT NOT AVAILABLE
+COLLIMATEUR AF INDISPONIBLE

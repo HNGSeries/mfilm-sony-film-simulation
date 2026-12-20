@@ -1049,3 +1049,18 @@ AJUSTE DISPARO ÚNICO!
 
 WRITING BURST - WAIT
 GRAVANDO RAJADA - AGUARDE
+
+AF point
+Ponto AF
+
+Movable
+Móvel
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Móvel: ENTER no visor e depois\nas setas o movem. Tocar também.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+PONTO AF: SETAS MOVEM · ENTER OK · TRASH CENTRO
+
+AF POINT NOT AVAILABLE
+PONTO AF INDISPONÍVEL

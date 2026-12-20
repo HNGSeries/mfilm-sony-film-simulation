@@ -1049,3 +1049,18 @@ HÃY CHỌN CHỤP ĐƠN!
 
 WRITING BURST - WAIT
 ĐANG LƯU ẢNH LIÊN TIẾP - CHỜ
+
+AF point
+Điểm AF
+
+Movable
+Di chuyển được
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Di chuyển được: ENTER ở khung ngắm,\nrồi phím mũi tên dời nó. Chạm cũng được.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+ĐIỂM AF: MŨI TÊN DỜI · ENTER OK · TRASH GIỮA
+
+AF POINT NOT AVAILABLE
+KHÔNG DÙNG ĐƯỢC ĐIỂM AF
