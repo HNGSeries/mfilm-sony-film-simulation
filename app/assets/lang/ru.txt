@@ -1057,7 +1057,7 @@ Movable
 Подвижная
 
 Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
-Подвижная: ENTER в видоискателе, затем\nстрелки двигают её. Можно касанием.
+Подвижная: ENTER при съёмке, затем\nстрелки двигают её. Или касанием.
 
 AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
 ТОЧКА AF: СТРЕЛКИ · ENTER OK · TRASH ЦЕНТР

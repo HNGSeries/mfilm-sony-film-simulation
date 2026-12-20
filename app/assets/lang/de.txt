@@ -1057,7 +1057,7 @@ Movable
 Verschiebbar
 
 Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
-Verschiebbar: ENTER im Sucher, dann\nbewegen ihn die Pfeile. Tippen geht auch.
+Verschiebbar: ENTER im Sucher, dann\nmit Pfeilen bewegen. Auch per Tippen.
 
 AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
 AF-PUNKT: PFEILE BEWEGEN · ENTER OK · TRASH MITTE
