@@ -699,8 +699,8 @@ Basic: a finished roll just closes.\nRealistic: watch it rewind first.
 Rewinding a roll can be heard.\nOff is silent.
 ロールの巻き戻し音。\nオフで無音。
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-小 1364 x 908、中 2728 x 1816。\n中は現像時間が2倍。
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+小は RAW の縦横 1/4、中は 1/2。\n中は現像時間が2倍。
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 各プリントの隅に撮影日。\nMOVIEでロールを再現像。
@@ -1040,3 +1040,12 @@ Kodakの新しいシネ用デイライト
 
 Buy the developer a coffee
 開発者にコーヒーを
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+ドライブが1枚撮影ではありません - 1枚撮影に設定
+
+SET DRIVE SINGLE!
+1枚撮影に設定!
+
+WRITING BURST - WAIT
+連写を書き込み中 - お待ちください

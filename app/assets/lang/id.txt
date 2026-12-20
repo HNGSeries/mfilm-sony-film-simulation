@@ -699,8 +699,8 @@ Dasar: rol yang habis langsung ditutup.\nRealistis: lihat dulu digulung balik.
 Rewinding a roll can be heard.\nOff is silent.
 Gulung balik rol terdengar.\nMati berarti senyap.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Kecil 1364 x 908, Sedang 2728 x 1816.\nSedang butuh waktu dua kali lipat.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Kecil 1/4, Sedang 1/2 RAW tiap sisi.\nSedang butuh waktu dua kali lipat.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 Tanggal pemotretan di sudut tiap\ncetakan. MOVIE mencuci ulang rol.
@@ -1040,3 +1040,12 @@ Film sine daylight baru dari Kodak
 
 Buy the developer a coffee
 Traktir pengembang secangkir kopi
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+MODE DRIVE BUKAN TUNGGAL - ATUR TUNGGAL
+
+SET DRIVE SINGLE!
+ATUR DRIVE TUNGGAL!
+
+WRITING BURST - WAIT
+MENYIMPAN BURST - TUNGGU

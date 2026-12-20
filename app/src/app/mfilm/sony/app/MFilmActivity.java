@@ -81,6 +81,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private DarkroomController dark;
     SoundBox sounds;
     PanelPower panel;
+    /** #285: rear panel or EVF, and the squeeze M-Film's own screens need on it. */
+    private DisplayWatch displayWatch;
 
     volatile boolean paused;
     private volatile boolean saving;
@@ -96,6 +98,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private volatile boolean baselineScanRunning;
     private int demoCounter = 1;
     private boolean reconciling;
+    /** Issue #285: the shutter waits while a burst is still being written to the card. */
+    private boolean burstSettling;
+    private volatile int burstSettleGen;
+    /** Worker thread: time of the last photosThisPress card scan, for the frame log line. */
+    private volatile long lastPressScanMs = -1L;
+    private static final long BURST_SCAN_MS = 1000L;
+    private static final long BURST_STABLE_MS = 3000L;
+    private static final long BURST_MAX_MS = 20000L;
     private boolean clockWarned;
 
     // Interruption recovery state (same process). Cold relaunch uses STATE.TXT pendingShot/pendingAfter.
@@ -208,6 +218,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger = new AppLogger(mfilmDir);
         logger.info("======== M-Film " + VERSION + " launch ========");
         installCrashLog();
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            logger.info("apk versionName=" + pi.versionName + " versionCode=" + pi.versionCode);
+        } catch (Exception e) {
+            logger.info("apk version: unreadable: " + e);
+        }
         logger.info("ui font: " + overlay.fontState());
         body = CameraBody.read();
         Settings.showCustomControls(body.hasCustomControls());
@@ -249,6 +265,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.dBootLine = "SONY · FULL " + shown.toUpperCase(Locale.US);
         sounds = new SoundBox(this, logger);
         panel = new PanelPower(this, logger);
+        displayWatch = new DisplayWatch(logger, ui, new DisplayWatch.Listener() {
+            public void displayFix(float x, float y) {
+                overlay.setDisplayFix(x, y);
+            }
+        });
         dark = new DarkroomController(this, uiModel);
         for (int i = 0; i < storeState.recoveryNotes.size(); i++) {
             logger.info("recovery: " + storeState.recoveryNotes.get(i));
@@ -369,6 +390,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.saving = false;
 
         notifyAppInfo();
+        if (displayWatch != null) displayWatch.start();
         if (camera != null) {
             if (!camera.isOpen()) {
                 camera.open();
@@ -405,6 +427,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         saving = false;
         uiModel.saving = false;
         reconciling = false;
+        burstSettling = false;
+        burstSettleGen++;
         // a rewind that was playing is dropped (the roll stays as it was); the darkroom stops after its band
         ui.removeCallbacks(rewindDoneTask);
         ui.removeCallbacks(darkRewindDoneTask);
@@ -422,6 +446,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (dark != null) dark.onPause();
         if (sounds != null) sounds.release();
         if (panel != null) panel.on();
+        if (displayWatch != null) displayWatch.stop();
         uiModel.devRest = 0;
         redraw();
 
@@ -458,6 +483,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     protected void onDestroy() {
         paused = true;
+        burstSettleGen++;
         synchronized (shotLock) {
             activeShotSeq++;
             shotLock.notifyAll();
@@ -474,6 +500,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (dark != null) dark.onPause();
         if (sounds != null) sounds.release();
         if (panel != null) panel.on();
+        if (displayWatch != null) displayWatch.stop();
         if (camera != null) {
             camera.release("onDestroy");
         }
@@ -497,6 +524,84 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
         }, "mfilm-dcim-scan");
         t.start();
+    }
+
+    /**
+     * Issue #285: after one press made several photos the camera can still be writing the burst, and the next
+     * press keeps the baseline it had when pressed. So the shutter waits ("WRITING BURST - WAIT") until the
+     * card's photo set has stayed the same for BURST_STABLE_MS (BURST_MAX_MS at most); then every photo on the
+     * card joins the baseline and no burst file can become a later frame. The worker only reads DCIM; the
+     * merge runs on the UI thread with every frame already in the roll. Never runs in single drive.
+     */
+    private void startBurstSettle() {
+        if (dcimDir == null) return;
+        final int gen = ++burstSettleGen;
+        burstSettling = true;
+        final File dir = dcimDir;
+        final String[] exts = currentExpectedExts != null ? currentExpectedExts : new String[] {"ARW", "JPG"};
+        final long t0 = SystemClock.uptimeMillis();
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                DcimScanner.BurstSettle watch = new DcimScanner.BurstSettle(t0, BURST_STABLE_MS, BURST_MAX_MS);
+                DcimScanner.Snapshot snap = DcimScanner.Snapshot.EMPTY;
+                boolean timedOut = false;
+                while (!paused && gen == burstSettleGen) {
+                    snap = DcimScanner.takeSnapshot(dir);
+                    long sig = DcimScanner.settleSignature(dir, snap, exts);   // a growing file counts as a change
+                    long now = SystemClock.uptimeMillis();
+                    if (watch.update(sig, now)) {
+                        timedOut = watch.timedOut(now);
+                        break;
+                    }
+                    try {
+                        Thread.sleep(BURST_SCAN_MS);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+                }
+                final DcimScanner.Snapshot fin = snap;
+                final long took = SystemClock.uptimeMillis() - t0;
+                final boolean late = timedOut;
+                final long gap = watch.maxGapMs();
+                ui.post(new Runnable() {
+                    public void run() {
+                        finishBurstSettle(gen, fin, took, gap, late);
+                    }
+                });
+            }
+        }, "mfilm-burst-settle");
+        t.start();
+    }
+
+    private void finishBurstSettle(int gen, DcimScanner.Snapshot snap, long tookMs, long maxGapMs, boolean timedOut) {
+        if (gen != burstSettleGen) return;   // paused meanwhile: onResume takes a fresh baseline
+        burstSettling = false;
+        if (paused) return;
+        if (snap.size() == 0 && dcimBaseline != null && dcimBaseline.size() > 0) {
+            logger.info("WARN dcim scan after burst read no photos; baseline kept");
+        } else {
+            DcimScanner.Snapshot merged = snap;
+            RollLog roll = storeState != null ? storeState.activeRoll : null;
+            if (roll != null) {
+                for (int i = 0; i < roll.frames.size(); i++) {
+                    RollLog.Frame f = roll.frames.get(i);
+                    merged = merged.withAdded(f.dirNo, f.fileNo);
+                }
+            }
+            if (dcimBaseline != null && dcimBaseline.newest != null) {
+                merged = merged.withAdded(dcimBaseline.newest.dirNo, dcimBaseline.newest.fileNo);
+            }
+            dcimBaseline = merged;
+            logger.info("dcim settled after burst in " + tookMs + " ms (max gap " + maxGapMs + " ms, stable "
+                    + BURST_STABLE_MS + " ms)" + (timedOut ? " (timeout)" : "")
+                    + ": " + merged.size() + " photos, newest "
+                    + (merged.newest != null ? merged.newest.dirNo + "/" + merged.newest.fileNo : "none"));
+        }
+        if (uiModel.bannerText != null && uiModel.bannerText.equals(Lang.t("WRITING BURST - WAIT"))) {
+            ui.removeCallbacks(clearBannerTask);
+            uiModel.bannerText = null;
+        }
+        redraw();
     }
 
     /**
@@ -614,6 +719,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         refreshSystemTelemetry();
         if (uiModel.jpegOnly) {
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
+        }
+        // Issue #285: a film camera makes one frame per press; continuous drive makes several files. A standing
+        // alert (like JPEG ONLY) so it is seen after the start-up mark and the RESUMED ROLL banner too.
+        String drive = (!demoMode && camera != null) ? camera.getDriveMode() : null;
+        uiModel.driveNotSingle = drive != null && !"single".equalsIgnoreCase(drive);
+        if (uiModel.driveNotSingle) {
+            logger.info("WARN camera drive mode is " + drive + ", not single: one press can make several photos");
         }
         if (!demoMode && camera != null && camera.canControlExposure()) {
             int iso = storeState.iso;
@@ -754,6 +866,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (rep == 0 && sc != 0 && !SonyKeys.isUsed(sc) && loggedKeys.size() < 32 && loggedKeys.add(sc)) {
             logger.info("key: extra scanCode=" + sc + " keyCode=" + keyCode);
         }
+        if (rep == 0 && displayWatch != null) displayWatch.poll();
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
         }
@@ -1633,13 +1746,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleShutterHalfDown() {
         if (!bringToShooting()) return;
-        if (saving || reconciling || storeState.activeRoll.isFull()) return;
+        if (saving || reconciling || burstSettling || storeState.activeRoll.isFull()) return;
         if (camera != null) camera.startAutoFocus();
     }
 
     private void handleShutterFullDown() {
         if (!bringToShooting()) return;
         if (saving) return;
+        if (burstSettling) {
+            showBanner(Lang.t("WRITING BURST - WAIT"), MFilmOverlayView.BANNER_WARN, 1500);
+            return;
+        }
         if (reconciling) {
             showBanner(Lang.t("CHECKING LAST SHOT - WAIT"), MFilmOverlayView.BANNER_WARN, 1500);
             return;
@@ -1747,10 +1864,16 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         completeShotRecord(seq, fname, 100, 9000 + num, "f/4.0", jpegOnly, 350L, null, null);
     }
 
+    /**
+     * A new file for this shot when ReviewInfo gave none. Issue #285 (a6000, drive mode continuous): one
+     * press made two files and the lower one was later taken as the next frame, so only files numbered above
+     * the newest file before the press count, unless allowBelow (the 15 s timeout).
+     */
     private DcimScanner.DcfNumber findFallbackNewPhoto(DcimScanner.Snapshot preShotBaseline,
-                                                       int lastDirNo, int lastFileNo) {
+                                                       int lastDirNo, int lastFileNo, boolean allowBelow) {
         if (preShotBaseline != null) {
-            return DcimScanner.findNewPhotoAfter(dcimDir, preShotBaseline);
+            return DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline),
+                    preShotBaseline.newest, allowBelow);
         }
         if (lastDirNo >= 100 && lastFileNo >= 0) {
             List<DcimScanner.DcfNumber> newer = DcimScanner.findPhotosNewerThan(dcimDir, lastDirNo, lastFileNo);
@@ -1834,7 +1957,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             if (shutterReady && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
                     && (now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS)) {
                 lastFallbackScan = now;
-                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo);
+                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, false);
                 if (found != null) {
                     targetDir = found.dirNo;
                     targetFile = found.fileNo;
@@ -1858,14 +1981,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 if (probe.allExpectedPresent && now - stableSince >= FILE_STABLE_MS) {
                     String when = frameTimeFor(recTime, targetDir, resolvedName, pressWallMs);
                     completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
-                            jpegOnly || !resolvedHasArw, el, null, when);
+                            jpegOnly || !resolvedHasArw, el, null, when, photosThisPress(preShotBaseline));
                     return;
                 }
             }
 
             if (el > FILE_TIMEOUT_MS) {
                 if (resolvedName == null && shutterReady) {
-                    DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo);
+                    DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, true);
                     if (found != null) {
                         DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, found.dirNo, found.fileNo, expectedExts);
                         if (probe.primaryFilename != null) {
@@ -1879,7 +2002,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 if (resolvedName != null) {
                     String when = frameTimeFor(recTime, targetDir, resolvedName, pressWallMs);
                     completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
-                            jpegOnly || !resolvedHasArw, el, null, when);
+                            jpegOnly || !resolvedHasArw, el, null, when, photosThisPress(preShotBaseline));
                 } else {
                     completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Photo file not seen in 15 s", null);
                 }
@@ -1932,9 +2055,24 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         return best != null ? best : RollLog.nowTimestamp();
     }
 
+    /** Worker thread: new files above the newest file before the press (more than 1 = one press, several photos). */
+    private int photosThisPress(DcimScanner.Snapshot preShotBaseline) {
+        if (preShotBaseline == null) return 1;
+        long t0 = SystemClock.uptimeMillis();
+        int n = DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline), preShotBaseline.newest);
+        lastPressScanMs = SystemClock.uptimeMillis() - t0;
+        return n;
+    }
+
     private void completeShotRecord(final long seq, final String filename, final int dirNo, final int fileNo,
                                     final String fstop, final boolean jpegOnly, final long elapsedMs,
                                     final String error, final String when) {
+        completeShotRecord(seq, filename, dirNo, fileNo, fstop, jpegOnly, elapsedMs, error, when, 1);
+    }
+
+    private void completeShotRecord(final long seq, final String filename, final int dirNo, final int fileNo,
+                                    final String fstop, final boolean jpegOnly, final long elapsedMs,
+                                    final String error, final String when, final int pressPhotos) {
         ui.post(new Runnable() {
             public void run() {
                 synchronized (shotLock) {
@@ -1957,6 +2095,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
                 try {
                     String ts = when != null ? when : nowTimestamp();
+                    String loadedBefore = storeState.activeRoll.loaded;
                     RollLog.Frame frame = rollStore.recordFrame(
                             storeState, filename, dirNo, fileNo, fstop, jpegOnly, ts);
                     if (dcimBaseline != null && dirNo >= 100 && fileNo >= 0) {
@@ -1966,7 +2105,22 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     logger.info("frame " + frame.no + "/" + storeState.activeRoll.exposures
                             + " " + frame.filename + " dir=" + dirNo + " at " + frame.when + " " + elapsedMs + "ms"
                             + " heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB"
-                            + (jpegOnly ? " [JPEG-ONLY]" : ""));
+                            + (jpegOnly ? " [JPEG-ONLY]" : "")
+                            + (lastPressScanMs >= 0 ? " scan=" + lastPressScanMs + "ms" : ""));
+                    lastPressScanMs = -1L;
+                    if (storeState.activeRoll.loaded != null && !storeState.activeRoll.loaded.equals(loadedBefore)) {
+                        logger.info("roll " + storeState.activeRoll.rollId() + " loaded= set from the camera clock: "
+                                + storeState.activeRoll.loaded + " (was " + loadedBefore + ")");
+                    }
+                    if (pressPhotos > 1) {
+                        // Issue #285: drive mode continuous. The frame keeps the file ReviewInfo or the fallback
+                        // chose (not always the burst's last); the others stay on the card but are not frames.
+                        // The shutter waits until the camera has written the whole burst.
+                        logger.info("WARN one press made " + pressPhotos + " photos (drive mode not single?);"
+                                + " frame " + frame.no + " = " + frame.filename);
+                        uiModel.driveNotSingle = true;
+                        startBurstSettle();
+                    }
                     if (storeState.lastStateWarning != null) {
                         logger.info("WARN " + storeState.lastStateWarning);
                     }
@@ -1977,6 +2131,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                         showBanner(Lang.f("ROLL COMPLETE ({0}/{1}) - PRESS ENTER", storeState.activeRoll.shotCount(),
                                 storeState.activeRoll.exposures),
                                 MFilmOverlayView.BANNER_AMBER, 5000);
+                    } else if (pressPhotos > 1) {
+                        showBanner(pressPhotos + " PHOTOS IN ONE PRESS - SET DRIVE MODE TO SINGLE",
+                                MFilmOverlayView.BANNER_WARN, 4500);
                     } else if (CameraTime.cameraClockUnset() && !clockWarned) {
                         clockWarned = true;
                         showBanner(Lang.t("CAMERA CLOCK NOT SET - CHECK DATE/TIME"), MFilmOverlayView.BANNER_WARN, 5000);

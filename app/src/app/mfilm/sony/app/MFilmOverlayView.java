@@ -299,6 +299,8 @@ final class MFilmOverlayView extends View {
         boolean demoMode;
         boolean saving;
         boolean jpegOnly;
+        /** Issue #285: the camera drive mode is not single (read at open, or one press made several photos). */
+        boolean driveNotSingle;
         boolean clockUnset;
         String storageFmt = "rawjpeg";
         int batteryPct = -1;
@@ -512,6 +514,9 @@ final class MFilmOverlayView extends View {
                 dAlertLong = Lang.t("ROLL COMPLETE - PRESS ENTER");
                 dAlertShort = Lang.t("ROLL COMPLETE (ENTER)");
                 dAlertRed = false;
+            } else if (driveNotSingle) {
+                dAlertLong = Lang.t("DRIVE MODE NOT SINGLE - SET SINGLE");
+                dAlertShort = Lang.t("SET DRIVE SINGLE!");
             } else {
                 dAlertLong = null;
                 dAlertShort = null;
@@ -619,6 +624,14 @@ final class MFilmOverlayView extends View {
     /** Set by the PC preview to draw everything every frame, to compare with the cached layer. */
     boolean noLayers;
     final Paint bmpPaint = new Paint();
+    /** #285: the cached layer copied smoothly while a squeeze is on. */
+    final Paint fixPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    /**
+     * #285: M-Film's own screens squeezed about the centre on a display shaped unlike the rear panel (the
+     * EVF, as DisplayWatch reads it); 1 = as laid out. The shooting HUD over live view is left as it is.
+     */
+    float fixX = 1f;
+    float fixY = 1f;
     long stBgBuilds;
     // Canister sprites, least recently used slot is reused
     final FilmCatalog.Film[] spFilm = new FilmCatalog.Film[SPRITE_SLOTS];
@@ -901,6 +914,14 @@ final class MFilmOverlayView extends View {
         invalidate();
     }
 
+    /** #285: the squeeze DisplayWatch worked out for the display now showing the app (1, 1 = none). */
+    void setDisplayFix(float x, float y) {
+        if (x == fixX && y == fixY) return;
+        fixX = x;
+        fixY = y;
+        invalidate();
+    }
+
     /**
      * Sets up for the screen's colour depth (Settings > Screen colour). The A5000 shows the app's layer with
      * about 16 levels a channel, so by default (12-bit) the static layer and the sprites are full colour with
@@ -914,6 +935,7 @@ final class MFilmOverlayView extends View {
         cBg = mode == Settings.SCREEN_12BIT ? C_BG_EXACT : C_BG;
         boolean skia = mode == Settings.SCREEN_16BIT;
         bmpPaint.setDither(skia);
+        fixPaint.setDither(skia);
         spPaint.setDither(skia);
         glow.setDither(skia);
         previewSky.setDither(skia);
@@ -1589,6 +1611,14 @@ final class MFilmOverlayView extends View {
         // The shooting HUD stays a transparent overlay over live view; menu screens are opaque and cached.
         // The start-up mark and a print fill the screen themselves.
         boolean menu = m.screen != SCREEN_SHOOTING && m.screen != SCREEN_BOOT && m.screen != SCREEN_PRINTS;
+        boolean fix = m.screen != SCREEN_SHOOTING && (fixX != 1f || fixY != 1f);
+        if (fix) {
+            // #285: bands where the squeezed screen leaves room, then all of it drawn smaller about the centre
+            c.drawColor(0xFF000000);
+            c.save();
+            c.translate(w * (1f - fixX) / 2f, h * (1f - fixY) / 2f);
+            c.scale(fixX, fixY);
+        }
         boolean cached = menu && !noLayers && ensureBg(w, h);
         if (cached && !bgValid) buildBg(w, h);
         float es = 1f;
@@ -1614,7 +1644,7 @@ final class MFilmOverlayView extends View {
             layer = LAYER_FG;
         } else if (cached) {
             // copy the static layer at whole device pixels (a plain copy), then paint only the moving parts
-            c.drawBitmap(bgBmp, 0f, (float) Math.round(rise * h / H), bmpPaint);
+            c.drawBitmap(bgBmp, 0f, (float) Math.round(rise * h / H), fix ? fixPaint : bmpPaint);
             layer = LAYER_FG;
         } else {
             layer = LAYER_ALL;
@@ -1632,6 +1662,7 @@ final class MFilmOverlayView extends View {
         }
         gAlpha = 255;
         c.restore();
+        if (fix) c.restore();
         if (m.screen == SCREEN_BOOT && !bootFired && progAlways(tScreen, ScenePainter.BOOT_MS + 120) >= 1f) {
             bootFired = true;
             if (bootDone != null) post(bootDone);
@@ -1671,7 +1702,7 @@ final class MFilmOverlayView extends View {
         }
         if (animPending) {
             long delay = Math.max(0L, FRAME_MS - drawNs / 1000000L);
-            if (dirtyFull || !dirtyAny) {
+            if (dirtyFull || !dirtyAny || fix) {       // a squeezed screen is redrawn whole
                 postInvalidateDelayed(delay);
             } else {
                 float sx = w / W;
@@ -1954,7 +1985,8 @@ final class MFilmOverlayView extends View {
 
         // Warning pill
         String warn = m.jpegOnly ? Lang.t("JPEG ONLY! SET RAW+JPG")
-                : ((m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? Lang.t("CARD LOW (<100 MB)") : null);
+                : (m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? Lang.t("CARD LOW (<100 MB)")
+                : m.driveNotSingle ? Lang.t("DRIVE MODE NOT SINGLE - SET SINGLE") : null;
         if (warn != null) {
             text(18f, C_TEXT, true);
             float ww = Math.min(tp.measureText(warn), 780f) + 32f;

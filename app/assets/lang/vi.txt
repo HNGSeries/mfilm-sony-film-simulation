@@ -699,8 +699,8 @@ Cơ bản: cuộn chụp xong chỉ đóng lại.\nNhư thật: xem nó tua lạ
 Rewinding a roll can be heard.\nOff is silent.
 Nghe được tiếng tua lại cuộn phim.\nTắt là im lặng.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Nhỏ 1364 x 908, Vừa 2728 x 1816.\nẢnh Vừa mất gấp đôi thời gian.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Nhỏ 1/4, Vừa 1/2 của RAW mỗi chiều.\nẢnh Vừa mất gấp đôi thời gian.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 Ngày chụp ở góc mỗi tấm ảnh.\nMOVIE để tráng lại cuộn.
@@ -1040,3 +1040,12 @@ Phim điện ảnh ánh sáng ngày mới của Kodak
 
 Buy the developer a coffee
 Mời nhà phát triển một ly cà phê
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+CHẾ ĐỘ CHỤP KHÔNG PHẢI ĐƠN - HÃY CHỌN ĐƠN
+
+SET DRIVE SINGLE!
+HÃY CHỌN CHỤP ĐƠN!
+
+WRITING BURST - WAIT
+ĐANG LƯU ẢNH LIÊN TIẾP - CHỜ

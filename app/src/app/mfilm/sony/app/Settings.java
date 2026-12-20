@@ -112,7 +112,7 @@ final class Settings {
         {"When the flash is up: fire with every", "frame, or never fire."},
         {"Basic: a finished roll just closes.", "Realistic: watch it rewind first."},
         {"Rewinding a roll can be heard.", "Off is silent."},
-        {"Small 1364 x 908, Medium 2728 x 1816.", "A Medium print takes twice as long."},
+        {"Small 1/4, Medium 1/2 of RAW each way.", "A Medium print takes twice as long."},
         {"The day it was shot in the corner of", "each print. MOVIE redevelops a roll."},
         {"Film grain on the darkroom's prints,", "as strong as the stock's own."},
         {"Camera: straight to the viewfinder", "when a roll is loaded. Home: the menu."},

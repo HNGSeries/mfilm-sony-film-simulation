@@ -699,8 +699,8 @@ Prosty: skończona rolka się zamyka.\nRealistyczny: najpierw widać zwijanie.
 Rewinding a roll can be heard.\nOff is silent.
 Zwijanie rolki słychać.\nWył.: cisza.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Mały 1364 x 908, Średni 2728 x 1816.\nŚredni trwa dwa razy dłużej.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Mały 1/4, Średni 1/2 RAW na bok.\nŚredni trwa dwa razy dłużej.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 Data zdjęcia w rogu każdej odbitki.\nMOVIE wywołuje rolkę ponownie.
@@ -1040,3 +1040,12 @@ Nowy kinowy film dzienny Kodaka
 
 Buy the developer a coffee
 Postaw twórcy kawę
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+TRYB WYZWALANIA NIE POJEDYNCZY - USTAW POJEDYNCZY
+
+SET DRIVE SINGLE!
+USTAW POJEDYNCZE!
+
+WRITING BURST - WAIT
+ZAPIS SERII - CZEKAJ

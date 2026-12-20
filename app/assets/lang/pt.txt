@@ -699,8 +699,8 @@ Básico: o rolo terminado só fecha.\nRealista: antes você o vê rebobinar.
 Rewinding a roll can be heard.\nOff is silent.
 Dá para ouvir o rolo rebobinar.\nNão: em silêncio.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Pequeno 1364 x 908, Médio 2728 x 1816.\nMédio leva o dobro do tempo.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Pequeno 1/4, Médio 1/2 do RAW por lado.\nMédio leva o dobro do tempo.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 O dia da foto no canto de cada\ncópia. MOVIE revela de novo.
@@ -1040,3 +1040,12 @@ O novo filme de cinema luz do dia da Kodak
 
 Buy the developer a coffee
 Pague um café ao desenvolvedor
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+AVANÇO NÃO É ÚNICO - AJUSTE ÚNICO
+
+SET DRIVE SINGLE!
+AJUSTE DISPARO ÚNICO!
+
+WRITING BURST - WAIT
+GRAVANDO RAJADA - AGUARDE

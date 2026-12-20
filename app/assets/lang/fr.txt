@@ -699,8 +699,8 @@ Simple : la pellicule finie se ferme.\nRéaliste : on la voit se rembobiner.
 Rewinding a roll can be heard.\nOff is silent.
 On entend la pellicule se rembobiner.\nNon : silencieux.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Petit 1364 x 908, Moyen 2728 x 1816.\nMoyen prend deux fois plus de temps.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Petit 1/4, Moyen 1/2 du RAW par côté.\nMoyen prend deux fois plus de temps.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 La date de prise de vue dans le coin\ndu tirage. MOVIE redéveloppe.
@@ -1040,3 +1040,12 @@ Le nouveau film ciné lumière du jour de Kodak
 
 Buy the developer a coffee
 Offrez un café au développeur
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+ENTRAÎNEMENT PAS EN VUE PAR VUE - RÉGLEZ-LE
+
+SET DRIVE SINGLE!
+VUE PAR VUE !
+
+WRITING BURST - WAIT
+ENREGISTREMENT DE LA RAFALE - PATIENTEZ
