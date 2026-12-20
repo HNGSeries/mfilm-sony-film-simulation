@@ -287,6 +287,14 @@ final class MFilmOverlayView extends View {
         String flashMode;
         /** The camera has shown that the pop-up flash is up (false: down, or not known yet). */
         boolean flashUp;
+        /** Settings > AF point = Movable: the spot's place, -1000..1000 across the picture (0, 0 = middle). */
+        boolean afShown;
+        /** ENTER pressed on the viewfinder: the arrows move the AF point until ENTER again. */
+        boolean afMoving;
+        int afX;
+        int afY;
+        /** Where live view's picture lies on the screen, in the 854 x 480 layout (DisplayWatch's shape). */
+        float lvL = 66.7f, lvT = 0f, lvR = 787.3f, lvB = 480f;
         /** Goes up each time the flash comes up or starts charging: the mark blinks on a change. */
         int flashPops;
         /** The camera says the flash is charging. */
@@ -2685,6 +2693,7 @@ final class MFilmOverlayView extends View {
         int focus = Settings.get(m.storeState, Settings.FOCUS);
         boolean batt = Settings.on(m.storeState, Settings.BATTERY);
         if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
+        if (m.afShown) drawAfPoint(c);
         if (hud != Settings.HUD_OFF) drawFlashMark(c);
         switch (hud) {
             case Settings.HUD_MINIMAL:
@@ -2703,6 +2712,42 @@ final class MFilmOverlayView extends View {
                 drawClassic(c, r, batt);
                 break;
         }
+    }
+
+    /**
+     * Settings > AF point = Movable: corner marks round the camera's flexible spot. While it is being moved
+     * (ENTER on the viewfinder) the marks are amber with arrows and a line saying how to finish.
+     */
+    void drawAfPoint(Canvas c) {
+        float cx = m.lvL + (m.afX + 1000) * (m.lvR - m.lvL) / 2000f;
+        float cy = m.lvT + (m.afY + 1000) * (m.lvB - m.lvT) / 2000f;
+        float hw = 30f, hh = 22f, leg = 10f;
+        int col = m.afMoving ? C_AMBER : 0xCCF2EFE8;
+        float l = cx - hw, t = cy - hh, r = cx + hw, b = cy + hh;
+        line(c, l, t, l + leg, t, col, 2f);
+        line(c, l, t, l, t + leg, col, 2f);
+        line(c, r, t, r - leg, t, col, 2f);
+        line(c, r, t, r, t + leg, col, 2f);
+        line(c, l, b, l + leg, b, col, 2f);
+        line(c, l, b, l, b - leg, col, 2f);
+        line(c, r, b, r - leg, b, col, 2f);
+        line(c, r, b, r, b - leg, col, 2f);
+        if (!m.afMoving) return;
+        fill.setColor(a(C_AMBER));
+        float[][] tips = {{cx, t - 14f, 0f, -1f}, {cx, b + 14f, 0f, 1f}, {l - 14f, cy, -1f, 0f}, {r + 14f, cy, 1f, 0f}};
+        for (float[] q : tips) {
+            path.reset();
+            path.moveTo(q[0] + q[2] * 6f, q[1] + q[3] * 6f);
+            path.lineTo(q[0] - q[3] * 6f - q[2] * 2f, q[1] - q[2] * 6f - q[3] * 2f);
+            path.lineTo(q[0] + q[3] * 6f - q[2] * 2f, q[1] + q[2] * 6f - q[3] * 2f);
+            path.close();
+            c.drawPath(path, fill);
+        }
+        text(18f, C_TEXT, true);
+        String hint = Lang.t("AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE");
+        float ww = Math.min(tp.measureText(hint), 780f) + 32f;
+        roundRect(c, 427f - ww / 2f, 372f, 427f + ww / 2f, 404f, 14f, C_HUD_BAR);
+        fit(c, hint, 427f, 394f, 780f, 1);
     }
 
     static final int FLASH_BLINK_MS = 500;

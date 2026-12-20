@@ -1165,6 +1165,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             }
             restoreExposure(reason);
             restoreDrive(reason);
+            clearAfPoint();
             String endState = readColorState();
             if (initialColorState != null && !initialColorState.equals(endState)) {
                 log.info("WARN settings changed (" + reason + "): start=" + initialColorState + " end=" + endState);
@@ -1289,6 +1290,78 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             return cm != null ? cm.invoke(camEx, p) : null;
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** The camera's own AF area mode before M-Film moved the point; null when nothing to put back. */
+    private String afRestoreMode;
+    private boolean afLogged;
+
+    /**
+     * Settings > AF point = Movable: the camera's flexible spot, placed at x, y (-1000..1000 across the
+     * picture, 0, 0 = the middle, the way Android counts focus areas). Sony's ParametersModifier has
+     * setFocusAreaMode(FOCUS_AREA_MODE_FLEX_SPOT) and setFocusPoint(int, int) on the A5000 1.10 (API dump of
+     * probe 0.2.1); the scale of its two numbers is not written anywhere we found, so the first call logs
+     * what the camera reads back ("af point: ..."). The camera's own AF area comes back at release.
+     */
+    boolean setAfPoint(int x, int y) {
+        if (demoMode || cam == null || camEx == null) return false;
+        try {
+            if (afRestoreMode == null) {
+                Object now = modifier(cam.getParameters());
+                Object was = now != null ? now.getClass().getMethod("getFocusAreaMode").invoke(now) : null;
+                afRestoreMode = was != null ? was.toString() : null;
+            }
+            Camera.Parameters p = emptyParams();
+            Object mod = p != null ? modifier(p) : null;
+            if (mod == null) return false;
+            Class<?> mc = mod.getClass();
+            String flex = "flex-spot";
+            try {
+                Object f = mc.getField("FOCUS_AREA_MODE_FLEX_SPOT").get(null);
+                if (f != null) flex = f.toString();
+            } catch (Throwable ignored) {
+                // older firmware: the value the A5000 lists in focus-area-type-values
+            }
+            mc.getMethod("setFocusAreaMode", String.class).invoke(mod, flex);
+            mc.getMethod("setFocusPoint", int.class, int.class).invoke(mod, x, y);
+            if (!commit(p, null)) return false;
+            if (!afLogged) {
+                afLogged = true;
+                Camera.Parameters after = cam.getParameters();
+                Object back = null;
+                try {
+                    Object m2 = modifier(after);
+                    if (m2 != null) back = m2.getClass().getMethod("getFocusPoint").invoke(m2);
+                } catch (Throwable ignored) {
+                    // no readback on this firmware
+                }
+                log.info("af point: asked " + x + "," + y + " mode=" + flex + " (was " + afRestoreMode + ") -> point="
+                        + (back instanceof android.util.Pair ? ((android.util.Pair<?, ?>) back).first + ","
+                        + ((android.util.Pair<?, ?>) back).second : String.valueOf(back))
+                        + " focus-area-type=" + after.get("focus-area-type") + " focus-point-x=" + after.get("focus-point-x")
+                        + " focus-point-y=" + after.get("focus-point-y") + " focus-point-index=" + after.get("focus-point-index"));
+            }
+            return true;
+        } catch (Throwable t) {
+            log.info("WARN af point refused: " + t);
+            return false;
+        }
+    }
+
+    /** Settings > AF point back to Camera: the camera's own AF area again. */
+    void clearAfPoint() {
+        String back = afRestoreMode;
+        afRestoreMode = null;
+        if (back == null || cam == null || camEx == null) return;
+        try {
+            Camera.Parameters p = emptyParams();
+            Object mod = p != null ? modifier(p) : null;
+            if (mod == null) return;
+            mod.getClass().getMethod("setFocusAreaMode", String.class).invoke(mod, back);
+            commit(p, "focus-area mode back to " + back);
+        } catch (Throwable t) {
+            log.info("WARN af area restore failed: " + t);
         }
     }
 

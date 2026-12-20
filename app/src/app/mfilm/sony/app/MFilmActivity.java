@@ -268,6 +268,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         displayWatch = new DisplayWatch(logger, ui, new DisplayWatch.Listener() {
             public void displayFix(float x, float y) {
                 overlay.setDisplayFix(x, y);
+                placeLiveView(x, y);
             }
         });
         dark = new DarkroomController(this, uiModel);
@@ -742,6 +743,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             camera.applyRemembered(storeState.shootMode, iso, storeState.ev, RollStore.EV_UNKNOWN);
         }
         applyFlash();
+        applyAfSetting();
         syncExposure(false);
         redraw();
     }
@@ -951,6 +953,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void handleBackOrTrash() {
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
             endBoot();
+            return;
+        }
+        if (uiModel.screen == MFilmOverlayView.SCREEN_SHOOTING && uiModel.afMoving) {
+            moveAf(-uiModel.afX, -uiModel.afY);     // back to the middle
             return;
         }
         if (uiModel.rewinding || uiModel.loading) return;
@@ -1503,6 +1509,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
             if (row == Settings.SOUND && !Settings.on(storeState, row)) sounds.stop();
             if (row == Settings.FLASH) applyFlash();
+            if (row == Settings.AF_POINT) applyAfSetting();
             if (row == Settings.LANGUAGE) {
                 overlay.applyLanguage();
                 logger.info("language: " + overlay.langState());
@@ -1556,6 +1563,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             else adjustFocusedSlot(dialNext ? 1 : -1);
             return;
         }
+        if (uiModel.afMoving && handleAfKey(keyCode, sc, rep)) return;
         if (rep != 0) return;
         int buttonRow = SonyKeys.buttonRow(sc);
         if (buttonRow >= 0) {
@@ -1585,10 +1593,133 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             goHome();
         } else if (SonyKeys.isEnter(keyCode, sc)) {
             if (hasRoll() && storeState.activeRoll.isFull()) goRoll(true, false);
+            else if (Settings.get(storeState, Settings.AF_POINT) == Settings.AF_MOVABLE) startAfMove();
             else goHome();
         } else if (SonyKeys.isPlayback(keyCode, sc)) {
             goRoll(false, false);
         }
+    }
+
+    // ---- AF POINT (Settings > AF point = Movable)
+
+    /** A step of the arrows, in the camera's -1000..1000 across the picture: 16 steps from edge to edge. */
+    private static final int AF_STEP = 125;
+    private int afTouchLogged;
+
+    /** ENTER on the viewfinder: the AF point's marks turn amber and the arrows move it. */
+    private void startAfMove() {
+        if (!exposureUsable()) return;
+        uiModel.afMoving = true;
+        uiModel.afShown = true;
+        if (!camera.setAfPoint(uiModel.afX, uiModel.afY)) {
+            uiModel.afMoving = false;
+            uiModel.afShown = false;
+            showBanner(Lang.t("AF POINT NOT AVAILABLE"), MFilmOverlayView.BANNER_WARN, 2000);
+        }
+        redraw();
+    }
+
+    /** Keys while the AF point moves: arrows and dial move it, ENTER or MENU end it. True when used. */
+    private boolean handleAfKey(int keyCode, int sc, int rep) {
+        if (SonyKeys.isDialPrev(sc) || SonyKeys.isDialNext(sc)) {
+            moveAf(SonyKeys.isDialNext(sc) ? AF_STEP : -AF_STEP, 0);
+            return true;
+        }
+        if (SonyKeys.isLeft(keyCode, sc) || SonyKeys.isRight(keyCode, sc)) {
+            moveAf(SonyKeys.isRight(keyCode, sc) ? AF_STEP : -AF_STEP, 0);
+            return true;
+        }
+        if (SonyKeys.isUp(keyCode, sc) || SonyKeys.isDown(keyCode, sc)) {
+            moveAf(0, SonyKeys.isDown(keyCode, sc) ? AF_STEP : -AF_STEP);
+            return true;
+        }
+        if (rep != 0) return true;
+        if (SonyKeys.isEnter(keyCode, sc) || SonyKeys.isMenu(keyCode, sc)) {
+            uiModel.afMoving = false;
+            logger.info("af point set at " + uiModel.afX + "," + uiModel.afY);
+            redraw();
+            return true;
+        }
+        return false;
+    }
+
+    private void moveAf(int dx, int dy) {
+        setAf(uiModel.afX + dx, uiModel.afY + dy);
+    }
+
+    private void setAf(int x, int y) {
+        // the spot stays inside the picture (Sony's own flexible spot stops short of the edges too)
+        uiModel.afX = Math.max(-875, Math.min(875, x));
+        uiModel.afY = Math.max(-875, Math.min(875, y));
+        uiModel.afShown = true;
+        if (camera != null) camera.setAfPoint(uiModel.afX, uiModel.afY);
+        redraw();
+    }
+
+    /** Settings > AF point changed: Camera hands the AF area back to the camera. */
+    private void applyAfSetting() {
+        boolean movable = Settings.get(storeState, Settings.AF_POINT) == Settings.AF_MOVABLE;
+        uiModel.afMoving = false;
+        uiModel.afShown = false;
+        if (uiModel.demoMode || camera == null) return;
+        if (movable) uiModel.afShown = camera.setAfPoint(uiModel.afX, uiModel.afY);
+        else camera.clearAfPoint();
+    }
+
+    /**
+     * Where live view's picture lies under the viewfinder, in the 854 x 480 layout. The layout fills the
+     * display; the picture (3:2, or 4:3 on the HX and WX zooms) is fitted inside it at its own shape. The
+     * display's shape comes from DisplayWatch's squeeze (1, 1 = the A5000's 16:9 panel).
+     */
+    private void placeLiveView(float fixX, float fixY) {
+        float panel = 16f / 9f;
+        float a = fixY < 1f ? panel * fixY : (fixX < 1f ? panel / fixX : panel);
+        float img = body != null && body.jpegOnlyBody() ? 4f / 3f : 3f / 2f;
+        float w = MFilmOverlayView.W, h = MFilmOverlayView.H;
+        if (a >= img) {
+            float half = w * (img / a) / 2f;
+            uiModel.lvL = w / 2f - half;
+            uiModel.lvR = w / 2f + half;
+            uiModel.lvT = 0f;
+            uiModel.lvB = h;
+        } else {
+            float half = h * (a / img) / 2f;
+            uiModel.lvL = 0f;
+            uiModel.lvR = w;
+            uiModel.lvT = h / 2f - half;
+            uiModel.lvB = h / 2f + half;
+        }
+    }
+
+    /**
+     * A tap on the screen of the a5100 or a6500 while shooting: with AF point = Movable (a tap also turns it
+     * to Movable) the flexible spot goes where the finger was. The first taps are logged, to see what the
+     * camera reports for its touch panel.
+     */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int act = e.getAction() & android.view.MotionEvent.ACTION_MASK;
+        if (afTouchLogged < 6 && act != android.view.MotionEvent.ACTION_MOVE) {
+            afTouchLogged++;
+            logger.info("touch: action=" + act + " x=" + (int) e.getX() + " y=" + (int) e.getY() + " view="
+                    + (overlay != null ? overlay.getWidth() + "x" + overlay.getHeight() : "?"));
+        }
+        if (act != android.view.MotionEvent.ACTION_UP) return true;
+        if (uiModel.screen != MFilmOverlayView.SCREEN_SHOOTING || saving || overlay == null) return true;
+        if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) return true;
+        float lx = e.getX() * MFilmOverlayView.W / overlay.getWidth();
+        float ly = e.getY() * MFilmOverlayView.H / overlay.getHeight();
+        if (lx < uiModel.lvL || lx > uiModel.lvR || ly < uiModel.lvT || ly > uiModel.lvB) return true;
+        if (!exposureUsable()) return true;
+        if (Settings.get(storeState, Settings.AF_POINT) != Settings.AF_MOVABLE) {
+            Settings.set(storeState, Settings.AF_POINT, Settings.AF_MOVABLE);
+            saveStateSoon();
+        }
+        int x = Math.round((lx - uiModel.lvL) / (uiModel.lvR - uiModel.lvL) * 2000f - 1000f);
+        int y = Math.round((ly - uiModel.lvT) / (uiModel.lvB - uiModel.lvT) * 2000f - 1000f);
+        setAf(x, y);
+        logger.info("af point by touch at " + uiModel.afX + "," + uiModel.afY);
+        return true;
     }
 
     /** Exposure keys work only with a live CameraEx and never while a frame is being saved. */
@@ -1754,6 +1885,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleShutterHalfDown() {
         if (!bringToShooting()) return;
+        uiModel.afMoving = false;
         if (saving || reconciling || burstSettling || storeState.activeRoll.isFull()) return;
         if (camera != null) camera.startAutoFocus();
     }
