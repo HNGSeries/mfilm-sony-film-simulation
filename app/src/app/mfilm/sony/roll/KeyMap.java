@@ -32,9 +32,23 @@ public final class KeyMap {
         "Shooting mode", "Viewfinder style", "Open roll"
     };
 
+    /** The AEL button's scan code (ScalarInput ISV_KEY_AEL). */
+    public static final int SC_AEL = 532;
+    /**
+     * #293 (a6500, temporary for testing): ScalarInput ISV_KEY_AEL_AFMF, seen in the a6500's MFILM.LOG. It is not
+     * yet known whether the AEL button or the AF/MF/AEL lever sends it; until the reporter confirms, it does
+     * what the Settings AEL row says, like 532.
+     */
+    public static final int SC_AEL_AFMF = 638;
+
     private static final String[] SLOT_NAMES = {"SHUTTER", "APERTURE", "ISO", "EXP. COMP"};
 
     private KeyMap() {
+    }
+
+    /** True for the scan codes that do the Settings AEL row's job: 532, and (#293, temporary) the a6500's 638. */
+    public static boolean isAelKey(int sc) {
+        return sc == SC_AEL || sc == SC_AEL_AFMF;
     }
 
     /** The value a dial set to choice should turn, or SLOT_NONE for Off or a value this mode does not let you set. */

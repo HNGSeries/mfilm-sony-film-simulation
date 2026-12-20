@@ -54,6 +54,10 @@ final class DisplayWatch {
     /** Display lines written to MFILM.LOG (each once), so an eye sensor going back and forth cannot fill it. */
     private final HashSet<String> seen = new HashSet<String>();
     private static final int MAX_LINES = 40;
+    /** #293: every switch between panel and finder gets one short numbered line, at most this many. */
+    private static final int MAX_SWITCH_LINES = 30;
+    private String lastDev;
+    private int switches;
     private float fixX = 1f;
     private float fixY = 1f;
 
@@ -192,6 +196,17 @@ final class DisplayWatch {
                 log.info(line + " (" + why + ")" + (seen.size() == MAX_LINES ? " (no more display lines)" : ""));
             }
         }
+        // #293: the full line above is written once, so a switch back would not show; a short numbered line
+        // for every switch tells which display a touch or a shot was on
+        String shortDev = dev.replace("DEVICE_ID_", "");
+        if (lastDev != null && !shortDev.equals(lastDev)) {
+            switches++;
+            if (switches <= MAX_SWITCH_LINES) {
+                log.info("display: switch -> " + shortDev + " #" + switches + " (" + why + ")"
+                        + (switches == MAX_SWITCH_LINES ? " (no more switch lines)" : ""));
+            }
+        }
+        lastDev = shortDev;
         setFix(f[0], f[1]);
     }
 

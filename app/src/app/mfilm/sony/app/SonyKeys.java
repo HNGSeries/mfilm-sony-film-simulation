@@ -2,6 +2,8 @@ package app.mfilm.sony.app;
 
 import android.view.KeyEvent;
 
+import app.mfilm.sony.roll.KeyMap;
+
 /**
  * Physical key mapping for Sony PMCA cameras. Scan codes are the firmware's ScalarInput constants
  * (ma1co/OpenMemories-Framework stubs), the same on every body; all 14 buttons were verified on the
@@ -36,7 +38,9 @@ final class SonyKeys {
     static final int SC_PLAYBACK = 207;
     // the bigger bodies' extra buttons: what they do while shooting is set in Settings
     static final int SC_FN = 520;
-    static final int SC_AEL = 532;
+    static final int SC_AEL = KeyMap.SC_AEL;
+    /** #293 temporary: the a6500's 638 (AEL button or AF/MF/AEL lever, not yet confirmed) also does the AEL row. */
+    static final int SC_AEL_AFMF = KeyMap.SC_AEL_AFMF;
     static final int SC_C1 = 622;
     static final int SC_C2 = 623;
     static final int SC_C3 = 659;
@@ -64,11 +68,11 @@ final class SonyKeys {
 
     /** The Settings row of a custom button (C1, C2, C3, AEL, Fn), or -1. */
     static int buttonRow(int sc) {
+        if (KeyMap.isAelKey(sc)) return Settings.KEY_AEL;     // 532, and the a6500's 638 (#293, temporary)
         switch (sc) {
             case SC_C1: return Settings.KEY_C1;
             case SC_C2: return Settings.KEY_C2;
             case SC_C3: return Settings.KEY_C3;
-            case SC_AEL: return Settings.KEY_AEL;
             case SC_FN: return Settings.KEY_FN;
             default: return -1;
         }

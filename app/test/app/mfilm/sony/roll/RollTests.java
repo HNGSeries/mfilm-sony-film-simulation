@@ -107,6 +107,9 @@ public final class RollTests {
             run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
                 public void run() { testDisplayShapeFix(); }
             });
+            run("#293 a6500: scan code 638 does the AEL row like 532 (temporary)", new TestBody() {
+                public void run() { testAelScanCodes(); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -1239,5 +1242,15 @@ public final class RollTests {
         check("EXP. COMP: NOT SET BY HAND IN M".equals(KeyMap.notInMode(EV, M, true)), "EV banner in M");
         check("APERTURE: SET ON THE LENS".equals(KeyMap.notInMode(F, A, false)), "manual lens banner");
         check("".equals(KeyMap.slotName(NONE)), "no name for none");
+    }
+
+    /** #293: the a6500's 638 (AEL button or AF/MF/AEL lever, still to be confirmed) does the AEL row, like 532. */
+    private static void testAelScanCodes() {
+        check(KeyMap.SC_AEL == 532 && KeyMap.SC_AEL_AFMF == 638, "AEL scan codes");
+        check(KeyMap.isAelKey(532), "532 is AEL");
+        check(KeyMap.isAelKey(638), "638 is AEL (#293)");
+        // the other custom buttons, the dials and the keys every body has stay what they were
+        int[] others = {520, 622, 623, 659, 595, 528, 529, 634, 635, 525, 526, 232, 513, 514, 515, 516, 518, 655, 0};
+        for (int i = 0; i < others.length; i++) check(!KeyMap.isAelKey(others[i]), "not AEL: " + others[i]);
     }
 }
