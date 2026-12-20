@@ -287,6 +287,14 @@ final class MFilmOverlayView extends View {
         String flashMode;
         /** The camera has shown that the pop-up flash is up (false: down, or not known yet). */
         boolean flashUp;
+        /** Settings > AF point = Movable: the spot's place, -1000..1000 across the picture (0, 0 = middle). */
+        boolean afShown;
+        /** ENTER pressed on the viewfinder: the arrows move the AF point until ENTER again. */
+        boolean afMoving;
+        int afX;
+        int afY;
+        /** Where live view's picture lies on the screen, in the 854 x 480 layout (DisplayWatch's shape). */
+        float lvL = 66.7f, lvT = 0f, lvR = 787.3f, lvB = 480f;
         /** Goes up each time the flash comes up or starts charging: the mark blinks on a change. */
         int flashPops;
         /** The camera says the flash is charging. */
@@ -299,6 +307,8 @@ final class MFilmOverlayView extends View {
         boolean demoMode;
         boolean saving;
         boolean jpegOnly;
+        /** Issue #285: the camera drive mode is not single (read at open, or one press made several photos). */
+        boolean driveNotSingle;
         boolean clockUnset;
         String storageFmt = "rawjpeg";
         int batteryPct = -1;
@@ -512,6 +522,9 @@ final class MFilmOverlayView extends View {
                 dAlertLong = Lang.t("ROLL COMPLETE - PRESS ENTER");
                 dAlertShort = Lang.t("ROLL COMPLETE (ENTER)");
                 dAlertRed = false;
+            } else if (driveNotSingle) {
+                dAlertLong = Lang.t("DRIVE MODE NOT SINGLE - SET SINGLE");
+                dAlertShort = Lang.t("SET DRIVE SINGLE!");
             } else {
                 dAlertLong = null;
                 dAlertShort = null;
@@ -619,6 +632,14 @@ final class MFilmOverlayView extends View {
     /** Set by the PC preview to draw everything every frame, to compare with the cached layer. */
     boolean noLayers;
     final Paint bmpPaint = new Paint();
+    /** #285: the cached layer copied smoothly while a squeeze is on. */
+    final Paint fixPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    /**
+     * #285: M-Film's own screens squeezed about the centre on a display shaped unlike the rear panel (the
+     * EVF, as DisplayWatch reads it); 1 = as laid out. The shooting HUD over live view is left as it is.
+     */
+    float fixX = 1f;
+    float fixY = 1f;
     long stBgBuilds;
     // Canister sprites, least recently used slot is reused
     final FilmCatalog.Film[] spFilm = new FilmCatalog.Film[SPRITE_SLOTS];
@@ -901,6 +922,14 @@ final class MFilmOverlayView extends View {
         invalidate();
     }
 
+    /** #285: the squeeze DisplayWatch worked out for the display now showing the app (1, 1 = none). */
+    void setDisplayFix(float x, float y) {
+        if (x == fixX && y == fixY) return;
+        fixX = x;
+        fixY = y;
+        invalidate();
+    }
+
     /**
      * Sets up for the screen's colour depth (Settings > Screen colour). The A5000 shows the app's layer with
      * about 16 levels a channel, so by default (12-bit) the static layer and the sprites are full colour with
@@ -914,6 +943,7 @@ final class MFilmOverlayView extends View {
         cBg = mode == Settings.SCREEN_12BIT ? C_BG_EXACT : C_BG;
         boolean skia = mode == Settings.SCREEN_16BIT;
         bmpPaint.setDither(skia);
+        fixPaint.setDither(skia);
         spPaint.setDither(skia);
         glow.setDither(skia);
         previewSky.setDither(skia);
@@ -1589,6 +1619,14 @@ final class MFilmOverlayView extends View {
         // The shooting HUD stays a transparent overlay over live view; menu screens are opaque and cached.
         // The start-up mark and a print fill the screen themselves.
         boolean menu = m.screen != SCREEN_SHOOTING && m.screen != SCREEN_BOOT && m.screen != SCREEN_PRINTS;
+        boolean fix = m.screen != SCREEN_SHOOTING && (fixX != 1f || fixY != 1f);
+        if (fix) {
+            // #285: bands where the squeezed screen leaves room, then all of it drawn smaller about the centre
+            c.drawColor(0xFF000000);
+            c.save();
+            c.translate(w * (1f - fixX) / 2f, h * (1f - fixY) / 2f);
+            c.scale(fixX, fixY);
+        }
         boolean cached = menu && !noLayers && ensureBg(w, h);
         if (cached && !bgValid) buildBg(w, h);
         float es = 1f;
@@ -1614,7 +1652,7 @@ final class MFilmOverlayView extends View {
             layer = LAYER_FG;
         } else if (cached) {
             // copy the static layer at whole device pixels (a plain copy), then paint only the moving parts
-            c.drawBitmap(bgBmp, 0f, (float) Math.round(rise * h / H), bmpPaint);
+            c.drawBitmap(bgBmp, 0f, (float) Math.round(rise * h / H), fix ? fixPaint : bmpPaint);
             layer = LAYER_FG;
         } else {
             layer = LAYER_ALL;
@@ -1632,6 +1670,7 @@ final class MFilmOverlayView extends View {
         }
         gAlpha = 255;
         c.restore();
+        if (fix) c.restore();
         if (m.screen == SCREEN_BOOT && !bootFired && progAlways(tScreen, ScenePainter.BOOT_MS + 120) >= 1f) {
             bootFired = true;
             if (bootDone != null) post(bootDone);
@@ -1671,7 +1710,7 @@ final class MFilmOverlayView extends View {
         }
         if (animPending) {
             long delay = Math.max(0L, FRAME_MS - drawNs / 1000000L);
-            if (dirtyFull || !dirtyAny) {
+            if (dirtyFull || !dirtyAny || fix) {       // a squeezed screen is redrawn whole
                 postInvalidateDelayed(delay);
             } else {
                 float sx = w / W;
@@ -1954,7 +1993,8 @@ final class MFilmOverlayView extends View {
 
         // Warning pill
         String warn = m.jpegOnly ? Lang.t("JPEG ONLY! SET RAW+JPG")
-                : ((m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? Lang.t("CARD LOW (<100 MB)") : null);
+                : (m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? Lang.t("CARD LOW (<100 MB)")
+                : m.driveNotSingle ? Lang.t("DRIVE MODE NOT SINGLE - SET SINGLE") : null;
         if (warn != null) {
             text(18f, C_TEXT, true);
             float ww = Math.min(tp.measureText(warn), 780f) + 32f;
@@ -2653,6 +2693,7 @@ final class MFilmOverlayView extends View {
         int focus = Settings.get(m.storeState, Settings.FOCUS);
         boolean batt = Settings.on(m.storeState, Settings.BATTERY);
         if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
+        if (m.afShown) drawAfPoint(c);
         if (hud != Settings.HUD_OFF) drawFlashMark(c);
         switch (hud) {
             case Settings.HUD_MINIMAL:
@@ -2671,6 +2712,42 @@ final class MFilmOverlayView extends View {
                 drawClassic(c, r, batt);
                 break;
         }
+    }
+
+    /**
+     * Settings > AF point = Movable: corner marks round the camera's flexible spot. While it is being moved
+     * (ENTER on the viewfinder) the marks are amber with arrows and a line saying how to finish.
+     */
+    void drawAfPoint(Canvas c) {
+        float cx = m.lvL + (m.afX + 1000) * (m.lvR - m.lvL) / 2000f;
+        float cy = m.lvT + (m.afY + 1000) * (m.lvB - m.lvT) / 2000f;
+        float hw = 30f, hh = 22f, leg = 10f;
+        int col = m.afMoving ? C_AMBER : 0xCCF2EFE8;
+        float l = cx - hw, t = cy - hh, r = cx + hw, b = cy + hh;
+        line(c, l, t, l + leg, t, col, 2f);
+        line(c, l, t, l, t + leg, col, 2f);
+        line(c, r, t, r - leg, t, col, 2f);
+        line(c, r, t, r, t + leg, col, 2f);
+        line(c, l, b, l + leg, b, col, 2f);
+        line(c, l, b, l, b - leg, col, 2f);
+        line(c, r, b, r - leg, b, col, 2f);
+        line(c, r, b, r, b - leg, col, 2f);
+        if (!m.afMoving) return;
+        fill.setColor(a(C_AMBER));
+        float[][] tips = {{cx, t - 14f, 0f, -1f}, {cx, b + 14f, 0f, 1f}, {l - 14f, cy, -1f, 0f}, {r + 14f, cy, 1f, 0f}};
+        for (float[] q : tips) {
+            path.reset();
+            path.moveTo(q[0] + q[2] * 6f, q[1] + q[3] * 6f);
+            path.lineTo(q[0] - q[3] * 6f - q[2] * 2f, q[1] - q[2] * 6f - q[3] * 2f);
+            path.lineTo(q[0] + q[3] * 6f - q[2] * 2f, q[1] + q[2] * 6f - q[3] * 2f);
+            path.close();
+            c.drawPath(path, fill);
+        }
+        text(18f, C_TEXT, true);
+        String hint = Lang.t("AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE");
+        float ww = Math.min(tp.measureText(hint), 780f) + 32f;
+        roundRect(c, 427f - ww / 2f, 372f, 427f + ww / 2f, 404f, 14f, C_HUD_BAR);
+        fit(c, hint, 427f, 394f, 780f, 1);
     }
 
     static final int FLASH_BLINK_MS = 500;

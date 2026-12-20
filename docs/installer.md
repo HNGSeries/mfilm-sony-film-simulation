@@ -16,11 +16,11 @@ the installer says which one it is.
 
 | Camera | What the installer does |
 |---|---|
-| a5000 | Installs (tested on a real camera). |
-| a5100, a6000, a6300, a6500 | Installs, and says M-Film is made for it but not yet tested on one. Please send us `MFILM/MFILM.LOG`. |
-| Other PlayMemories cameras (a7 II, RX100 IV, …) | Stops and shows **"Install anyway"**: M-Film isn't made for them yet and darkroom colours will be off. |
+| a5000, a6000 | Installs (tested on a real camera). |
+| a5100, a6300, a6500, a7 and a7 II families, RX100 III-V, RX10 II-III, RX1R II, NEX-5R/5T/6, HX60/HX90/HX400/WX500 | Installs, and says M-Film is made for it but not yet tested on one. Please send us `MFILM/MFILM.LOG`. |
+| Other PlayMemories cameras (QX1, …) | Stops and shows **"Install anyway"**: M-Film isn't made for them and darkroom colours will be off. |
 
-An older app file that only knows the a5000 is not installed on the a5100 to a6500; the installer says to use a newer one.
+An app file too old for the camera is not installed (one that only knows the a5000 on the a5100 to a6500, or one older than 0.1.0 Full on the a7, RX, NEX and HX/WX bodies); the installer says to use a newer one.
 
 ## How to use it
 

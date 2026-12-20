@@ -699,8 +699,8 @@ Basic: a finished roll just closes.\nRealistic: watch it rewind first.
 Rewinding a roll can be heard.\nOff is silent.
 回捲時發出聲音。\n關則靜音。
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-小 1364 x 908，中 2728 x 1816。\n中尺寸要多花一倍時間。
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+小為 RAW 長寬的 1/4，中為 1/2。\n中尺寸要多花一倍時間。
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 在每張相片角落印上拍攝日期。\n按 MOVIE 重新沖洗底片。
@@ -1040,3 +1040,27 @@ Kodak 新款電影日光片
 
 Buy the developer a coffee
 請開發者喝杯咖啡
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+驅動模式不是單張 - 請設為單張
+
+SET DRIVE SINGLE!
+請設為單張！
+
+WRITING BURST - WAIT
+正在寫入連拍 - 請稍候
+
+AF point
+對焦點
+
+Movable
+可移動
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+可移動：在取景時按 ENTER，\n再用方向鍵移動。也可點觸。
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+對焦點：方向鍵移動 · ENTER 確定 · TRASH 置中
+
+AF POINT NOT AVAILABLE
+無法使用對焦點

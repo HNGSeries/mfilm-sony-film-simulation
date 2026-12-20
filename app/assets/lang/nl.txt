@@ -699,8 +699,8 @@ Eenvoudig: een vol rolletje sluit.\nRealistisch: zie het eerst terugspoelen.
 Rewinding a roll can be heard.\nOff is silent.
 Het terugspoelen is te horen.\nUit is stil.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Klein 1364 x 908, Middel 2728 x 1816.\nMiddel duurt twee keer zo lang.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Klein 1/4, Middel 1/2 van de RAW per zijde.\nMiddel duurt twee keer zo lang.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 De opnamedatum in de hoek van elke\nafdruk. MOVIE ontwikkelt opnieuw.
@@ -1040,3 +1040,27 @@ Kodaks nieuwe cine-daglichtfilm
 
 Buy the developer a coffee
 Trakteer de ontwikkelaar op koffie
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+TRANSPORT NIET ENKEL - KIES ENKEL BEELD
+
+SET DRIVE SINGLE!
+KIES ENKEL BEELD!
+
+WRITING BURST - WAIT
+REEKS WORDT OPGESLAGEN - WACHT
+
+AF point
+AF-punt
+
+Movable
+Verplaatsbaar
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Verplaatsbaar: ENTER in de zoeker, dan\nverplaatsen de pijlen het. Tikken kan ook.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+AF-PUNT: PIJLEN · ENTER OK · TRASH MIDDEN
+
+AF POINT NOT AVAILABLE
+AF-PUNT NIET BESCHIKBAAR

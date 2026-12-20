@@ -13,12 +13,14 @@ param(
     [string]$Ndk = "D:\Claude\_tools\android-ndk-r16b",
     [switch]$NoNative,
     [string]$Version = "0.1.0",
-    [int]$VersionCode = 119,
+    [int]$VersionCode = 120,
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
     # on a beta version and on cameras not yet tried with this version (all the same APK inside).
     # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.
-    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500"),
-    [string[]]$Tested = @("a5000")   # same list as CameraBody.TESTED in the app
+    # The a7, RX, NEX and HX/WX bodies get one file a family (the same APK again): a7 = a7, a7R, a7S and their
+    # Mark II; rx = RX100 III-V, RX10 II-III, RX1R II; nex = NEX-5R, 5T, 6; hx-wx = HX60, HX90, HX400, WX500.
+    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500", "a7", "rx", "nex", "hx-wx"),
+    [string[]]$Tested = @("a5000", "a6000")   # same list as CameraBody.TESTED in the app
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -86,7 +88,7 @@ Write-Output "Sony types referenced by DEX (provided by camera firmware): $($ref
 #    Fonts, cartridge pictures and film looks are stored uncompressed: Typeface.createFromAsset maps the fonts,
 #    and Android 2.3 cannot open a compressed asset larger than 1 MB.
 Invoke-Checked "aapt2 compile" { & "$bt\aapt2.exe" compile --dir (Join-Path $root "app\res") -o "$out\res.zip" }
-Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf -0 lut -0 png -0 wav --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version "$out\res.zip" }
+Invoke-Checked "aapt2 link" { & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $androidJar --manifest (Join-Path $root "app\AndroidManifest.xml") -A (Join-Path $root "app\assets") -0 ttf -0 lut -0 png -0 wav --min-sdk-version 10 --target-sdk-version 10 --version-code $VersionCode --version-name $Version --replace-version "$out\res.zip" }
 
 # 6. Insert classes.dex.
 $py = @'

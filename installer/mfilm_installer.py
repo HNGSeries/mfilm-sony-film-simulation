@@ -201,31 +201,55 @@ def best_apk(apks):
 # ---------------------------------------------------------------- cameras
 
 # Bodies M-Film is made for (same list as app/.../CameraBody.SUPPORTED). Tested = run on a real body.
+# The last field is the first app build (versionCode) that knows the body: 110 = 1.0.0 rc1 (the a5100,
+# a6000, a6300 and a6500), 120 = 0.1.0 for every body (the a7, RX, NEX and HX/WX bodies).
 CAMERAS = (
-    ('ILCE-5000', 'Sony a5000', True),
-    ('ILCE-5100', 'Sony a5100', False),
-    ('ILCE-6000', 'Sony a6000', False),
-    ('ILCE-6300', 'Sony a6300', False),
-    ('ILCE-6500', 'Sony a6500', False),
+    ('ILCE-5000', 'Sony a5000', True, 0),
+    ('ILCE-6000', 'Sony a6000', True, 110),
+    ('ILCE-5100', 'Sony a5100', False, 110),
+    ('ILCE-6300', 'Sony a6300', False, 110),
+    ('ILCE-6500', 'Sony a6500', False, 110),
+    ('ILCE-7', 'Sony a7', False, 120),
+    ('ILCE-7R', 'Sony a7R', False, 120),
+    ('ILCE-7S', 'Sony a7S', False, 120),
+    ('ILCE-7M2', 'Sony a7 II', False, 120),
+    ('ILCE-7RM2', 'Sony a7R II', False, 120),
+    ('ILCE-7SM2', 'Sony a7S II', False, 120),
+    ('DSC-RX100M3', 'Sony RX100 III', False, 120),
+    ('DSC-RX100M4', 'Sony RX100 IV', False, 120),
+    ('DSC-RX100M5', 'Sony RX100 V', False, 120),
+    ('DSC-RX10M2', 'Sony RX10 II', False, 120),
+    ('DSC-RX10M3', 'Sony RX10 III', False, 120),
+    ('DSC-RX1RM2', 'Sony RX1R II', False, 120),
+    ('NEX-5R', 'Sony NEX-5R', False, 120),
+    ('NEX-5T', 'Sony NEX-5T', False, 120),
+    ('NEX-6', 'Sony NEX-6', False, 120),
+    ('DSC-HX60', 'Sony HX60', False, 120),
+    ('DSC-HX60V', 'Sony HX60V', False, 120),
+    ('DSC-HX90', 'Sony HX90', False, 120),
+    ('DSC-HX90V', 'Sony HX90V', False, 120),
+    ('DSC-HX400', 'Sony HX400', False, 120),
+    ('DSC-HX400V', 'Sony HX400V', False, 120),
+    ('DSC-WX500', 'Sony WX500', False, 120),
 )
 # Other PlayMemories bodies, only so the window can name them (M-Film isn't made for these yet).
-OTHER_NAMES = {
-    'NEX-5R': 'Sony NEX-5R', 'NEX-5T': 'Sony NEX-5T', 'NEX-6': 'Sony NEX-6', 'ILCE-QX1': 'Sony QX1',
-    'ILCE-7': 'Sony a7', 'ILCE-7R': 'Sony a7R', 'ILCE-7S': 'Sony a7S',
-    'ILCE-7M2': 'Sony a7 II', 'ILCE-7RM2': 'Sony a7R II', 'ILCE-7SM2': 'Sony a7S II',
-    'DSC-RX100M3': 'Sony RX100 III', 'DSC-RX100M4': 'Sony RX100 IV', 'DSC-RX100M5': 'Sony RX100 V',
-    'DSC-RX10M2': 'Sony RX10 II', 'DSC-RX10M3': 'Sony RX10 III',
-}
-# The first app build that knows the group 1 bodies (a5100, a6000, a6300, a6500): 1.0.0 rc1 = 110.
-GROUP1_VERSION_CODE = 110
+OTHER_NAMES = {'ILCE-QX1': 'Sony QX1'}
+
+
+def _camera(model):
+    m = (model or '').strip().strip('\0').upper()
+    for c in CAMERAS:
+        if m == c[0]:
+            return c
+    return None
 
 
 def camera_info(model):
     """(display name, kind) for a model name such as 'ILCE-6000'. kind: tested, untested, other."""
+    c = _camera(model)
+    if c is not None:
+        return c[1], 'tested' if c[2] else 'untested'
     m = (model or '').strip().strip('\0').upper()
-    for code, name, tested in CAMERAS:
-        if m == code:
-            return name, 'tested' if tested else 'untested'
     return OTHER_NAMES.get(m) or (model or '').strip().strip('\0') or 'Unknown camera', 'other'
 
 
@@ -235,8 +259,9 @@ def camera_note(model, apk):
     if kind == 'other':
         return 'other', ('%s: M-Film isn\'t made for this camera yet. It may not work, and darkroom colours will be '
                          'off. Press "Install anyway" only if you want to try.' % name)
-    if kind == 'untested' and apk is not None and apk.code < GROUP1_VERSION_CODE:
-        return 'old', ('%s: this app file (%s) is only for the a5000. Get the newer installer, or put a newer '
+    c = _camera(model)
+    if apk is not None and c is not None and apk.code < c[3]:
+        return 'old', ('%s: this app file (%s) is too old for this camera. Get the newer installer, or put a newer '
                        'mfilm-*.apk next to it.' % (name, apk.label))
     if kind == 'untested':
         return 'untested', '%s found. Made for this camera, not yet tested on one: please send us MFILM.LOG.' % name
@@ -244,7 +269,8 @@ def camera_note(model, apk):
 
 
 def supported_line():
-    return 'Works with: ' + ', '.join(n.replace('Sony ', '') for _, n, _ in CAMERAS)
+    return 'Works with: a5000, a5100, a6000, a6300, a6500, a7 / a7 II series, RX100 III-V, RX10 II-III, RX1R II, ' \
+        'NEX-5R/5T/6, HX60, HX90, HX400, WX500'
 
 
 # ---------------------------------------------------------------- camera work
@@ -257,7 +283,7 @@ MSG = {
     'switch': 'Camera found. Switching it to app install mode…',
     'noapps': 'This camera can\'t install apps (it isn\'t a PlayMemories camera).',
     'ask': 'M-Film isn\'t made for this camera yet.',
-    'old': 'This app file is only for the a5000.',
+    'old': 'This app file is too old for this camera.',
     'timeout': 'The camera didn\'t switch to install mode. Unplug and plug it back in; the installer keeps trying.',
     'install': 'Installing… Don\'t unplug the camera.',
     'done': 'Done! M-Film is installed. Unplug the camera and find it in MENU › Application List.',

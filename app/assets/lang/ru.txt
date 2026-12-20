@@ -699,8 +699,8 @@ Basic: a finished roll just closes.\nRealistic: watch it rewind first.
 Rewinding a roll can be heard.\nOff is silent.
 Перемотку плёнки слышно.\nВыкл.: без звука.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Малый 1364 x 908, Средний 2728 x 1816.\nСредний проявляется вдвое дольше.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Малый 1/4, Средний 1/2 RAW по каждой стороне.\nСредний проявляется вдвое дольше.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 Дата съёмки в углу отпечатка.\nMOVIE проявляет плёнку заново.
@@ -1040,3 +1040,27 @@ Kodak's new cine daylight stock
 
 Buy the developer a coffee
 Угостите разработчика кофе
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+РЕЖИМ НЕ ПОКАДРОВЫЙ - ВКЛЮЧИТЕ ПОКАДРОВЫЙ
+
+SET DRIVE SINGLE!
+ВКЛЮЧИТЕ ПОКАДРОВЫЙ!
+
+WRITING BURST - WAIT
+ЗАПИСЬ СЕРИИ - ПОДОЖДИТЕ
+
+AF point
+Точка AF
+
+Movable
+Подвижная
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Подвижная: ENTER при съёмке, затем\nстрелки двигают её. Или касанием.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+ТОЧКА AF: СТРЕЛКИ · ENTER OK · TRASH ЦЕНТР
+
+AF POINT NOT AVAILABLE
+ТОЧКА AF НЕДОСТУПНА

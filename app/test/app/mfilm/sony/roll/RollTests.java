@@ -98,6 +98,15 @@ public final class RollTests {
             run("0.1.3 KeyMap: custom dials follow the mode, buttons select values, choices stay in step", new TestBody() {
                 public void run() throws Exception { testKeyMap(); }
             });
+            run("#285 a6000 continuous drive: a leftover below the newest file never becomes a later frame", new TestBody() {
+                public void run() throws Exception { testBurstLeftoverNotNextFrame(sub(tmpRoot, "t16")); }
+            });
+            run("#285 review R2: a burst still being written waits, then never becomes the next frame", new TestBody() {
+                public void run() throws Exception { testBurstStillWritingNotNextFrame(sub(tmpRoot, "t17")); }
+            });
+            run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
+                public void run() { testDisplayShapeFix(); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -586,6 +595,187 @@ public final class RollTests {
         DcimScanner.DcfNumber found3 = DcimScanner.findNewPhotoAfter(dcim, after2);
         check(found3 != null && found3.dirNo == 101 && found3.fileNo == 1,
                 "finds rollover photo in second folder 101MSDCF/DSC00001.ARW");
+    }
+
+    /** Replays issue #285 (ILCE-6000 MFILM.LOG): frame 4 made DSC02326+DSC02327, frame 8 then took DSC02326. */
+    private static void testBurstLeftoverNotNextFrame(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 2323; n <= 2325; n++) writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+
+        // frame 4: one press, two files
+        writeRaw(new File(d100, "DSC02326.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC02327.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f4 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f4 != null && f4.fileNo == 2327, "frame 4 takes the newest file of the burst (2327)");
+        check(DcimScanner.countAbove(added, base.newest) == 2, "the burst is seen: 2 photos for one press");
+        base = base.withAdded(100, 2327);
+
+        // frames 5-7: one file each
+        for (int n = 2328; n <= 2330; n++) {
+            writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+            added = DcimScanner.findNewPhotosAfter(dcim, base);
+            DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, base.newest, false);
+            check(f != null && f.fileNo == n, "frame takes " + n);
+            check(DcimScanner.countAbove(added, base.newest) == 1, "single shot counts 1 for " + n);
+            base = base.withAdded(100, n);
+        }
+
+        // frame 8: pressed, its file not on the card yet; 2326 is still new against the baseline
+        added = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(added.size() == 1 && added.get(0).fileNo == 2326, "leftover 2326 is still new against the baseline");
+        check(DcimScanner.pickShotFile(added, base.newest, false) == null,
+                "before the 15 s timeout the leftover 2326 is not taken as frame 8 (0.1.3 Beta took it)");
+        writeRaw(new File(d100, "DSC02331.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber f8 = DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, base), base.newest, false);
+        check(f8 != null && f8.fileNo == 2331, "frame 8 waits for its own file 2331");
+
+        // timeout path: a lower new file only from another folder (e.g. a lower REC folder chosen on the camera)
+        DcimScanner.Snapshot only = DcimScanner.Snapshot.EMPTY.withAdded(100, 2330);
+        List<DcimScanner.DcfNumber> lower = new java.util.ArrayList<DcimScanner.DcfNumber>();
+        lower.add(new DcimScanner.DcfNumber(100, 2326));
+        check(DcimScanner.pickShotFile(lower, only.newest, true) == null,
+                "timeout never takes a same-folder leftover below the floor");
+        List<DcimScanner.DcfNumber> otherDir = new java.util.ArrayList<DcimScanner.DcfNumber>();
+        otherDir.add(new DcimScanner.DcfNumber(100, 1));
+        DcimScanner.Snapshot hi = DcimScanner.Snapshot.EMPTY.withAdded(101, 40);
+        DcimScanner.DcfNumber lowFolder = DcimScanner.pickShotFile(otherDir, hi.newest, true);
+        check(lowFolder != null && lowFolder.dirNo == 100 && lowFolder.fileNo == 1,
+                "timeout accepts a new file in a lower REC folder");
+        check(DcimScanner.pickShotFile(otherDir, hi.newest, false) == null, "before the timeout the lower folder waits");
+        check(DcimScanner.pickShotFile(lower, null, false).fileNo == 2326, "no floor (empty card) keeps the highest new file");
+        check(DcimScanner.pickShotFile(new java.util.ArrayList<DcimScanner.DcfNumber>(), only.newest, true) == null,
+                "nothing new gives null");
+
+        // a new folder above the floor still counts (101MSDCF/DSC00001 after 100/2331)
+        DcimScanner.Snapshot b2 = base.withAdded(100, 2331);
+        writeRaw(new File(sub(dcim, "101MSDCF"), "DSC00001.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber roll = DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, b2), b2.newest, false);
+        check(roll != null && roll.dirNo == 101 && roll.fileNo == 1, "folder rollover 101/0001 is above the floor");
+    }
+
+    /**
+     * #285: on the a6000 the menus and the darkroom looked squeezed in the EVF. The layout is drawn for the
+     * rear panel; DisplayShape squeezes the screen to the active display's reported aspect.
+     */
+    private static void testDisplayShapeFix() {
+        float panel = 16f / 9f;
+        float[] same = DisplayShape.fix(16f / 9f, panel);
+        check(same[0] == 1f && same[1] == 1f, "a display shaped like the panel is left as it is");
+        float[] unknownA = DisplayShape.fix(0f, panel);
+        float[] unknownP = DisplayShape.fix(4f / 3f, 0f);
+        check(unknownA[0] == 1f && unknownA[1] == 1f && unknownP[0] == 1f && unknownP[1] == 1f,
+                "an unknown aspect changes nothing");
+        float[] near = DisplayShape.fix(16f / 9f * 1.02f, panel);
+        check(near[0] == 1f && near[1] == 1f, "a 2% difference is left as it is");
+        float[] four3 = DisplayShape.fix(4f / 3f, panel);
+        check(four3[0] == 1f && Math.abs(four3[1] - 0.75f) < 1e-4f, "4:3 finder: squeezed top to bottom to 3/4");
+        float[] three2 = DisplayShape.fix(3f / 2f, panel);
+        check(three2[0] == 1f && Math.abs(three2[1] - 0.84375f) < 1e-4f, "3:2 finder: squeezed top to bottom to 27/32");
+        float[] wide = DisplayShape.fix(2f, panel);
+        check(Math.abs(wide[0] - 0.888889f) < 1e-4f && wide[1] == 1f, "a wider display: squeezed side to side");
+        // shapes come out as on the panel: width ratio times the display's stretch equals the height ratio
+        float shown = four3[0] * (4f / 3f) / panel;
+        check(Math.abs(shown - four3[1]) < 1e-4f, "squeezed shapes keep the panel's proportions");
+
+        int[] codes = {1, 3, Integer.MIN_VALUE, 7, 2};
+        float[] values = {1.5f, 4f / 3f, 5f / 3f, 11f / 9f, 16f / 9f};
+        check(DisplayShape.aspectOf(2, codes, values) == 16f / 9f, "aspect code from the firmware's own constants");
+        check(DisplayShape.aspectOf(3, codes, values) == 4f / 3f, "4:3 code read");
+        check(DisplayShape.aspectOf(9, codes, values) == 0f, "an unnamed code is unknown");
+        check(DisplayShape.aspectOf(Integer.MIN_VALUE, codes, values) == 0f, "a constant the firmware lacks matches nothing");
+        check(DisplayShape.aspectOf(1, null, values) == 0f, "no constants: unknown");
+    }
+
+    /**
+     * Coco review R2 of #285: frame 8's burst 2331-2336 is still being written when frame 8 is recorded (only
+     * 2331+2332 on the card). Without waiting, the next press took 2336 as frame 9. The shutter now waits until
+     * the card stops changing (BurstSettle), then the whole card joins the baseline.
+     */
+    private static void testBurstStillWritingNotNextFrame(File root) throws Exception {
+        // BurstSettle timing (no card)
+        DcimScanner.BurstSettle w = new DcimScanner.BurstSettle(0L, 2000L, 20000L);
+        check(!w.update(5L, 0L), "first scan never settles");
+        check(!w.update(6L, 1000L), "a new file restarts the wait");
+        check(!w.update(6L, 2000L), "1 s unchanged is not enough");
+        check(w.update(6L, 3000L) && !w.timedOut(3000L), "2 s unchanged settles");
+        DcimScanner.BurstSettle w2 = new DcimScanner.BurstSettle(0L, 2000L, 20000L);
+        boolean done = false;
+        for (long t = 0L; t <= 20000L && !done; t += 1000L) done = w2.update(t, t);   // changes every scan
+        check(done && w2.timedOut(20000L), "a card that keeps changing stops waiting at 20 s");
+        check(DcimScanner.signature(DcimScanner.Snapshot.EMPTY.withAdded(100, 1))
+                != DcimScanner.signature(DcimScanner.Snapshot.EMPTY.withAdded(100, 2)), "signature follows the newest file");
+
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 2323; n <= 2330; n++) writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+
+        // frame 8: burst, only 2331+2332 on the card when the frame is recorded
+        writeRaw(new File(d100, "DSC02331.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC02332.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f8 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f8 != null && f8.fileNo == 2332, "frame 8 = 2332");
+        check(DcimScanner.countAbove(added, base.newest) == 2, "burst seen: the shutter waits for the card");
+        base = base.withAdded(f8.dirNo, f8.fileNo);
+
+        // the camera keeps writing; the settle watch scans once a second until nothing changes for 3 s
+        String[] exts = {"ARW"};
+        DcimScanner.BurstSettle watch = new DcimScanner.BurstSettle(0L, 3000L, 20000L);
+        DcimScanner.Snapshot snap = null;
+        long t = 0L;
+        int next = 2333;
+        boolean settled = false;
+        while (!settled && t <= 20000L) {
+            if (next <= 2336) writeRaw(new File(d100, "DSC0" + (next++) + ".ARW"), new byte[4096]);
+            snap = DcimScanner.takeSnapshot(dcim);
+            settled = watch.update(DcimScanner.settleSignature(dcim, snap, exts), t);
+            t += 1000L;
+        }
+        check(settled && !watch.timedOut(t - 1000L), "the burst settles before the 20 s cap");
+        // merge as finishBurstSettle does: the card plus every roll frame plus the old newest
+        DcimScanner.Snapshot merged = snap.withAdded(f8.dirNo, f8.fileNo).withAdded(base.newest.dirNo, base.newest.fileNo);
+        check(merged.contains(100, 2336), "the whole burst joined the baseline");
+
+        // frame 9 after the wait, ReviewInfo missing: its own 2337, never 2336
+        check(DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, merged), merged.newest, false) == null,
+                "nothing left over for frame 9 before its file arrives");
+        writeRaw(new File(d100, "DSC02337.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber f9 = DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, merged), merged.newest, false);
+        check(f9 != null && f9.fileNo == 2337, "frame 9 = 2337 (840bfa3 alone took 2336)");
+
+        // Coco review R2b: a slow card writes one photo per 2.5 s and each file grows while it is written.
+        // Counting files alone ended the wait at about 2.3 s; with the newest file's size it waits to the end.
+        File slow = sub(sub(root, "slow"), "DCIM");
+        File s100 = sub(slow, "100MSDCF");
+        for (int n = 2323; n <= 2332; n++) writeRaw(new File(s100, "DSC0" + n + ".ARW"), new byte[4096]);
+        final long gapMs = 2500L;
+        final int first = 2333;
+        final int last = 2336;
+        long lastDone = (last - first + 1) * gapMs;   // the last file stops growing here
+        DcimScanner.BurstSettle sw = new DcimScanner.BurstSettle(0L, 3000L, 20000L);
+        DcimScanner.BurstSettle oldRule = new DcimScanner.BurstSettle(0L, 2000L, 20000L);
+        long oldSettledAt = -1L;
+        long settledAt = -1L;
+        DcimScanner.Snapshot ss = null;
+        for (long now = 0L; now <= 20000L && settledAt < 0; now += 1000L) {
+            for (int n = first; n <= last; n++) {
+                long start = (n - first) * gapMs;
+                if (start > now) break;
+                int kb = (int) Math.min(now - start, gapMs) / 100 + 1;   // grows until the next file starts
+                writeRaw(new File(s100, "DSC0" + n + ".ARW"), new byte[kb * 1024]);
+            }
+            ss = DcimScanner.takeSnapshot(slow);
+            if (oldSettledAt < 0 && oldRule.update(DcimScanner.signature(ss), now)) oldSettledAt = now;
+            if (sw.update(DcimScanner.settleSignature(slow, ss, exts), now)) settledAt = now;
+        }
+        check(oldSettledAt >= 0 && oldSettledAt < lastDone, "count-only rule ends early on a slow card (the R2b bug)");
+        check(settledAt >= lastDone && !sw.timedOut(settledAt), "with the file size the wait lasts until the last file is done");
+        check(ss != null && ss.contains(100, last), "the slow burst's last file is in the merged card");
+        check(sw.maxGapMs() < 3000L, "max gap stays under the stable time (" + sw.maxGapMs() + " ms)");
     }
 
     private static void testAppLoggerAtomicAndRecovery(File dir) throws Exception {

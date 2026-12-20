@@ -33,11 +33,15 @@ final class Settings {
     static final int KEY_AEL = 20;
     static final int KEY_FN = 21;
     static final int LANGUAGE = 22;     // Auto (the camera's language) or one of Lang.CODES
-    static final int STORAGE = 23;      // information rows from here
-    static final int MEMORY = 24;
-    static final int ABOUT = 25;
-    static final int SUPPORT = 26;      // ENTER on it (or on About) opens the donation code
-    static final int ROWS = 27;
+    static final int AF_POINT = 23;     // Camera's own AF area, or a movable flexible spot (ENTER / touch)
+    static final int STORAGE = 24;      // information rows from here
+    static final int MEMORY = 25;
+    static final int ABOUT = 26;
+    static final int SUPPORT = 27;      // ENTER on it (or on About) opens the donation code
+    static final int ROWS = 28;
+
+    static final int AF_CAMERA = 0;
+    static final int AF_MOVABLE = 1;
 
     static final int HUD_CLASSIC = 0;
     static final int HUD_MINIMAL = 1;
@@ -53,12 +57,12 @@ final class Settings {
         "Viewfinder", "Focusing screen", "Battery in viewfinder", "Shooting mode", "Film ISO", "Flash", "Film mode",
         "Sounds", "Print size", "Date stamp", "Grain", "Start screen", "Boot animation", "Motion",
         "Screen colour", "Second dial", "Third dial", "C1 button", "C2 button", "C3 button", "AEL button",
-        "Fn button", "Language", "Storage quality", "Memory & card", "About", "Support M-Film"
+        "Fn button", "Language", "AF point", "Storage quality", "Memory & card", "About", "Support M-Film"
     };
     private static final String[] NAMES = {
         "hud", "focus", "batt", null, "isoLock", "flashFire", "filmMode", "sound", "printSize", "stamp", "grain", "start",
         "boot", "motion", "screen", "dial2", "dial3", "keyC1", "keyC2", "keyC3", "keyAel", "keyFn",
-        "lang",
+        "lang", "afPoint",
         null, null, null, null
     };
     // Film mode is Basic and the print size Small unless the photographer says otherwise.
@@ -68,7 +72,7 @@ final class Settings {
         0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0,
         KeyMap.DIAL_SELECTED, KeyMap.DIAL_SELECTED, KeyMap.BTN_ISO, KeyMap.BTN_EV, KeyMap.BTN_MODE,
         KeyMap.BTN_OFF, KeyMap.BTN_NEXT,
-        0,
+        0, AF_CAMERA,
         0, 0, 0, 0
     };
     private static final String[] ON_OFF = {"Off", "On"};
@@ -100,6 +104,7 @@ final class Settings {
         KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES, KeyMap.BUTTON_CHOICES,
         KeyMap.BUTTON_CHOICES,
         LANG_CHOICES,
+        {"Camera", "Movable"},
         null, null, null, null
     };
     /** Two lines of help for the panel beside the list. */
@@ -112,7 +117,7 @@ final class Settings {
         {"When the flash is up: fire with every", "frame, or never fire."},
         {"Basic: a finished roll just closes.", "Realistic: watch it rewind first."},
         {"Rewinding a roll can be heard.", "Off is silent."},
-        {"Small 1364 x 908, Medium 2728 x 1816.", "A Medium print takes twice as long."},
+        {"Small 1/4, Medium 1/2 of RAW each way.", "A Medium print takes twice as long."},
         {"The day it was shot in the corner of", "each print. MOVIE redevelops a roll."},
         {"Film grain on the darkroom's prints,", "as strong as the stock's own."},
         {"Camera: straight to the viewfinder", "when a roll is loaded. Home: the menu."},
@@ -127,6 +132,7 @@ final class Settings {
         {"While shooting: select a value for", "the dials, or a shooting job."},
         {"While shooting: select a value for", "the dials. The camera may keep Fn."},
         {"Auto: the language the camera is", "set to. Or choose one here."},
+        {"Movable: ENTER on the viewfinder, then", "the arrows move it. A tap works too."},
         {"Set by the camera. M-Film needs", "RAW or RAW+JPEG to develop a roll."},
         {"Java heap in use and free space", "on the memory card."},
         {"M-Film for Sony cameras, free and", "open source. ENTER: coffee, socials."},

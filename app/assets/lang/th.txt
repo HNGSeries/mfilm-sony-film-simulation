@@ -699,8 +699,8 @@ Basic: a finished roll just closes.\nRealistic: watch it rewind first.
 Rewinding a roll can be heard.\nOff is silent.
 มีเสียงตอนกรอฟิล์มกลับ\nปิด = เงียบ
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-เล็ก 1364 x 908 กลาง 2728 x 1816\nขนาดกลางใช้เวลาล้างนานสองเท่า
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+เล็ก 1/4 กลาง 1/2 ของ RAW ต่อด้าน\nขนาดกลางใช้เวลาล้างนานสองเท่า
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 วันที่ถ่ายที่มุมของรูปทุกใบ\nกด MOVIE เพื่อล้างม้วนใหม่
@@ -1040,3 +1040,27 @@ Kodak's new cine daylight stock
 
 Buy the developer a coffee
 เลี้ยงกาแฟผู้พัฒนา
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+ไม่ได้ตั้งถ่ายทีละภาพ - ตั้งเป็นถ่ายทีละภาพ
+
+SET DRIVE SINGLE!
+ตั้งถ่ายทีละภาพ!
+
+WRITING BURST - WAIT
+กำลังบันทึกภาพต่อเนื่อง - รอสักครู่
+
+AF point
+จุดโฟกัส
+
+Movable
+เลื่อนได้
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+เลื่อนได้: กด ENTER ตอนถ่าย แล้ว\nใช้ปุ่มลูกศรเลื่อน แตะจอก็ได้
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+จุดโฟกัส: ลูกศรเลื่อน · ENTER ตกลง · TRASH กลางภาพ
+
+AF POINT NOT AVAILABLE
+ใช้จุดโฟกัสไม่ได้

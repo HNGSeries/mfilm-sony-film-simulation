@@ -699,8 +699,8 @@ Básico: el carrete solo se cierra.\nRealista: antes lo ves rebobinar.
 Rewinding a roll can be heard.\nOff is silent.
 Se oye rebobinar el carrete.\nNo: en silencio.
 
-Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
-Pequeño 1364 x 908, Mediano 2728 x 1816.\nMediano tarda el doble.
+Small 1/4, Medium 1/2 of RAW each way.\nA Medium print takes twice as long.
+Pequeño 1/4, Mediano 1/2 del RAW por lado.\nMediano tarda el doble.
 
 The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
 El día de la foto en la esquina de\ncada copia. MOVIE vuelve a revelar.
@@ -1040,3 +1040,27 @@ La nueva película de cine luz día de Kodak
 
 Buy the developer a coffee
 Invita al desarrollador a un café
+
+DRIVE MODE NOT SINGLE - SET SINGLE
+DISPARO NO INDIVIDUAL - PON INDIVIDUAL
+
+SET DRIVE SINGLE!
+¡PON DISPARO INDIVIDUAL!
+
+WRITING BURST - WAIT
+GUARDANDO RÁFAGA - ESPERA
+
+AF point
+Punto AF
+
+Movable
+Móvil
+
+Movable: ENTER on the viewfinder, then\nthe arrows move it. A tap works too.
+Móvil: ENTER en el visor y luego\nlas flechas lo mueven. También tocando.
+
+AF POINT: ARROWS MOVE · ENTER OK · TRASH CENTRE
+PUNTO AF: FLECHAS MUEVEN · ENTER OK · TRASH CENTRO
+
+AF POINT NOT AVAILABLE
+PUNTO AF NO DISPONIBLE

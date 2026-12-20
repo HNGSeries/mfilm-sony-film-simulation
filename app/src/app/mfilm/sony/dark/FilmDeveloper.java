@@ -176,6 +176,141 @@ public final class FilmDeveloper {
         return in;
     }
 
+    /**
+     * A JPEG frame to develop when there is no RAW: the HX and WX zooms, which shoot JPEG only, or a frame
+     * shot with the camera set to JPEG. The camera reads it (BitmapRegionDecoder); a computer test uses ImageIO.
+     */
+    public interface RgbSource {
+        int width();
+
+        int height();
+
+        /** The EXIF Orientation to record in the print (1 = none). */
+        int orientation();
+
+        /**
+         * Rows y .. y + rows - 1 of the frame at 1/sample each way, as 0xRRGGBB, outW to a row, into out
+         * (rows / sample rows). sample is 2, 4, 8 ...
+         */
+        void read(int y, int rows, int sample, int[] out, int outW) throws IOException;
+    }
+
+    /**
+     * A camera JPEG's byte to linear light, 4096 = white: sRGB made linear, then taken to the power 0.72 to
+     * undo most of the contrast the camera's own tone curve adds. 0.72 is what brought JPEG prints closest to
+     * the RAW prints of the same frames (a5000 _DSC5509-5511, 5517, Portra 400, Small: mean difference 8 of
+     * 255 a channel, against 15 with plain sRGB).
+     */
+    static short[] srgbToLinear() {
+        short[] t = new short[256];
+        for (int v = 0; v < 256; v++) {
+            double c = v / 255.0;
+            double l = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+            t[v] = (short) Math.round(Math.pow(l, 0.72) * 4096.0);
+        }
+        return t;
+    }
+
+    /**
+     * Develops a JPEG frame into out the way {@link #develop} develops a RAW one: the same exposure, glow,
+     * colour table, grain and date stamp, from the camera's own colours made linear again. A JPEG holds less
+     * than a RAW (the camera's tone curve and clipped highlights stay in it), so its prints have less room in
+     * the highlights. In Java, one band after another (the decoder reads one region at a time).
+     */
+    public static Result developJpeg(RgbSource src, File out, FilmLook look, byte[] lut, Options o, Watcher w)
+            throws IOException {
+        long t0 = System.currentTimeMillis();
+        final int fw = src.width(), fh = src.height();
+        if (fw < 64 || fh < 64) throw new IOException("JPEG too small: " + fw + "x" + fh);
+        int scale = o.scale < 2 ? 2 : (o.scale & ~1);
+        final int outW = fw / scale, outH = fh / scale;
+        final Job j = new Job();
+        final short[] lin = srgbToLinear();
+        j.jpgLin = lin;
+        j.m[0] = 4096;
+        j.m[4] = 4096;
+        j.m[8] = 4096;
+        j.clip = 4096;
+        j.scale = scale;
+        j.q = 1;
+        j.norm = 1;
+        j.shift = 0;
+
+        // first reading: 1/8 wide, 1/16 high, as for a RAW frame
+        final int sw = fw / 8, sh = fh / 16;
+        int[] eighth = new int[sw * (fh / 8)];
+        src.read(0, (fh / 8) * 8, 8, eighth, sw);
+        final short[] small = new short[sw * sh * 3];
+        for (int y = 0; y < sh; y++) {
+            for (int x = 0; x < sw; x++) {
+                int p = eighth[(2 * y) * sw + x];
+                int si = (y * sw + x) * 3;
+                small[si] = lin[(p >> 16) & 0xff];
+                small[si + 1] = lin[(p >> 8) & 0xff];
+                small[si + 2] = lin[p & 0xff];
+            }
+        }
+        eighth = null;
+        if (w != null) {
+            if (w.cancelled()) throw new Cancelled();
+            w.progress(STAGE_READING, 1000);
+        }
+        float ev = lookStage(j, small, sw, sh, look, lut, o, w, outW, outH, scale);
+        long tRead = System.currentTimeMillis();
+
+        final int bands = (outH + 15) / 16;
+        File tmp = new File(out.getParentFile(), tmpName(out.getName()));
+        File dir = out.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
+        BufferedOutputStream os = new BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
+        boolean ok = false;
+        long nsIo = 0;
+        BandTask task;
+        try {
+            JpegWriter jw = new JpegWriter(os, outW, outH, o.quality, src.orientation());
+            task = new BandTask(j, jw.newBand());
+            for (int b = 0; b < bands; b++) {
+                int rows = Math.min(16, outH - b * 16);
+                long ti = System.nanoTime();
+                src.read(b * 16 * scale, rows * scale, scale, task.pix, outW);
+                task.nsDecode += System.nanoTime() - ti;
+                task.set(null, b);
+                task.run();
+                ti = System.nanoTime();
+                jw.writeSegment(task.data(), task.jpegLen, task.rows);
+                nsIo += System.nanoTime() - ti;
+                if (w != null) {
+                    if (w.cancelled()) throw new Cancelled();
+                    w.progress(STAGE_DEVELOPING, Math.min(1000, (b + 1) * 16 * 1000 / outH));
+                }
+            }
+            jw.finish();
+            ok = true;
+        } finally {
+            try {
+                os.close();
+            } catch (IOException e) {
+                ok = false;
+            }
+            if (!ok) tmp.delete();
+        }
+        if (out.exists() && !out.delete()) throw new IOException("cannot replace " + out.getName());
+        if (!tmp.renameTo(out)) throw new IOException("cannot rename " + tmp.getName());
+        if (w != null) w.progress(STAGE_DONE, 1000);
+        Result res = new Result();
+        res.width = outW;
+        res.height = outH;
+        res.ev = ev;
+        res.threads = 1;
+        res.readMs = tRead - t0;
+        res.totalMs = System.currentTimeMillis() - t0;
+        res.ioMs = nsIo / 1000000L;
+        res.decodeMs = task.nsDecode / 1000000L;
+        res.pixelMs = task.nsPixel / 1000000L;
+        res.jpegMs = task.nsJpeg / 1000000L;
+        return res;
+    }
+
     /** Reads the frame's header only (size, model, orientation). */
     public static ArwInfo info(File arw) throws IOException {
         RandomAccessFile raf = new RandomAccessFile(arw, "r");
@@ -344,74 +479,12 @@ public final class FilmDeveloper {
         }
         if (w != null && w.cancelled()) throw new Cancelled();
 
-        // ---------------------------------------------------------- the scanner's exposure
-        float ev = 1f;
-        if (!look.slide) {
-            double sum = 0;
-            int n = 0;
-            for (int y = 0; y < sh; y += 2) {
-                for (int x = 0; x < sw; x += 4) {
-                    int si = (y * sw + x) * 3;
-                    int l = (871 * small[si] + 2929 * small[si + 1] + 296 * small[si + 2]) >> 12;
-                    if (l > 4096) l = 4096;
-                    sum += Math.log(l / 4096.0 + 0.0001);
-                    n++;
-                }
-            }
-            double key = Math.exp(sum / Math.max(1, n));
-            ev = (float) (Math.log(0.11 / key) / Math.log(2));
-            if (ev < -2f) ev = -2f;
-            if (ev > 3.5f) ev = 3.5f;
-        }
-        final int gain = (int) Math.min(65536f * 4f, Math.pow(2, ev + look.ev) * 4096.0);
-
-        // ---------------------------------------------------------- the glow's grid
-        int[] glow = null;
-        final int thr = (int) (look.halThr * 4096f);
-        if (look.halation > 0f) {
-            glow = new int[GW * GH];
-            int[] cnt = new int[GW * GH];
-            for (int y = 0; y < sh; y++) {
-                int gy = y * GH / sh;
-                for (int x = 0; x < sw; x++) {
-                    int si = (y * sw + x) * 3;
-                    int l = expose(871 * small[si] + 2929 * small[si + 1] + 296 * small[si + 2] >> 12, gain);
-                    int gi = gy * GW + x * GW / sw;
-                    if (l > thr) glow[gi] += l - thr;
-                    cnt[gi]++;
-                }
-            }
-            for (int i = 0; i < glow.length; i++) glow[i] = cnt[i] > 0 ? glow[i] / cnt[i] : 0;
-            blurGrid(glow);
-        }
-
-        final short[] cin = cineonTable();
-        // the table with a point's red, green and blue in one word
-        final int[] lut3 = new int[GRID * GRID * GRID];
-        for (int i = 0, p = 0; i < lut3.length; i++, p += 3) {
-            lut3[i] = (lut[p] & 0xff) << 16 | (lut[p + 1] & 0xff) << 8 | (lut[p + 2] & 0xff);
-        }
-
-        // ---------------------------------------------------------- a small preview in the film's colour
-        if (w != null) {
-            int pw = sw / 2, ph = sh;
-            int[] pv = new int[pw * ph];
-            for (int y = 0; y < ph; y++) {
-                for (int x = 0; x < pw; x++) {
-                    int si = (y * sw + x * 2) * 3;
-                    pv[y * pw + x] = 0xff000000 | lookup(lut3,
-                            cin[cinIndex(expose(small[si], gain))], cin[cinIndex(expose(small[si + 1], gain))],
-                            cin[cinIndex(expose(small[si + 2], gain))]);
-                }
-            }
-            w.preview(pv, pw, ph);
-        }
-        long tRead = System.currentTimeMillis();
-
         // ---------------------------------------------------------- second reading: the print
         final int q = scale / 2;
         final int outW = cropW / scale;
         final int outH = cropH / scale;
+        float ev = lookStage(j, small, sw, sh, look, lut, o, w, outW, outH, scale);
+        long tRead = System.currentTimeMillis();
         j.rawW = rawW;
         j.curve = info.curve;
         j.cropL = cropL;
@@ -420,62 +493,10 @@ public final class FilmDeveloper {
         int norm = q * q;
         j.norm = norm;
         j.shift = (norm & (norm - 1)) == 0 ? Integer.numberOfTrailingZeros(norm) : -1;
-        j.outW = outW;
-        j.outH = outH;
         j.tabR = tabR;
         j.tabG = tabG;
         j.tabB = tabB;
         j.clip = clip;
-        j.gain = gain;
-        j.glow = glow;
-        j.thr = thr;
-        j.halR = (int) (look.halation * look.halR * 256f);
-        j.halG = (int) (look.halation * look.halG * 256f);
-        j.halB = (int) (look.halation * look.halB * 256f);
-        j.cin = cin;
-        j.lut = lut3;
-        int[] vx = new int[outW];
-        for (int x = 0; x < outW; x++) {
-            float fx = (x + 0.5f) * 2f / outW - 1f;
-            vx[x] = (int) (0.06f * fx * fx * 4096f);
-        }
-        j.vx = vx;
-        // where each print column falls on the glow grid: the cell and the next one's weight in 1/8
-        byte[] gcell = new byte[outW];
-        byte[] gfrac = new byte[outW];
-        for (int x = 0; x < outW; x++) {
-            float g = (x + 0.5f) * GW / outW - 0.5f;
-            int c = (int) Math.floor(g);
-            int f = (int) ((g - c) * 8f);
-            if (c < 0) {
-                c = 0;
-                f = 0;
-            }
-            if (c >= GW - 1) {
-                c = GW - 2;
-                f = 8;
-            }
-            gcell[x] = (byte) c;
-            gfrac[x] = (byte) f;
-        }
-        j.gcell = gcell;
-        j.gfrac = gfrac;
-        j.stamp = o.stamp != null ? stampMask(o.stamp, outW, outH) : null;
-        if (j.stamp != null) {
-            j.stampX0 = outW - j.stamp[0].length - outW * 4 / 100;
-            j.stampY0 = outH - j.stamp.length - outH * 5 / 100;
-        }
-
-        // grain
-        float resolve = scale <= 2 ? 1f : 2f / scale;
-        j.grainS = o.grain ? (int) (look.grain * 255f * 1.7320508f * resolve * 256f) : 0;
-        float clump = look.grainSize * 2f / scale;
-        float k = scale <= 2 ? Math.max(0f, Math.min(0.8f, (clump - 0.2f) * 1.2f)) : 0f;
-        j.kq = (int) (k * 256f);
-        j.knorm = (int) (256.0 / Math.sqrt(1.0 + 2.0 * k * k));
-        j.mono = look.mono;
-        j.seed = (int) (o.seed * 0x9E3779B9L);
-
         final int bands = (outH + 15) / 16;
         if (threads > bands) threads = bands;
         final int bandBytes = 16 * scale * rawW;
@@ -586,6 +607,131 @@ public final class FilmDeveloper {
         return res;
     }
 
+    /**
+     * What the frame's small first reading decides, the same for a RAW and a JPEG frame: the scanner's
+     * exposure, the glow's grid, the preview in the film's colour, and the look's tables, vignette, date
+     * stamp and grain, all into j. Returns the exposure in stops.
+     */
+    private static float lookStage(final Job j, final short[] small, final int sw, final int sh, FilmLook look,
+                                   byte[] lut, Options o, Watcher w, final int outW, final int outH, int scale) {
+        // ---------------------------------------------------------- the scanner's exposure
+        float ev = 1f;
+        if (!look.slide) {
+            double sum = 0;
+            int n = 0;
+            for (int y = 0; y < sh; y += 2) {
+                for (int x = 0; x < sw; x += 4) {
+                    int si = (y * sw + x) * 3;
+                    int l = (871 * small[si] + 2929 * small[si + 1] + 296 * small[si + 2]) >> 12;
+                    if (l > 4096) l = 4096;
+                    sum += Math.log(l / 4096.0 + 0.0001);
+                    n++;
+                }
+            }
+            double key = Math.exp(sum / Math.max(1, n));
+            ev = (float) (Math.log(0.11 / key) / Math.log(2));
+            if (ev < -2f) ev = -2f;
+            if (ev > 3.5f) ev = 3.5f;
+        }
+        final int gain = (int) Math.min(65536f * 4f, Math.pow(2, ev + look.ev) * 4096.0);
+
+        // ---------------------------------------------------------- the glow's grid
+        int[] glow = null;
+        final int thr = (int) (look.halThr * 4096f);
+        if (look.halation > 0f) {
+            glow = new int[GW * GH];
+            int[] cnt = new int[GW * GH];
+            for (int y = 0; y < sh; y++) {
+                int gy = y * GH / sh;
+                for (int x = 0; x < sw; x++) {
+                    int si = (y * sw + x) * 3;
+                    int l = expose(871 * small[si] + 2929 * small[si + 1] + 296 * small[si + 2] >> 12, gain);
+                    int gi = gy * GW + x * GW / sw;
+                    if (l > thr) glow[gi] += l - thr;
+                    cnt[gi]++;
+                }
+            }
+            for (int i = 0; i < glow.length; i++) glow[i] = cnt[i] > 0 ? glow[i] / cnt[i] : 0;
+            blurGrid(glow);
+        }
+
+        final short[] cin = cineonTable();
+        // the table with a point's red, green and blue in one word
+        final int[] lut3 = new int[GRID * GRID * GRID];
+        for (int i = 0, p = 0; i < lut3.length; i++, p += 3) {
+            lut3[i] = (lut[p] & 0xff) << 16 | (lut[p + 1] & 0xff) << 8 | (lut[p + 2] & 0xff);
+        }
+
+        // ---------------------------------------------------------- a small preview in the film's colour
+        if (w != null) {
+            int pw = sw / 2, ph = sh;
+            int[] pv = new int[pw * ph];
+            for (int y = 0; y < ph; y++) {
+                for (int x = 0; x < pw; x++) {
+                    int si = (y * sw + x * 2) * 3;
+                    pv[y * pw + x] = 0xff000000 | lookup(lut3,
+                            cin[cinIndex(expose(small[si], gain))], cin[cinIndex(expose(small[si + 1], gain))],
+                            cin[cinIndex(expose(small[si + 2], gain))]);
+                }
+            }
+            w.preview(pv, pw, ph);
+        }
+
+        j.outW = outW;
+        j.outH = outH;
+        j.gain = gain;
+        j.glow = glow;
+        j.thr = thr;
+        j.halR = (int) (look.halation * look.halR * 256f);
+        j.halG = (int) (look.halation * look.halG * 256f);
+        j.halB = (int) (look.halation * look.halB * 256f);
+        j.cin = cin;
+        j.lut = lut3;
+        int[] vx = new int[outW];
+        for (int x = 0; x < outW; x++) {
+            float fx = (x + 0.5f) * 2f / outW - 1f;
+            vx[x] = (int) (0.06f * fx * fx * 4096f);
+        }
+        j.vx = vx;
+        // where each print column falls on the glow grid: the cell and the next one's weight in 1/8
+        byte[] gcell = new byte[outW];
+        byte[] gfrac = new byte[outW];
+        for (int x = 0; x < outW; x++) {
+            float g = (x + 0.5f) * GW / outW - 0.5f;
+            int c = (int) Math.floor(g);
+            int f = (int) ((g - c) * 8f);
+            if (c < 0) {
+                c = 0;
+                f = 0;
+            }
+            if (c >= GW - 1) {
+                c = GW - 2;
+                f = 8;
+            }
+            gcell[x] = (byte) c;
+            gfrac[x] = (byte) f;
+        }
+        j.gcell = gcell;
+        j.gfrac = gfrac;
+        j.stamp = o.stamp != null ? stampMask(o.stamp, outW, outH) : null;
+        if (j.stamp != null) {
+            j.stampX0 = outW - j.stamp[0].length - outW * 4 / 100;
+            j.stampY0 = outH - j.stamp.length - outH * 5 / 100;
+        }
+
+        // grain
+        float resolve = scale <= 2 ? 1f : 2f / scale;
+        j.grainS = o.grain ? (int) (look.grain * 255f * 1.7320508f * resolve * 256f) : 0;
+        float clump = look.grainSize * 2f / scale;
+        float k = scale <= 2 ? Math.max(0f, Math.min(0.8f, (clump - 0.2f) * 1.2f)) : 0f;
+        j.kq = (int) (k * 256f);
+        j.knorm = (int) (256.0 / Math.sqrt(1.0 + 2.0 * k * k));
+        j.mono = look.mono;
+        j.seed = (int) (o.seed * 0x9E3779B9L);
+
+        return ev;
+    }
+
     /** Waits for a piece of work on the pool; what it threw is thrown here. */
     /** Waits for every future still running; false if interrupted first (then some may still run). */
     private static boolean allFinished(Future<?>[] fut) {
@@ -692,6 +838,8 @@ public final class FilmDeveloper {
         int stampX0, stampY0;
         int grainS, kq, knorm, seed;
         boolean mono;
+        /** A JPEG frame (no RAW): its sRGB byte to linear light, 4096 = white; null for a RAW frame. */
+        short[] jpgLin;
     }
 
     /** The start of a row's run of grain draws: the same whichever thread draws it. */
@@ -712,6 +860,8 @@ public final class FilmDeveloper {
         private final Arw2Decoder dec;
         private final int[] row0, row1, acc, fr, fg, fb, rgb, grow;
         private final short[] up;
+        /** A JPEG frame's band, already at print size (0xRRGGBB), filled by the caller before run(). */
+        final int[] pix;
         private byte[] raw;
         private int band;
         int rows;
@@ -724,7 +874,8 @@ public final class FilmDeveloper {
         BandTask(Job j, JpegWriter.Band enc) {
             this.j = j;
             this.enc = enc;
-            dec = new Arw2Decoder(j.rawW, j.curve);
+            dec = j.jpgLin != null ? null : new Arw2Decoder(j.rawW, j.curve);
+            pix = j.jpgLin != null ? new int[j.outW * 16] : null;
             row0 = new int[j.rawW];
             row1 = new int[j.rawW];
             acc = j.q > 1 ? new int[j.outW * 3] : null;
@@ -810,7 +961,17 @@ public final class FilmDeveloper {
                 final int y = y0 + yy;
                 long t = System.nanoTime();
                 // ---- raw rows to white-balanced camera colour, one value a print pixel
-                if (q == 1) {
+                if (j.jpgLin != null) {
+                    // a JPEG frame: the camera's sRGB back to linear light (its own white balance stays)
+                    final short[] lin = j.jpgLin;
+                    final int[] pix = this.pix;
+                    for (int x = 0, b = yy * outW; x < outW; x++) {
+                        int p = pix[b + x];
+                        fr[x] = lin[(p >> 16) & 0xff];
+                        fg[x] = lin[(p >> 8) & 0xff];
+                        fb[x] = lin[p & 0xff];
+                    }
+                } else if (q == 1) {
                     dec.decodeRowAt(raw, off, row0);
                     dec.decodeRowAt(raw, off + rawW, row1);
                     off += 2 * rawW;

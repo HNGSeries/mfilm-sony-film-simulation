@@ -446,6 +446,24 @@ public class RenderTest {
             });
         }
         still("hud-grid", MFilmOverlayView.SCREEN_SHOOTING, m -> Settings.set(m.storeState, Settings.FOCUS, 2));
+        // ---- 0.1.0 all bodies: the AF point, the drive alert
+        still("hud-afpoint", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            m.afShown = true;
+            m.afX = 375;
+            m.afY = -250;
+        });
+        still("hud-afpoint-moving", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            m.afShown = true;
+            m.afMoving = true;
+            m.afX = -500;
+            m.afY = 125;
+        });
+        still("hud-drive", MFilmOverlayView.SCREEN_SHOOTING, m -> m.driveNotSingle = true);
+        still("settings-afpoint", MFilmOverlayView.SCREEN_SETTINGS, m -> {
+            Settings.set(m.storeState, Settings.AF_POINT, Settings.AF_MOVABLE);
+            m.settingsCursor = Settings.AF_POINT;
+            m.settingsTop = Settings.AF_POINT - 5;
+        });
 
         // ---- darkroom
         still("dark", MFilmOverlayView.SCREEN_DARK, m -> {
@@ -711,6 +729,15 @@ public class RenderTest {
                 m.clockUnset = true;
             });
             langStill(lang, "hud-demo", MFilmOverlayView.SCREEN_SHOOTING, m -> m.demoMode = true);
+            langStill(lang, "hud-drive", MFilmOverlayView.SCREEN_SHOOTING, m -> m.driveNotSingle = true);
+            langStill(lang, "hud-afmove", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+                m.afShown = true;
+                m.afMoving = true;
+            });
+            langStill(lang, "settings-afpoint", MFilmOverlayView.SCREEN_SETTINGS, m -> {
+                m.settingsCursor = Settings.AF_POINT;
+                m.settingsTop = Settings.AF_POINT - 5;
+            });
             String[] banners = {
                 Lang.f("SAVED {0}", "DSC05541.ARW") + " (" + Lang.t("JPEG ONLY! SET RAW+JPG") + ")",
                 Lang.t("CAMERA CLOCK NOT SET - CHECK DATE/TIME"),
