@@ -1,0 +1,69 @@
+name: Publish release
+
+# Puts a public release of M-Film Sony on this repository, from the files mfilm.app already publishes:
+# the installers and the APK on HNGSeries/mfilm-canon-film-simulation's release sony-v<version>
+# (made there by .github/workflows/sony.yml). The APK is copied once per camera with M-Film Canon's
+# naming (mfilm-<camera>-<version>[_BETA].apk, as tools/build_app.ps1 does) and the notes come from
+# docs/release/<version>.md. Run from Actions on main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.1.0 (tag v<version>, notes docs/release/<version>.md)'
+        required: true
+      source_tag:
+        description: 'Release on mfilm-canon-film-simulation to take the files from (empty = sony-v<version>)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ github.event.inputs.version }}
+      SOURCE_TAG: ${{ github.event.inputs.source_tag }}
+      CAMERAS: 'a5000 a5100 a6000 a6300 a6500'
+      TESTED: 'a5000'                     # same list as CameraBody.TESTED in the app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Files from mfilm.app's release
+        run: |
+          src=${SOURCE_TAG:-sony-v$VERSION}
+          notes="docs/release/$VERSION.md"
+          [ -f "$notes" ] || { echo "No $notes"; exit 1; }
+          mkdir -p dl pub
+          gh release download "$src" -R HNGSeries/mfilm-canon-film-simulation -D dl
+          ls -l dl
+          (cd dl && sha256sum -c SHA256SUMS.txt)
+          apk=$(ls dl/mfilm-sony-*.apk)
+          [ "$(echo "$apk" | wc -l)" = 1 ] || { echo "want one APK, got: $apk"; exit 1; }
+          for cam in $CAMERAS; do
+            case " $TESTED " in *" $cam "*) name="mfilm-$cam-$VERSION.apk" ;; *) name="mfilm-$cam-${VERSION}_BETA.apk" ;; esac
+            cp "$apk" "pub/$name"
+          done
+          cp dl/MFilm-Sony-Installer-*.zip pub/
+          # the zip holds MFilm-Sony-Installer.exe; this release has carried it as -Windows.exe since 0.1.3
+          unzip -o -j dl/MFilm-Sony-Installer-Windows.zip '*.exe' -d x
+          mv x/*.exe pub/MFilm-Sony-Installer-Windows.exe
+          (cd pub && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          ls -l pub
+
+      - name: Release
+        run: |
+          tag="v$VERSION"
+          title="M-Film for Sony $VERSION$(case "$VERSION" in *beta*) ;; *) echo ' Full' ;; esac)"
+          notes="docs/release/$VERSION.md"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" pub/* --clobber
+            gh release edit "$tag" --title "$title" --notes-file "$notes"
+          else
+            gh release create "$tag" pub/* --target "$GITHUB_SHA" --title "$title" --notes-file "$notes" --latest
+          fi
+          gh release view "$tag" --json assets -q '.assets[] | "\(.name) \(.size)"'
