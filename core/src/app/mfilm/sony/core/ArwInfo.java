@@ -39,7 +39,7 @@ public final class ArwInfo {
     }
 
     public int black() {
-        if (blackRggb == null) return 512;
+        if (blackRggb == null) return CameraColor.defaultBlack(model);
         int m = Integer.MAX_VALUE;
         for (int v : blackRggb) m = Math.min(m, v);
         return m;

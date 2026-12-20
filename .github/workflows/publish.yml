@@ -28,8 +28,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ github.event.inputs.version }}
       SOURCE_TAG: ${{ github.event.inputs.source_tag }}
-      CAMERAS: 'a5000 a5100 a6000 a6300 a6500'
-      TESTED: 'a5000'                     # same list as CameraBody.TESTED in the app
+      # one file a camera, and one a family for the a7, RX, NEX and HX/WX bodies (tools/build_app.ps1)
+      CAMERAS: 'a5000 a5100 a6000 a6300 a6500 a7 rx nex hx-wx'
+      TESTED: 'a5000 a6000'               # same list as CameraBody.TESTED in the app
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +62,10 @@ jobs:
           title="M-Film for Sony $VERSION$(case "$VERSION" in *beta*) ;; *) echo ' Full' ;; esac)"
           notes="docs/release/$VERSION.md"
           if gh release view "$tag" >/dev/null 2>&1; then
+            # a camera that left beta changes its file's name: take off files this release no longer has
+            for a in $(gh release view "$tag" --json assets -q '.assets[].name'); do
+              [ -f "pub/$a" ] || { echo "removing old asset $a"; gh release delete-asset "$tag" "$a" -y; }
+            done
             gh release upload "$tag" pub/* --clobber
             gh release edit "$tag" --title "$title" --notes-file "$notes"
           else

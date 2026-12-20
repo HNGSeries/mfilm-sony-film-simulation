@@ -31,6 +31,8 @@ final class DisplayWatch {
     };
     private static final String[] ASPECT_NAMES = {"3:2", "4:3", "5:3", "11:9", "16:9"};
     private static final float[] ASPECT_VALUES = {3f / 2f, 4f / 3f, 5f / 3f, 11f / 9f, 16f / 9f};
+    /** The shape the screens are drawn for: the A5000's rear panel, which stretches the 640x480 framebuffer. */
+    static final float LAYOUT_ASPECT = 16f / 9f;
     /** Without switch events the display is looked at on a key press, at most this often. */
     private static final long POLL_MS = 700L;
 
@@ -177,8 +179,9 @@ final class DisplayWatch {
         int[] panel = info(idPanel);
         float aspect = DisplayShape.aspectOf(info[0], aspectCodes, ASPECT_VALUES);
         float panelAspect = DisplayShape.aspectOf(panel[0], aspectCodes, ASPECT_VALUES);
-        boolean finder = idFinder != null ? idFinder.equals(dev) : dev.toUpperCase(Locale.US).contains("FINDER");
-        float[] f = finder ? DisplayShape.fix(aspect, panelAspect) : new float[] {1f, 1f};
+        // M-Film's screens are laid out for the A5000's 16:9 panel. Any display of another shape (the a6000
+        // finder, the 4:3 rear panels of the a7 and RX100 bodies) gets them squeezed back into shape.
+        float[] f = DisplayShape.fix(aspect, LAYOUT_ASPECT);
         String line = "display: " + dev.replace("DEVICE_ID_", "") + " aspect=" + info[0] + " (" + name(info[0])
                 + ") res=" + info[1] + "x" + info[2] + ", panel aspect=" + panel[0] + " (" + name(panel[0])
                 + ") -> screens x" + fmt(f[0]) + " y" + fmt(f[1]);

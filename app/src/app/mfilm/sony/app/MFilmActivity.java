@@ -396,7 +396,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 camera.open();
             } else {
                 uiModel.storageFmt = camera.getStorageFormat();
-                uiModel.jpegOnly = DcimScanner.isJpegOnlyFormat(uiModel.storageFmt);
+                uiModel.jpegOnly = warnJpegOnly(uiModel.storageFmt);
             }
         }
         refreshSystemTelemetry();
@@ -712,10 +712,18 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     // ------------------------------------------------------------ Camera callbacks (UI thread)
 
+    /**
+     * True when the camera is set to JPEG only and could shoot RAW: the red JPEG ONLY alert. The HX and WX
+     * zooms have no RAW, so there a JPEG frame is the normal one and no alert is shown.
+     */
+    private boolean warnJpegOnly(String fmt) {
+        return DcimScanner.isJpegOnlyFormat(fmt) && !(body != null && body.jpegOnlyBody());
+    }
+
     public void onCameraReady(boolean demoMode, String storageFmt) {
         uiModel.demoMode = demoMode;
         uiModel.storageFmt = storageFmt != null ? storageFmt : "rawjpeg";
-        uiModel.jpegOnly = DcimScanner.isJpegOnlyFormat(uiModel.storageFmt);
+        uiModel.jpegOnly = warnJpegOnly(uiModel.storageFmt);
         refreshSystemTelemetry();
         if (uiModel.jpegOnly) {
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
@@ -1790,7 +1798,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         final boolean jpegOnly = DcimScanner.isJpegOnlyFormat(fmt);
         final String[] expectedExts = DcimScanner.expectedExtensions(fmt);
         uiModel.storageFmt = fmt;
-        uiModel.jpegOnly = jpegOnly;
+        uiModel.jpegOnly = warnJpegOnly(fmt);
 
         final RollLog.Frame lastRecorded = roll.lastFrame();
         final int lastDirNo = lastRecorded != null ? lastRecorded.dirNo : -1;
@@ -2137,7 +2145,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     } else if (CameraTime.cameraClockUnset() && !clockWarned) {
                         clockWarned = true;
                         showBanner(Lang.t("CAMERA CLOCK NOT SET - CHECK DATE/TIME"), MFilmOverlayView.BANNER_WARN, 5000);
-                    } else if (jpegOnly) {
+                    } else if (jpegOnly && !(body != null && body.jpegOnlyBody())) {
                         showBanner(Lang.f("SAVED {0}", filename) + " (" + Lang.t("JPEG ONLY! SET RAW+JPG") + ")", MFilmOverlayView.BANNER_WARN, 3000);
                     } else {
                         showBanner(Lang.f("SAVED {0}", filename), MFilmOverlayView.BANNER_INFO, 1800);

@@ -17,8 +17,10 @@ param(
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
     # on a beta version and on cameras not yet tried with this version (all the same APK inside).
     # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.
-    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500"),
-    [string[]]$Tested = @("a5000")   # same list as CameraBody.TESTED in the app
+    # The a7, RX, NEX and HX/WX bodies get one file a family (the same APK again): a7 = a7, a7R, a7S and their
+    # Mark II; rx = RX100 III-V, RX10 II-III, RX1R II; nex = NEX-5R, 5T, 6; hx-wx = HX60, HX90, HX400, WX500.
+    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500", "a7", "rx", "nex", "hx-wx"),
+    [string[]]$Tested = @("a5000", "a6000")   # same list as CameraBody.TESTED in the app
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot

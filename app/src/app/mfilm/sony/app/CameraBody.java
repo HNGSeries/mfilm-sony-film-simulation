@@ -9,13 +9,26 @@ import java.util.Locale;
  * app (com.sony.scalar.hardware.avio.DisplayManager: getActiveDevice, getDeviceInfo().aspect/res_w/res_h).
  * Sony's classes are reached by reflection, so the app also runs where they are missing.
  *
- * SUPPORTED lists the bodies M-Film is built for: the A5000 (tested) and the APS-C bodies of the same
- * processor family (a5100, a6000, a6300, a6500). Any other model still runs, with a warning once at start.
+ * SUPPORTED lists the bodies M-Film is made for: the A5000 and a6000 (tried on the camera), the other
+ * APS-C bodies of the same family (a5100, a6300, a6500), the full-frame a7 bodies, the RX compacts and
+ * NEX-5R/5T/6 that run PlayMemories Camera Apps, and the HX/WX zooms that shoot JPEG only. Each has its
+ * own colour matrix (core CameraColor) and its screen is kept in shape by DisplayWatch. Any other model
+ * still runs, with a warning once at start.
  */
 final class CameraBody {
-    static final String[] SUPPORTED = {"ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500"};
+    static final String[] SUPPORTED = {
+        "ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500",
+        "ILCE-7", "ILCE-7R", "ILCE-7S", "ILCE-7M2", "ILCE-7RM2", "ILCE-7SM2",
+        "DSC-RX100M3", "DSC-RX100M4", "DSC-RX100M5", "DSC-RX10M2", "DSC-RX10M3", "DSC-RX1RM2",
+        "NEX-5R", "NEX-5T", "NEX-6",
+        "DSC-HX60", "DSC-HX60V", "DSC-HX90", "DSC-HX90V", "DSC-HX400", "DSC-HX400V", "DSC-WX500",
+    };
     /** Bodies this version is released as full (not Beta) for; same list as -Tested in tools/build_app.ps1. */
-    static final String[] TESTED = {"ILCE-5000"};
+    static final String[] TESTED = {"ILCE-5000", "ILCE-6000"};
+    /** Bodies without RAW: frames are kept from their JPEGs and the darkroom develops those. */
+    static final String[] JPEG_ONLY = {
+        "DSC-HX60", "DSC-HX60V", "DSC-HX90", "DSC-HX90V", "DSC-HX400", "DSC-HX400V", "DSC-WX500",
+    };
 
     final String model;
     final String platform;
@@ -80,6 +93,15 @@ final class CameraBody {
     boolean supported() {
         String m = model.trim().toUpperCase(Locale.US);
         for (String s : SUPPORTED) {
+            if (s.equals(m)) return true;
+        }
+        return false;
+    }
+
+    /** True on the bodies in JPEG_ONLY, which have no RAW to shoot. */
+    boolean jpegOnlyBody() {
+        String m = model.trim().toUpperCase(Locale.US);
+        for (String s : JPEG_ONLY) {
             if (s.equals(m)) return true;
         }
         return false;
