@@ -6,7 +6,7 @@
 
 **Your Sony, shot like film.**
 
-A film camera's interface for the Sony a5000, a5100, a6000, a6300 and a6500 (cameras that run PlayMemories Camera Apps).<br>
+A film camera's interface for Sony cameras that run PlayMemories Camera Apps: a5000, a6000, a5100, a6300, a6500, the a7 and a7 II families, RX100 III to V, RX10 II and III, RX1R II, NEX-5R/5T/6 and more.<br>
 Load a roll from a shelf of 79 film stocks, shoot without looking back at every frame, then develop the roll: in the camera, or on your computer with **Darkrooms**.<br>
 Free and open source, for everyone.
 
@@ -16,7 +16,7 @@ Free and open source, for everyone.
 
 [![Version 0.1.0 Full](https://img.shields.io/badge/version-0.1.0%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
-[![Cameras](https://img.shields.io/badge/cameras-1%20ready%20%C2%B7%204%20beta-3b352f)](#cameras)
+[![Cameras](https://img.shields.io/badge/cameras-2%20ready%20%C2%B7%2022%20beta-3b352f)](#cameras)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#79-films)
 
 [![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
@@ -33,7 +33,7 @@ Free and open source, for everyone.
 
 ---
 
-> **a5000: ready. a5100, a6000, a6300 and a6500: beta.** The beta cameras are built and tested on a computer,
+> **a5000 and a6000: ready. Every other camera below: beta.** The beta cameras are built and tested on a computer,
 > but nobody has tried them on a real camera yet. If you have one, you can help it out of beta: try it and tell us how it went.
 
 ## A film camera, inside your camera
@@ -90,60 +90,46 @@ in Darkrooms.
   viewfinder, or open the roll. On the a5000 these rows are hidden, as it has no such buttons.
 - **Two print sizes** in the camera: Small (1/4 of the RAW each way) or Medium (1/2, twice as long to develop): 1364 × 908 / 2728 × 1816 on the a5000, 1500 × 1000 / 3000 × 2000 on the a6000.
 - **Date stamp**, film grain, and sounds when the roll rewinds.
+- **Movable AF point.** *Settings › AF point › Movable*: ENTER on the viewfinder, then the arrows or the dial move it. A tap works on touch screens.
+- **One frame per press.** The app sets single shooting while it runs and gives your drive mode back when you leave.
 
 ---
 
 ## Cameras
 
 ✅ **Ready** · 🧪 **Beta**, built and tested on a computer, waiting for someone to try it on a real camera ·
-🔜 **Planned**, the camera can install the app but M-Film isn't made for it yet · ❌ **Can't**, no app support
+❌ **Can't**, no app support
 
 ### Ready and in beta
 
 | Camera | Model | Status | File |
 |---|---|---|---|
 | Sony a5000 | ILCE-5000 | ✅ Ready | `mfilm-a5000-<version>.apk` |
+| Sony a6000 | ILCE-6000 | ✅ Ready | `mfilm-a6000-<version>.apk` |
 | Sony a5100 | ILCE-5100 | 🧪 Beta | `mfilm-a5100-<version>_BETA.apk` |
-| Sony a6000 | ILCE-6000 | 🧪 Beta | `mfilm-a6000-<version>_BETA.apk` |
 | Sony a6300 | ILCE-6300 | 🧪 Beta | `mfilm-a6300-<version>_BETA.apk` |
 | Sony a6500 | ILCE-6500 | 🧪 Beta | `mfilm-a6500-<version>_BETA.apk` |
+| Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
+| Sony a7 II, a7R II, a7S II | ILCE-7M2, 7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
+| Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` (not the RX100 VA) |
+| Sony RX10 II, III | DSC-RX10M2, M3 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` |
+| Sony RX1R II | DSC-RX1RM2 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` |
+| Sony NEX-5R, NEX-5T, NEX-6 | NEX-5R, 5T, 6 | 🧪 Beta | `mfilm-nex-<version>_BETA.apk` |
+| Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | 🧪 Beta | `mfilm-hx-wx-<version>_BETA.apk` (JPEG only) |
 
-The a5000 is where M-Film was made. The other four have their own colour and buttons, and their own RAW
-files developed fine on a computer. The files are the same app with your camera's name on it, so you can
-tell them apart. One file works on every firmware.
-
-### Coming later
-
-Every other Sony that runs PlayMemories Camera Apps can install the app. It opens with an "UNTESTED CAMERA"
-warning, because colour, screen and buttons aren't made for these cameras yet.
-
-| Camera | Model | Status | Note |
-|---|---|---|---|
-| Sony a7 | ILCE-7 | 🔜 Planned | Full frame |
-| Sony a7R | ILCE-7R | 🔜 Planned | Full frame |
-| Sony a7S | ILCE-7S | 🔜 Planned | Full frame |
-| Sony a7 II | ILCE-7M2 | 🔜 Planned | Full frame |
-| Sony a7R II | ILCE-7RM2 | 🔜 Planned | Full frame |
-| Sony a7S II | ILCE-7SM2 | 🔜 Planned | Full frame |
-| Sony RX100 III | DSC-RX100M3 | 🔜 Planned | Compact |
-| Sony RX100 IV | DSC-RX100M4 | 🔜 Planned | Compact |
-| Sony RX100 V | DSC-RX100M5 | 🔜 Planned | Compact (not the RX100 VA) |
-| Sony RX10 II | DSC-RX10M2 | 🔜 Planned | Bridge |
-| Sony RX10 III | DSC-RX10M3 | 🔜 Planned | Bridge |
-| Sony RX1R II | DSC-RX1RM2 | 🔜 Planned | Full frame compact |
-| Sony HX60, HX90, HX400, WX500 | DSC-… | 🔜 Planned | Shoots JPEG only, no RAW |
-| Sony NEX-5R, NEX-5T, NEX-6 | NEX-… | 🔜 Planned | Older app system, needs more checks |
-| Sony QX1 | ILCE-QX1 | 🔜 Planned | No screen of its own |
+M-Film was made on the a5000, and the a6000 has been tried on a real camera too. Every beta camera has its own
+colour and buttons. The files are the same app with your camera's name on it, so you can tell them apart. One
+file works on every firmware. The HX and WX zooms shoot no RAW: the darkroom develops their JPEGs instead.
 
 **Can't run it** ❌: cameras without PlayMemories Camera Apps, or with locked firmware: a6400, a6600,
 a7 III, a7R III, a7R IV, a7C, a9, a9 II, ZV-1, ZV-E10, RX100 VA, RX10 IV, NEX-7, NEX-5N, RX100 and RX100 II,
-RX1 and RX1R, SLT and A-mount bodies.
+RX1 and RX1R, SLT and A-mount bodies. The QX1 can install it (**Install anyway**) but has no screen of its own.
 
 Source for which cameras install apps: [OpenMemories](https://openmemories.readthedocs.io/devices.html).
 
 ### Help test the beta
 
-Have an a5100, a6000, a6300 or a6500? Try it with the [test guide](docs/group1-test-th.md) (in Thai, about 15 minutes) and send back the `MFILM\MFILM.LOG` file from the card. That's how a camera moves to ✅.
+Have a beta camera? Try it with the [test guide](docs/group1-test-th.md) (in Thai, about 15 minutes) and send back the `MFILM\MFILM.LOG` file from the card. That's how a camera moves to ✅.
 [Open an issue](../../issues/new) with what worked and what didn't.
 
 ---

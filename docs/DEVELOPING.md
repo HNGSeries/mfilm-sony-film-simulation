@@ -57,9 +57,11 @@ The signing key is a local key created on first build in `%USERPROFILE%\.mfilm-s
 
 - Only ARW2 (compressed) is decoded. Uncompressed ARW and lossless (ARW 4/5) from newer bodies are not:
   if a body's menu offers a RAW file type, keep it on "Compressed".
-- Colour matrices: ILCE-5000/5100/6000 and ILCE-6300/6500 (LibRaw). Other bodies fall back to identity colour.
-- The app draws for the 16:9 LCD. On the a6000/a6300/a6500 viewfinder the picture may look narrower; use the LCD
-  until this is checked on a real body.
+- Colour matrices (LibRaw colordata): ILCE-5000/5100/6000, 6300/6500, a7 and a7 II families, RX100 III-V, RX10 II-III,
+  RX1R II, NEX-5R/5T/6. Other bodies fall back to identity colour. HX/WX bodies shoot JPEG only: the darkroom
+  develops the JPEG (FilmDeveloper.developJpeg, sRGB to linear ^0.72).
+- The app draws for the 16:9 LCD; DisplayWatch squeezes it to fit any other display (the 4:3 EVF of the a6000 class,
+  checked on an a6000 in #285).
 - White level uses the camera tag (15360 on the a5000); LibRaw uses 16383. To be decided with real shots.
 - Bayer handling assumes an RGGB pattern with an even crop origin.
 
