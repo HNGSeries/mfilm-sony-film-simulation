@@ -145,6 +145,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     private boolean pictureCalledSinceS2;
     private String storageFmt = "rawjpeg";
     private String driveMode;
+    /** The camera's own drive mode while M-Film holds it at single; null when nothing to put back. */
+    private String driveRestore;
     private String initialColorState;
 
     SonyCameraController(SurfaceView surfaceView, AppLogger log, Listener listener) {
@@ -214,6 +216,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         logAllParams();
         driveMode = readDriveMode();
         log.info("camera drive-mode at open: " + (driveMode != null ? driveMode : "unreadable"));
+        forceSingleDrive();
         snapshotExposure();
         startPreviewIfReady();
         if (listener != null) listener.onCameraReady(false, storageFmt);
@@ -1161,6 +1164,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
                 }
             }
             restoreExposure(reason);
+            restoreDrive(reason);
             String endState = readColorState();
             if (initialColorState != null && !initialColorState.equals(endState)) {
                 log.info("WARN settings changed (" + reason + "): start=" + initialColorState + " end=" + endState);
@@ -1233,7 +1237,62 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         return driveMode;
     }
 
-    /** ParametersModifier.getDriveMode() (DRIVE_MODE_SINGLE / BURST / SPEED_PRIOR_BURST / BRACKET); read only. */
+    /**
+     * A film camera takes one frame a press, so while M-Film has the camera it shoots in single drive.
+     * In continuous drive one press made up to 15 files on the a6000 (#285), and on the a5100 (fw 3.10,
+     * Sony #11) the screen went black, the camera grew hot and the app was closed before the burst was
+     * written. The camera's own drive mode is put back in {@link #release}. When the camera refuses, the
+     * drive alert and the burst wait of #285 still guard the roll.
+     */
+    private void forceSingleDrive() {
+        driveRestore = null;
+        if (driveMode == null || "single".equalsIgnoreCase(driveMode)) return;
+        try {
+            Camera.Parameters p = emptyParams();
+            if (p == null) return;
+            Object mod = modifier(p);
+            if (mod == null) return;
+            mod.getClass().getMethod("setDriveMode", String.class).invoke(mod, "single");
+            if (!commit(p, "drive-mode=single (camera had " + driveMode + ")")) return;
+            String now = readDriveMode();
+            log.info("drive-mode now " + now + " (M-Film shoots one frame a press; " + driveMode
+                    + " comes back when the app closes)");
+            if (now != null && "single".equalsIgnoreCase(now)) {
+                driveRestore = driveMode;
+                driveMode = now;
+            }
+        } catch (Throwable t) {
+            log.info("WARN drive-mode single refused: " + t);
+        }
+    }
+
+    private void restoreDrive(String reason) {
+        String back = driveRestore;
+        driveRestore = null;
+        if (back == null || cam == null) return;
+        try {
+            Camera.Parameters p = emptyParams();
+            Object mod = p != null ? modifier(p) : null;
+            if (mod == null) return;
+            mod.getClass().getMethod("setDriveMode", String.class).invoke(mod, back);
+            commit(p, null);
+            log.info("drive-mode restored (" + reason + "): " + readDriveMode() + " (wanted " + back + ")");
+        } catch (Throwable t) {
+            log.info("WARN drive-mode restore failed: " + t);
+        }
+    }
+
+    private Object modifier(Camera.Parameters p) {
+        if (camEx == null) return null;
+        try {
+            Method cm = findSingleArgMethod(camEx.getClass(), "createParametersModifier");
+            return cm != null ? cm.invoke(camEx, p) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** ParametersModifier.getDriveMode() (DRIVE_MODE_SINGLE / BURST / SPEED_PRIOR_BURST / BRACKET). */
     private String readDriveMode() {
         if (camEx == null || cam == null) return null;
         try {
