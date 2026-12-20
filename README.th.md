@@ -14,7 +14,7 @@
 [![ลองในเบราว์เซอร์](https://img.shields.io/badge/%E0%B8%A5%E0%B8%AD%E0%B8%87%E0%B9%83%E0%B8%99%E0%B9%80%E0%B8%9A%E0%B8%A3%E0%B8%B2%E0%B8%A7%E0%B9%8C%E0%B9%80%E0%B8%8B%E0%B8%AD%E0%B8%A3%E0%B9%8C-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.3](https://img.shields.io/badge/version-0.1.3-3b352f)](../../releases)
+[![Version 0.1.0 Full](https://img.shields.io/badge/version-0.1.0%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
 [![Cameras](https://img.shields.io/badge/cameras-1%20ready%20%C2%B7%204%20beta-3b352f)](#กล้องที่รองรับ)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#ฟิล์ม-79-แบบ)
@@ -172,7 +172,7 @@ a9, a9 II, ZV-1, ZV-E10, RX100 VA, RX10 IV, NEX-7, NEX-5N, RX100 และ RX100
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.3.apk
+pmca-console install -f mfilm-a5000-0.1.0.apk
 ```
 
 ### ก่อนถ่าย
