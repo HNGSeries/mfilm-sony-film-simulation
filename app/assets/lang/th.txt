@@ -1,0 +1,1042 @@
+# M-Film Sony: ไทย (Thai, th).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+ล้างม้วนที่ถ่ายจบแล้วให้เป็นรูป ในกล้องนี้เลย
+
+Every finished roll is developed
+ล้างครบทุกม้วนแล้ว
+
+1 roll to develop
+มี 1 ม้วนรอล้าง
+
+{0} rolls to develop
+มี {0} ม้วนรอล้าง
+
+IN THE CAMERA
+อยู่ในกล้อง
+
+{0} of {1} frames shot
+ถ่ายแล้ว {0} จาก {1} เฟรม
+
+Nothing is shot on Roll {0} yet
+ม้วน {0} ยังไม่ได้ถ่ายเลย
+
+ENTER rewinds Roll {0} so it can be developed
+กด ENTER เพื่อกรอม้วน {0} กลับ แล้วจึงล้างได้
+
+1 frame
+1 เฟรม
+
+{0} frames
+{0} เฟรม
+
+NO RAW
+ไม่มี RAW
+
+TO DEVELOP
+รอล้าง
+
+{0}/{1} PRINTS
+{0}/{1} รูป
+
+DEVELOPED
+ล้างแล้ว
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+ล้างม้วน {0} ใหม่ แทนรูปเดิม {1} รูป? กด MOVIE อีกครั้ง
+
+No prints of Roll {0} yet: ENTER develops it
+ม้วน {0} ยังไม่มีรูป: กด ENTER เพื่อล้าง
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+กรอม้วน {0} กลับตอนนี้ ทั้งที่ถ่ายไป {1} จาก {2} เฟรม? กด ENTER อีกครั้ง
+
+Rewinding Roll {0}...
+กำลังกรอม้วน {0} กลับ...
+
+The roll cannot be rewound just now: try again in a moment
+ยังกรอฟิล์มกลับตอนนี้ไม่ได้: ลองใหม่อีกสักครู่
+
+The roll could not be rewound: try again in a moment
+กรอฟิล์มกลับไม่สำเร็จ: ลองใหม่อีกสักครู่
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+ม้วน {0} ถ่ายเป็น JPEG อย่างเดียว: ไม่มี RAW ให้ล้าง
+
+The card is almost full: free {0} MB to develop a roll
+การ์ดใกล้เต็ม: ต้องมีที่ว่าง {0} MB จึงจะล้างได้
+
+The battery is too low to develop a roll
+แบตเตอรี่เหลือน้อยเกินไปสำหรับล้างฟิล์ม
+
+DEVELOPING ROLL {0}
+กำลังล้างม้วน {0}
+
+Roll {0}
+ม้วน {0}
+
+Mixing the chemistry
+กำลังผสมน้ำยา
+
+No colour table for this film in the app
+ไม่มีตารางสีของฟิล์มนี้ในแอป
+
+This film has no darkroom recipe
+ฟิล์มนี้ยังไม่มีสูตรล้าง
+
+Cannot make {0} on the card
+สร้าง {0} บนการ์ดไม่ได้
+
+The card is full
+การ์ดเต็ม
+
+Frame {0} of {1}
+เฟรม {0} จาก {1}
+
+Reading the negative
+กำลังอ่านเนกาทีฟ
+
+In the developer
+แช่น้ำยาล้าง
+
+Fixed and washed
+ฟิกซ์และล้างน้ำแล้ว
+
+Stopped
+หยุดแล้ว
+
+{0} of {1} prints are on the card
+มีรูปบนการ์ดแล้ว {0} จาก {1} รูป
+
+{0} of {1} prints so far · develop the roll again for the rest
+ได้ {0} จาก {1} รูป · ล้างม้วนนี้อีกครั้งเพื่อทำที่เหลือ
+
+1 print
+1 รูป
+
+{0} prints
+{0} รูป
+
+In {0} on the card
+อยู่ใน {0} บนการ์ด
+
+{0} failed (see MFILM.LOG)
+ล้มเหลว {0} รูป (ดู MFILM.LOG)
+
+about a minute left
+เหลือราว 1 นาที
+
+about {0} min left
+เหลือราว {0} นาที
+
+WARN: {0}
+คำเตือน: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+ถ่ายต่อม้วน {0} ({1}/{2})
+
+UNTESTED CAMERA {0}
+กล้องรุ่นนี้ยังไม่ได้ทดสอบ: {0}
+
+CHECKING LAST SHOT
+กำลังตรวจเฟรมล่าสุด
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+การถ่ายถูกขัดจังหวะ - บันทึกเฟรมไม่ได้: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+การถ่ายถูกขัดจังหวะ - ตรวจเฟรมล่าสุด
+
+WAIT: SAVING FRAME TO CARD
+รอสักครู่: กำลังบันทึกลงการ์ด
+
+Pick a film on another shelf first
+เลือกฟิล์มจากชั้นอื่นก่อน
+
+Favorites are full ({0}): unstar one first
+รายการโปรดเต็มแล้ว ({0}): เอาดาวออกหนึ่งตัวก่อน
+
+{0} starred ({1} of {2})
+ติดดาว {0} แล้ว ({1} จาก {2})
+
+{0} unstarred
+เอาดาว {0} ออกแล้ว
+
+CARD LOW (<100 MB): CANNOT START ROLL
+การ์ดเหลือน้อย (<100 MB): เริ่มม้วนใหม่ไม่ได้
+
+Card low (<100 MB): cannot start a roll
+การ์ดเหลือน้อย (<100 MB): เริ่มม้วนใหม่ไม่ได้
+
+{0} exposures
+{0} เฟรม
+
+LOADED ROLL {0}
+ใส่ม้วน {0} แล้ว
+
+ROLL WRITE FAILED: {0}
+เขียนข้อมูลม้วนไม่สำเร็จ: {0}
+
+ROLL LOAD ERROR: {0}
+เปิดม้วนผิดพลาด: {0}
+
+REWOUND ROLL {0}
+กรอม้วน {0} กลับแล้ว
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+กรอม้วน {0} กลับแล้ว ({1} เฟรม) - พร้อมเข้าห้องมืด
+
+REWIND FAILED: {0}
+กรอกลับไม่สำเร็จ: {0}
+
+REWIND ERROR: {0}
+กรอกลับผิดพลาด: {0}
+
+VIEWFINDER: {0}
+ช่องมองภาพ: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+โหมดสาธิตควบคุมกล้องไม่ได้
+
+CAMERA NOT READY
+กล้องยังไม่พร้อม
+
+MODE CHANGE FAILED
+เปลี่ยนโหมดไม่สำเร็จ
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO ล็อกตามฟิล์ม (ตั้งค่า > ISO ฟิล์ม)
+
+CHECKING LAST SHOT - WAIT
+กำลังตรวจเฟรมล่าสุด - รอสักครู่
+
+ROLL COMPLETE - PRESS ENTER
+ถ่ายครบม้วนแล้ว - กด ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+การ์ดเหลือน้อย (<100 MB) - ถ่ายไม่ได้
+
+PREPARING CARD - TRY AGAIN
+กำลังเตรียมการ์ด - ลองอีกครั้ง
+
+CAPTURE FAILED
+ถ่ายไม่สำเร็จ
+
+SAVED {0}
+บันทึก {0} แล้ว
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+ถ่ายครบม้วนแล้ว ({0}/{1}) - กด ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+ยังไม่ได้ตั้งนาฬิกากล้อง - ตรวจวันที่/เวลา
+
+JPEG ONLY! SET RAW+JPG
+JPEG อย่างเดียว! ตั้งเป็น RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+เขียนบันทึกม้วนไม่สำเร็จ: {0}
+
+ROLL LOG ERROR: {0}
+บันทึกม้วนผิดพลาด: {0}
+
+JPEG ONLY!
+JPEG อย่างเดียว!
+
+END OF ROLL
+หมดม้วน
+
+End of roll · rewind to load
+หมดม้วน · กรอกลับเพื่อใส่ม้วนใหม่
+
+{0} shot · {1} left
+ถ่ายแล้ว {0} · เหลือ {1}
+
+Finish Roll {0}
+ปิดม้วน {0}
+
+{0} of {1} · rewind to load next
+{0} จาก {1} · กรอกลับเพื่อใส่ม้วนถัดไป
+
+{0} of {1}
+{0} จาก {1}
+
+{0} left · last frames · rewind roll
+เหลือ {0} · เฟรมล่าสุด · กรอฟิล์มกลับ
+
+Roll {0} is finished
+ม้วน {0} ถ่ายครบแล้ว
+
+Rewind Roll {0}?
+กรอม้วน {0} กลับ?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+ปิดไฟล์ {0} เพื่อส่งเข้าห้องมืด รูปใน DCIM ยังอยู่เหมือนเดิม
+
+Rewind & Load
+กรอกลับแล้วใส่ฟิล์ม
+
+Rewind & New Roll
+กรอกลับแล้วเริ่มม้วนใหม่
+
+Load film
+ใส่ฟิล์ม
+
+Choose a stock and start shooting
+เลือกฟิล์มแล้วเริ่มถ่ายได้เลย
+
+No favorites yet
+ยังไม่มีรายการโปรด
+
+No films
+ไม่มีฟิล์ม
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+กด DOWN ไปชั้นอื่น แล้วกด MOVIE เพื่อติดดาวฟิล์ม (ได้ 5 ตัว)
+
+{0} viewfinder · Camera status
+ช่องมองภาพ {0} · สถานะกล้อง
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+กาแฟและโซเชียล
+
+SAVING... DO NOT POWER OFF
+กำลังบันทึก... ห้ามปิดกล้อง
+
+CARD LOW (<100 MB)
+การ์ดเหลือน้อย (<100 MB)
+
+CARD LOW!
+การ์ดเหลือน้อย!
+
+ROLL COMPLETE (ENTER)
+ถ่ายครบม้วน (ENTER)
+
+{0} GB free
+ว่าง {0} GB
+
+{0} MB free
+ว่าง {0} MB
+
+card ?
+การ์ด ?
+
+IN CAMERA
+ในกล้อง
+
+No film
+ไม่มีฟิล์ม
+
+Load a roll to start
+ใส่ฟิล์มเพื่อเริ่ม
+
+Change film
+เปลี่ยนฟิล์ม
+
+Rewinds this roll first
+กรอม้วนนี้กลับก่อน
+
+Darkroom
+ห้องมืด
+
+Develop finished rolls in the camera
+ล้างม้วนที่ถ่ายจบแล้วในกล้อง
+
+Settings
+ตั้งค่า
+
+Exit M-Film
+ออกจาก M-Film
+
+Return to Sony camera
+กลับไปที่กล้อง Sony
+
+PROCESS
+น้ำยา
+
+No roll loaded
+ยังไม่ได้ใส่ฟิล์ม
+
+LAST FRAMES
+เฟรมล่าสุด
+
+No frames yet
+ยังไม่มีเฟรม
+
+Cancel
+ยกเลิก
+
+FRAMES
+เฟรม
+
+M-Film is free.
+M-Film ใช้ฟรี
+
+A coffee keeps it going.
+กาแฟสักแก้วช่วยให้ไปต่อได้
+
+DEMO MODE (NO SONY CAMERA)
+โหมดสาธิต (ไม่มีกล้อง SONY)
+
+Shutter simulates a shot · MENU for Home
+ปุ่มชัตเตอร์จำลองการถ่าย · MENU ไปหน้าหลัก
+
+Select
+เลือก
+
+Open
+เปิด
+
+Rewind
+กรอกลับ
+
+Camera
+กล้อง
+
+Exit
+ออก
+
+Film
+ฟิล์ม
+
+Shelf
+ชั้น
+
+Exp
+เฟรม
+
+Favorite
+ติดดาว
+
+Load
+ใส่ฟิล์ม
+
+Back
+กลับ
+
+Home
+หน้าหลัก
+
+Rewind roll
+กรอฟิล์มกลับ
+
+Change
+เปลี่ยน
+
+ENTER Zoom
+ENTER ซูม
+
+Zoom {0}x
+ซูม {0}x
+
+Bringing up the print...
+กำลังเปิดรูป...
+
+This print cannot be shown
+แสดงรูปนี้ไม่ได้
+
+Not enough memory to show this print
+หน่วยความจำไม่พอแสดงรูปนี้
+
+REWINDING
+กำลังกรอกลับ
+
+Winding the film back into its cartridge
+กำลังกรอฟิล์มกลับเข้ากลัก
+
+Rewound
+กรอกลับแล้ว
+
+Reading the rolls...
+กำลังอ่านรายการม้วน...
+
+No finished rolls yet
+ยังไม่มีม้วนที่ถ่ายจบ
+
+Shoot a roll and rewind it, then develop it here.
+ถ่ายให้จบม้วนแล้วกรอกลับ จากนั้นมาล้างที่นี่
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: ปิดจอ  ·  ปุ่มอื่น: เปิดจอ
+
+The picture comes up here
+รูปจะค่อย ๆ ขึ้นตรงนี้
+
+WANT IT FASTER?
+อยากให้เร็วกว่านี้?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Darkrooms บนคอมพิวเตอร์\nล้างทั้งม้วนได้ในไม่กี่วินาที\nจากการ์ดใบนี้
+
+LOADING
+กำลังใส่ฟิล์ม
+
+FRAME
+เฟรม
+
+Cartridge in
+ใส่กลักฟิล์มแล้ว
+
+Drawing the leader across
+กำลังดึงหัวฟิล์มข้ามไป
+
+Ready for frame 1
+พร้อมถ่ายเฟรมที่ 1
+
+Winding on to the first frame
+กำลังเลื่อนไปเฟรมแรก
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film ใช้ฟรีและเป็นโอเพนซอร์ส ถ้าได้รูป\nที่คุณชอบ สแกนโค้ดนี้ด้วยมือถือได้เลย\nกาแฟทุกแก้วช่วยให้โปรเจกต์ไปต่อได้
+
+FOLLOW M-FILM
+ติดตาม M-FILM
+
+Thank you!
+ขอบคุณมาก!
+
+Loading...
+กำลังโหลด...
+
+Roll
+ม้วน
+
+Develop
+ล้าง
+
+Prints
+ดูรูป
+
+Develop again
+ล้างใหม่
+
+See the prints
+ดูรูป
+
+Stopping after this frame
+จะหยุดหลังเฟรมนี้
+
+Stop after this frame
+หยุดหลังเฟรมนี้
+
+Dim the screen (saves battery)
+หรี่จอ (ประหยัดแบต)
+
+Auto
+อัตโนมัติ
+
+MODE: {0}
+โหมด: {0}
+
+APERTURE: SET ON THE LENS
+รูรับแสง: ปรับที่เลนส์
+
+{0}: NOT SET BY HAND IN {1}
+{0}: ปรับเองไม่ได้ในโหมด {1}
+
+Viewfinder
+ช่องมองภาพ
+
+Focusing screen
+โฟกัสสกรีน
+
+Battery in viewfinder
+แบตในช่องมองภาพ
+
+Shooting mode
+โหมดถ่ายภาพ
+
+Film ISO
+ISO ฟิล์ม
+
+Flash
+แฟลช
+
+Film mode
+โหมดฟิล์ม
+
+Sounds
+เสียง
+
+Print size
+ขนาดรูป
+
+Date stamp
+วันที่บนรูป
+
+Grain
+เกรน
+
+Start screen
+หน้าเริ่มต้น
+
+Boot animation
+แอนิเมชันเปิดแอป
+
+Motion
+การเคลื่อนไหว
+
+Screen colour
+สีหน้าจอ
+
+Second dial
+ปุ่มหมุนที่ 2
+
+Third dial
+ปุ่มหมุนที่ 3
+
+C1 button
+ปุ่ม C1
+
+C2 button
+ปุ่ม C2
+
+C3 button
+ปุ่ม C3
+
+AEL button
+ปุ่ม AEL
+
+Fn button
+ปุ่ม Fn
+
+Language
+ภาษา / Language
+
+Storage quality
+รูปแบบไฟล์
+
+Memory & card
+หน่วยความจำและการ์ด
+
+About
+เกี่ยวกับ
+
+Support M-Film
+สนับสนุน M-Film
+
+Off
+ปิด
+
+On
+เปิด
+
+Classic
+คลาสสิก
+
+Minimal
+มินิมอล
+
+Rangefinder
+เรนจ์ไฟน์เดอร์
+
+Clean
+คลีน
+
+Split image
+สปลิตอิมเมจ
+
+Grid
+ตาราง
+
+Crosshair
+กากบาท
+
+Adjustable
+ปรับได้
+
+Locked
+ล็อก
+
+Basic
+พื้นฐาน
+
+Realistic
+สมจริง
+
+Small
+เล็ก
+
+Medium
+กลาง
+
+12-bit
+12 บิต
+
+16-bit
+16 บิต
+
+24-bit
+24 บิต
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+สิ่งที่ช่องมองภาพแสดงตอนถ่าย\nกด UP (DISP) ก็เปลี่ยนได้
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+วงกลมสปลิตอิมเมจ ตาราง หรือ\nกากบาท เป็นของตกแต่งเท่านั้น
+
+Battery level beside the frame\ncounter while shooting.
+แสดงระดับแบตข้างตัวนับเฟรม\nขณะถ่าย
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S หรือ M ปุ่ม MOVIE\nใช้เปลี่ยนโหมดขณะถ่าย
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+ม้วนใหม่ตั้ง ISO ตามฟิล์ม\nล็อก: เปลี่ยนภายหลังไม่ได้
+
+When the flash is up: fire with every\nframe, or never fire.
+เมื่อยกแฟลชขึ้น: ยิงทุกเฟรม\nหรือไม่ยิงเลย
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+พื้นฐาน: ม้วนที่จบแล้วปิดทันที\nสมจริง: ดูฟิล์มกรอกลับก่อน
+
+Rewinding a roll can be heard.\nOff is silent.
+มีเสียงตอนกรอฟิล์มกลับ\nปิด = เงียบ
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+เล็ก 1364 x 908 กลาง 2728 x 1816\nขนาดกลางใช้เวลาล้างนานสองเท่า
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+วันที่ถ่ายที่มุมของรูปทุกใบ\nกด MOVIE เพื่อล้างม้วนใหม่
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+เกรนฟิล์มบนรูปที่ล้าง\nเข้มเท่าฟิล์มจริงแต่ละตัว
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+กล้อง: เข้าช่องมองภาพทันทีถ้ามี\nฟิล์มอยู่ หน้าหลัก: เข้าเมนู
+
+The M-Film mark when the app\nstarts. Any key skips it.
+โลโก้ M-Film ตอนเปิดแอป\nกดปุ่มใดก็ได้เพื่อข้าม
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+การเลื่อนและเฟดระหว่างหน้า\nปิดแล้วเร็วขึ้นบนกล้องที่ช้า
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+วิธีไล่เฉดสี เลือกแบบที่จอของคุณ\nไม่เห็นเป็นวงหรือแถบ
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+ขณะถ่าย: หมุนค่าที่เลือกอยู่\nค่าเดียวตลอด หรือไม่ทำอะไร
+
+While shooting: select a value for\nthe dials, or a shooting job.
+ขณะถ่าย: เลือกค่าให้ปุ่มหมุน\nหรือสั่งงานถ่ายภาพ
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+ขณะถ่าย: เลือกค่าให้ปุ่มหมุน\nกล้องอาจใช้ปุ่ม Fn เอง
+
+Auto: the language the camera is\nset to. Or choose one here.
+อัตโนมัติ: ตามภาษาที่ตั้งในกล้อง\nหรือเลือกเองที่นี่
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+ตั้งที่ตัวกล้อง M-Film ต้องใช้\nRAW หรือ RAW+JPEG เพื่อล้างฟิล์ม
+
+Java heap in use and free space\non the memory card.
+หน่วยความจำ Java ที่ใช้อยู่\nและที่ว่างบนการ์ด
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film สำหรับกล้อง Sony ฟรีและ\nโอเพนซอร์ส ENTER: กาแฟ โซเชียล
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: โค้ดให้สแกนเลี้ยงกาแฟ\nและช่องทางติดตาม M-Film
+
+Selected value
+ค่าที่เลือกอยู่
+
+Shutter
+ชัตเตอร์
+
+Aperture
+รูรับแสง
+
+ISO
+ISO
+
+Exp. comp
+ชดเชยแสง
+
+Next value
+ค่าถัดไป
+
+Select shutter
+เลือกชัตเตอร์
+
+Select aperture
+เลือกรูรับแสง
+
+Select ISO
+เลือก ISO
+
+Select exp. comp
+เลือกชดเชยแสง
+
+Viewfinder style
+แบบช่องมองภาพ
+
+Open roll
+เปิดหน้าม้วน
+
+MANUAL
+แมนนวล
+
+PROGRAM
+โปรแกรม
+
+FAVORITES
+รายการโปรด
+
+COLOUR
+ฟิล์มสี
+
+SLIDE
+สไลด์
+
+B&W
+ขาวดำ
+
+CINE
+ฟิล์มหนัง
+
+Soft warm skin, gentle highlights
+ผิวอุ่นนุ่ม ไฮไลต์ละมุน
+
+Tungsten cine film, night goes blue
+ฟิล์มหนังทังสเตน กลางคืนออกฟ้า
+
+Punchy colour, ultra fine grain
+สีจัดจ้าน เกรนละเอียดมาก
+
+Golden hour, all day long
+แสงทองทั้งวัน
+
+Green shadows, everyday snaps
+เงาอมเขียว ถ่ายเล่นทุกวัน
+
+Vivid slide film, hard contrast
+สไลด์สีสด คอนทราสต์จัด
+
+Classic B&W, forgiving latitude
+ขาวดำคลาสสิก ยืดหยุ่นแสงดี
+
+Gritty contrast, street classic
+คอนทราสต์ดิบ คลาสสิกสายสตรีท
+
+M-Film's own cine look, cool shadows
+ลุคหนังของ M-Film เอง เงาโทนเย็น
+
+Fine grain, natural skin tones
+เกรนละเอียด สีผิวเป็นธรรมชาติ
+
+Low light portraits, warm grain
+พอร์เทรตแสงน้อย เกรนอุ่น
+
+Natural colour, soft contrast
+สีธรรมชาติ คอนทราสต์นุ่ม
+
+Vivid colour for portraits
+สีสดสำหรับพอร์เทรต
+
+Neutral skin, quiet colour
+ผิวเป็นกลาง สีเรียบ
+
+More colour, same skin tones
+สีมากขึ้น สีผิวเท่าเดิม
+
+Ultra colour, punchy everyday
+สีจัดเต็ม ถ่ายสนุกทุกวัน
+
+Bright consumer colour
+สีสดใสแบบฟิล์มตลาด
+
+Everyday colour, more speed
+สีทุกวัน ไวแสงขึ้น
+
+Crisp colour, cool and clean
+สีคมชัด โทนเย็นสะอาด
+
+Airy pastels, fourth colour layer
+พาสเทลโปร่ง มีชั้นสีที่สี่
+
+Night portraits, soft palette
+พอร์เทรตกลางคืน โทนสีนุ่ม
+
+Natural colour, fine grain
+สีธรรมชาติ เกรนละเอียด
+
+Clean daylight colour
+สีกลางวันสะอาดตา
+
+Fuji greens, everyday snaps
+เขียวแบบ Fuji ถ่ายเล่นทุกวัน
+
+Indoor speed, Fuji colour
+ไวพอในร่ม สีแบบ Fuji
+
+Night snaps, bold grain
+ถ่ายกลางคืน เกรนชัด
+
+Fast all-rounder, cool shadows
+ไวและใช้ได้ทุกงาน เงาโทนเย็น
+
+Warm reds, holiday colour
+แดงอุ่น สีวันหยุด
+
+Saturated, punchy Agfa colour
+สีอิ่มจัดจ้านแบบ Agfa
+
+Shot through the back: red-orange
+ถ่ายผ่านด้านหลังฟิล์ม: แดงส้ม
+
+Rich colour, softer than the 50
+สีเข้มข้น นุ่มกว่าตัว 50
+
+Neutral slide, balanced colour
+สไลด์เป็นกลาง สีสมดุล
+
+Fast slide, clean colour
+สไลด์ไวแสง สีสะอาด
+
+Fast slide, finer grain
+สไลด์ไวแสง เกรนละเอียดกว่า
+
+Soft slide film for skin
+สไลด์โทนนุ่มสำหรับผิว
+
+Bright consumer slide
+สไลด์สีสดแบบฟิล์มตลาด
+
+Legendary fine grain, deep reds
+เกรนละเอียดระดับตำนาน แดงลึก
+
+Magazine colour of the 70s
+สีนิตยสารยุค 70
+
+Faster Kodachrome, warm grain
+Kodachrome ที่ไวขึ้น เกรนอุ่น
+
+Warm, gentle Ektachrome
+Ektachrome อุ่นและนุ่ม
+
+Very saturated Ektachrome
+Ektachrome สีอิ่มมาก
+
+Everyday Kodak slide
+สไลด์ Kodak ใช้ทุกวัน
+
+Fast Kodak slide, more grain
+สไลด์ Kodak ไวแสง เกรนมากขึ้น
+
+Extra saturated Kodak slide
+สไลด์ Kodak สีอิ่มพิเศษ
+
+Cool, crisp Agfa slide
+สไลด์ Agfa โทนเย็นคม
+
+Slide in C-41: wild contrast
+สไลด์ล้างแบบ C-41: คอนทราสต์แรงจัด
+
+Cross-processed, yellow highlights
+ครอสโปรเซส ไฮไลต์เหลือง
+
+Cross-process blues and yellows
+ครอสโปรเซส ฟ้าและเหลือง
+
+Ultra fine grain, smooth tones
+เกรนละเอียดมาก โทนเนียน
+
+Sharp, modern B&W
+ขาวดำคมแบบสมัยใหม่
+
+Push-ready, grainy nights
+พร้อมพุช กลางคืนเกรนแตก
+
+Chromogenic B&W, smooth grain
+ขาวดำโครโมเจนิก เกรนเนียน
+
+Infrared impression, white leaves
+ลุคอินฟราเรด ใบไม้ขาว
+
+Fine, sharp modern B&W
+ขาวดำสมัยใหม่ ละเอียดและคม
+
+Smooth grain at 400
+เกรนเนียนที่ ISO 400
+
+Pushes into the dark
+พุชได้ถึงในที่มืด
+
+Classic medium speed B&W
+ขาวดำคลาสสิก ความไวปานกลาง
+
+Slow, super fine grain
+ความไวต่ำ เกรนละเอียดสุด ๆ
+
+Fast classic Ilford
+Ilford คลาสสิกไวแสง
+
+C-41 B&W, smooth tones
+ขาวดำล้าง C-41 โทนเนียน
+
+Fine grain, deep blacks
+เกรนละเอียด ดำลึก
+
+Fast and contrasty B&W
+ขาวดำไวแสง คอนทราสต์จัด
+
+Very fine, slow Agfa B&W
+ขาวดำ Agfa ความไวต่ำ ละเอียดมาก
+
+Classic Agfa B&W
+ขาวดำ Agfa คลาสสิก
+
+Extended red, dark skies
+ไวแสงแดงเพิ่ม ท้องฟ้าเข้ม
+
+Soft tonal B&W
+ขาวดำโทนนุ่ม
+
+Orthochromatic: reds go dark
+ออร์โธโครมาติก: สีแดงออกมืด
+
+Infrared impression, bright leaves
+ลุคอินฟราเรด ใบไม้สว่าง
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 ถ่ายที่ 1600 พุช 1 สต็อป
+
+Portra 800 at 3200, pushed two stops
+Portra 800 ที่ 3200 พุช 2 สต็อป
+
+Warm everyday Kodak, bright colour
+Kodak อุ่น ๆ ใช้ทุกวัน สีสดใส
+
+Fuji's cheap and cheerful daylight film
+ฟิล์มกลางวันราคาเบา ๆ ของ Fuji
+
+Fuji all-rounder, cool greens
+Fuji ใช้ได้ทุกงาน เขียวโทนเย็น
+
+Clean modern slide, neutral colour
+สไลด์สมัยใหม่สะอาด สีเป็นกลาง
+
+Cine daylight, finest grain
+ฟิล์มหนังเดย์ไลต์ เกรนละเอียดที่สุด
+
+Cine tungsten, night goes blue
+ฟิล์มหนังทังสเตน กลางคืนออกฟ้า
+
+Cine daylight, soft movie colour
+ฟิล์มหนังเดย์ไลต์ สีนุ่มแบบหนัง
+
+Cine night film, tungsten blue
+ฟิล์มหนังกลางคืน ฟ้าทังสเตน
+
+Kodak's new cine daylight stock
+ฟิล์มหนังเดย์ไลต์ตัวใหม่ของ Kodak
+
+Buy the developer a coffee
+เลี้ยงกาแฟผู้พัฒนา

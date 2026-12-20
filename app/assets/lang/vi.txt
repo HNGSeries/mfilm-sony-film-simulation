@@ -1,0 +1,1042 @@
+# M-Film Sony: Tiếng Việt (Vietnamese, vi).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Tráng cuộn phim đã chụp xong thành ảnh, ngay trong máy
+
+Every finished roll is developed
+Mọi cuộn đã chụp xong đều đã tráng
+
+1 roll to develop
+1 cuộn chờ tráng
+
+{0} rolls to develop
+{0} cuộn chờ tráng
+
+IN THE CAMERA
+TRONG MÁY
+
+{0} of {1} frames shot
+Đã chụp {0}/{1} kiểu
+
+Nothing is shot on Roll {0} yet
+Cuộn {0} chưa chụp kiểu nào
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER tua lại cuộn {0} để có thể tráng
+
+1 frame
+1 kiểu
+
+{0} frames
+{0} kiểu
+
+NO RAW
+KHÔNG CÓ RAW
+
+TO DEVELOP
+CHỜ TRÁNG
+
+{0}/{1} PRINTS
+{0}/{1} ẢNH
+
+DEVELOPED
+ĐÃ TRÁNG
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Tráng lại cuộn {0} và thay {1} ảnh cũ? Nhấn MOVIE lần nữa
+
+No prints of Roll {0} yet: ENTER develops it
+Cuộn {0} chưa có ảnh: ENTER để tráng
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Tua lại cuộn {0} ngay, khi mới chụp {1}/{2} kiểu? Nhấn ENTER lần nữa
+
+Rewinding Roll {0}...
+Đang tua lại cuộn {0}...
+
+The roll cannot be rewound just now: try again in a moment
+Chưa thể tua lại cuộn lúc này: thử lại sau giây lát
+
+The roll could not be rewound: try again in a moment
+Không tua lại được cuộn: thử lại sau giây lát
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+Cuộn {0} chỉ chụp JPEG: không có RAW để tráng
+
+The card is almost full: free {0} MB to develop a roll
+Thẻ sắp đầy: giải phóng {0} MB để tráng phim
+
+The battery is too low to develop a roll
+Pin quá yếu để tráng một cuộn
+
+DEVELOPING ROLL {0}
+ĐANG TRÁNG CUỘN {0}
+
+Roll {0}
+Cuộn {0}
+
+Mixing the chemistry
+Đang pha thuốc
+
+No colour table for this film in the app
+Ứng dụng không có bảng màu cho phim này
+
+This film has no darkroom recipe
+Phim này không có công thức phòng tối
+
+Cannot make {0} on the card
+Không tạo được {0} trên thẻ
+
+The card is full
+Thẻ đã đầy
+
+Frame {0} of {1}
+Kiểu {0}/{1}
+
+Reading the negative
+Đang đọc âm bản
+
+In the developer
+Trong thuốc hiện
+
+Fixed and washed
+Đã hãm và rửa
+
+Stopped
+Đã dừng
+
+{0} of {1} prints are on the card
+{0}/{1} ảnh đã có trên thẻ
+
+{0} of {1} prints so far · develop the roll again for the rest
+Mới có {0}/{1} ảnh · tráng lại cuộn để có phần còn lại
+
+1 print
+1 ảnh
+
+{0} prints
+{0} ảnh
+
+In {0} on the card
+Trong {0} trên thẻ
+
+{0} failed (see MFILM.LOG)
+{0} kiểu lỗi (xem MFILM.LOG)
+
+about a minute left
+còn khoảng một phút
+
+about {0} min left
+còn khoảng {0} phút
+
+WARN: {0}
+CẢNH BÁO: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+CHỤP TIẾP CUỘN {0} ({1}/{2})
+
+UNTESTED CAMERA {0}
+MÁY CHƯA ĐƯỢC THỬ {0}
+
+CHECKING LAST SHOT
+ĐANG KIỂM TRA KIỂU VỪA CHỤP
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+CHỤP BỊ GIÁN ĐOẠN - KHÔNG LƯU ĐƯỢC KIỂU: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+CHỤP BỊ GIÁN ĐOẠN - KIỂM TRA KIỂU CUỐI
+
+WAIT: SAVING FRAME TO CARD
+CHỜ: ĐANG LƯU KIỂU VÀO THẺ
+
+Pick a film on another shelf first
+Hãy chọn phim ở kệ khác trước
+
+Favorites are full ({0}): unstar one first
+Mục yêu thích đã đầy ({0}): bỏ bớt một phim trước
+
+{0} starred ({1} of {2})
+Đã thích {0} ({1}/{2})
+
+{0} unstarred
+Đã bỏ thích {0}
+
+CARD LOW (<100 MB): CANNOT START ROLL
+THẺ SẮP ĐẦY (<100 MB): KHÔNG THỂ BẮT ĐẦU CUỘN
+
+Card low (<100 MB): cannot start a roll
+Thẻ sắp đầy (<100 MB): không thể bắt đầu cuộn mới
+
+{0} exposures
+{0} kiểu
+
+LOADED ROLL {0}
+ĐÃ LẮP CUỘN {0}
+
+ROLL WRITE FAILED: {0}
+GHI CUỘN THẤT BẠI: {0}
+
+ROLL LOAD ERROR: {0}
+LỖI LẮP CUỘN: {0}
+
+REWOUND ROLL {0}
+ĐÃ TUA LẠI CUỘN {0}
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+ĐÃ TUA LẠI CUỘN {0} ({1} KIỂU) - SẴN SÀNG VÀO PHÒNG TỐI
+
+REWIND FAILED: {0}
+TUA LẠI THẤT BẠI: {0}
+
+REWIND ERROR: {0}
+LỖI TUA LẠI: {0}
+
+VIEWFINDER: {0}
+KHUNG NGẮM: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+CHẾ ĐỘ DEMO KHÔNG ĐIỀU KHIỂN MÁY ẢNH
+
+CAMERA NOT READY
+MÁY ẢNH CHƯA SẴN SÀNG
+
+MODE CHANGE FAILED
+ĐỔI CHẾ ĐỘ THẤT BẠI
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO ĐÃ KHÓA THEO PHIM (CÀI ĐẶT > ISO PHIM)
+
+CHECKING LAST SHOT - WAIT
+ĐANG KIỂM TRA KIỂU VỪA CHỤP - CHỜ
+
+ROLL COMPLETE - PRESS ENTER
+HẾT CUỘN - NHẤN ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+THẺ SẮP ĐẦY (<100 MB) - KHÔNG THỂ CHỤP
+
+PREPARING CARD - TRY AGAIN
+ĐANG CHUẨN BỊ THẺ - THỬ LẠI
+
+CAPTURE FAILED
+CHỤP THẤT BẠI
+
+SAVED {0}
+ĐÃ LƯU {0}
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+HẾT CUỘN ({0}/{1}) - NHẤN ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+CHƯA CHỈNH ĐỒNG HỒ MÁY - KIỂM TRA NGÀY/GIỜ
+
+JPEG ONLY! SET RAW+JPG
+CHỈ CÓ JPEG! HÃY CHỌN RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+GHI NHẬT KÝ CUỘN THẤT BẠI: {0}
+
+ROLL LOG ERROR: {0}
+LỖI NHẬT KÝ CUỘN: {0}
+
+JPEG ONLY!
+CHỈ CÓ JPEG!
+
+END OF ROLL
+HẾT CUỘN
+
+End of roll · rewind to load
+Hết cuộn · tua lại để lắp phim
+
+{0} shot · {1} left
+Đã chụp {0} · còn {1}
+
+Finish Roll {0}
+Kết thúc cuộn {0}
+
+{0} of {1} · rewind to load next
+{0}/{1} · tua lại để lắp cuộn kế
+
+{0} of {1}
+{0}/{1}
+
+{0} left · last frames · rewind roll
+Còn {0} · những kiểu cuối · tua lại cuộn
+
+Roll {0} is finished
+Cuộn {0} đã chụp hết
+
+Rewind Roll {0}?
+Tua lại cuộn {0}?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+Đóng {0} để đưa vào phòng tối. Ảnh trong DCIM vẫn giữ nguyên.
+
+Rewind & Load
+Tua lại và lắp phim
+
+Rewind & New Roll
+Tua lại và cuộn mới
+
+Load film
+Lắp phim
+
+Choose a stock and start shooting
+Chọn một loại phim và bắt đầu chụp
+
+No favorites yet
+Chưa có phim yêu thích
+
+No films
+Không có phim
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN để sang kệ khác, rồi MOVIE để thích một phim (tối đa 5)
+
+{0} viewfinder · Camera status
+Khung ngắm {0} · Trạng thái máy
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Cà phê & mạng XH
+
+SAVING... DO NOT POWER OFF
+ĐANG LƯU... ĐỪNG TẮT MÁY
+
+CARD LOW (<100 MB)
+THẺ SẮP ĐẦY (<100 MB)
+
+CARD LOW!
+THẺ SẮP ĐẦY!
+
+ROLL COMPLETE (ENTER)
+HẾT CUỘN (ENTER)
+
+{0} GB free
+Còn trống {0} GB
+
+{0} MB free
+Còn trống {0} MB
+
+card ?
+thẻ ?
+
+IN CAMERA
+TRONG MÁY
+
+No film
+Chưa có phim
+
+Load a roll to start
+Lắp một cuộn để bắt đầu
+
+Change film
+Đổi phim
+
+Rewinds this roll first
+Sẽ tua lại cuộn này trước
+
+Darkroom
+Phòng tối
+
+Develop finished rolls in the camera
+Tráng các cuộn đã chụp xong ngay trong máy
+
+Settings
+Cài đặt
+
+Exit M-Film
+Thoát M-Film
+
+Return to Sony camera
+Trở về máy ảnh Sony
+
+PROCESS
+QUY TRÌNH
+
+No roll loaded
+Chưa lắp cuộn nào
+
+LAST FRAMES
+NHỮNG KIỂU CUỐI
+
+No frames yet
+Chưa có kiểu nào
+
+Cancel
+Hủy
+
+FRAMES
+KIỂU
+
+M-Film is free.
+M-Film miễn phí.
+
+A coffee keeps it going.
+Một ly cà phê giúp nó đi tiếp.
+
+DEMO MODE (NO SONY CAMERA)
+CHẾ ĐỘ DEMO (KHÔNG CÓ MÁY SONY)
+
+Shutter simulates a shot · MENU for Home
+Nút chụp giả lập một kiểu · MENU về Trang chính
+
+Select
+Chọn
+
+Open
+Mở
+
+Rewind
+Tua lại
+
+Camera
+Máy ảnh
+
+Exit
+Thoát
+
+Film
+Phim
+
+Shelf
+Kệ
+
+Exp
+Số kiểu
+
+Favorite
+Yêu thích
+
+Load
+Lắp
+
+Back
+Quay lại
+
+Home
+Trang chính
+
+Rewind roll
+Tua lại cuộn
+
+Change
+Đổi
+
+ENTER Zoom
+ENTER Phóng to
+
+Zoom {0}x
+Phóng to {0}x
+
+Bringing up the print...
+Đang mở ảnh...
+
+This print cannot be shown
+Không hiển thị được ảnh này
+
+Not enough memory to show this print
+Không đủ bộ nhớ để hiển thị ảnh này
+
+REWINDING
+ĐANG TUA LẠI
+
+Winding the film back into its cartridge
+Đang cuốn phim trở lại vào hộp
+
+Rewound
+Đã tua lại
+
+Reading the rolls...
+Đang đọc các cuộn...
+
+No finished rolls yet
+Chưa có cuộn nào chụp xong
+
+Shoot a roll and rewind it, then develop it here.
+Chụp hết một cuộn rồi tua lại, sau đó tráng ở đây.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: tắt màn hình  ·  phím khác: bật màn hình
+
+The picture comes up here
+Ảnh sẽ hiện lên ở đây
+
+WANT IT FASTER?
+MUỐN NHANH HƠN?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Darkrooms trên máy tính\ntráng cả cuộn chỉ trong vài giây,\ntừ chính thẻ này.
+
+LOADING
+ĐANG LẮP PHIM
+
+FRAME
+KIỂU
+
+Cartridge in
+Đã đặt hộp phim
+
+Drawing the leader across
+Đang kéo đầu phim qua
+
+Ready for frame 1
+Sẵn sàng cho kiểu 1
+
+Winding on to the first frame
+Đang lên phim tới kiểu đầu tiên
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film miễn phí và mã nguồn mở. Nếu nó cho bạn\nnhững tấm ảnh ưng ý, hãy quét mã bằng điện thoại.\nMỗi ly cà phê đều giúp nó đi tiếp.
+
+FOLLOW M-FILM
+THEO DÕI M-FILM
+
+Thank you!
+Cảm ơn bạn!
+
+Loading...
+Đang tải...
+
+Roll
+Cuộn
+
+Develop
+Tráng
+
+Prints
+Ảnh
+
+Develop again
+Tráng lại
+
+See the prints
+Xem ảnh
+
+Stopping after this frame
+Sẽ dừng sau kiểu này
+
+Stop after this frame
+Dừng sau kiểu này
+
+Dim the screen (saves battery)
+Giảm sáng màn hình (đỡ tốn pin)
+
+Auto
+Tự động
+
+MODE: {0}
+CHẾ ĐỘ: {0}
+
+APERTURE: SET ON THE LENS
+KHẨU ĐỘ: CHỈNH TRÊN ỐNG KÍNH
+
+{0}: NOT SET BY HAND IN {1}
+{0}: KHÔNG CHỈNH TAY ĐƯỢC Ở CHẾ ĐỘ {1}
+
+Viewfinder
+Khung ngắm
+
+Focusing screen
+Màn lấy nét
+
+Battery in viewfinder
+Pin trong khung ngắm
+
+Shooting mode
+Chế độ chụp
+
+Film ISO
+ISO phim
+
+Flash
+Đèn flash
+
+Film mode
+Chế độ phim
+
+Sounds
+Âm thanh
+
+Print size
+Cỡ ảnh
+
+Date stamp
+In ngày
+
+Grain
+Hạt
+
+Start screen
+Màn hình bắt đầu
+
+Boot animation
+Hoạt ảnh khởi động
+
+Motion
+Chuyển động
+
+Screen colour
+Màu màn hình
+
+Second dial
+Vòng xoay thứ hai
+
+Third dial
+Vòng xoay thứ ba
+
+C1 button
+Nút C1
+
+C2 button
+Nút C2
+
+C3 button
+Nút C3
+
+AEL button
+Nút AEL
+
+Fn button
+Nút Fn
+
+Language
+Ngôn ngữ / Language
+
+Storage quality
+Chất lượng lưu
+
+Memory & card
+Bộ nhớ và thẻ
+
+About
+Giới thiệu
+
+Support M-Film
+Ủng hộ M-Film
+
+Off
+Tắt
+
+On
+Bật
+
+Classic
+Cổ điển
+
+Minimal
+Tối giản
+
+Rangefinder
+Rangefinder
+
+Clean
+Trống
+
+Split image
+Ảnh tách đôi
+
+Grid
+Lưới
+
+Crosshair
+Chữ thập
+
+Adjustable
+Chỉnh được
+
+Locked
+Khóa
+
+Basic
+Cơ bản
+
+Realistic
+Như thật
+
+Small
+Nhỏ
+
+Medium
+Vừa
+
+12-bit
+12 bit
+
+16-bit
+16 bit
+
+24-bit
+24 bit
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Những gì khung ngắm hiện khi chụp.\nUP (DISP) cũng đổi được.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Vòng ảnh tách đôi, lưới hoặc\nchữ thập. Chỉ để trang trí.
+
+Battery level beside the frame\ncounter while shooting.
+Mức pin cạnh bộ đếm kiểu\ntrong khi chụp.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S hoặc M. Nút MOVIE\nđổi chế độ trong khi chụp.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Cuộn mới đặt ISO theo phim.\nKhóa: sau đó không đổi được.
+
+When the flash is up: fire with every\nframe, or never fire.
+Khi đèn flash bật lên: nháy ở\nmọi kiểu, hoặc không bao giờ.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Cơ bản: cuộn chụp xong chỉ đóng lại.\nNhư thật: xem nó tua lại trước.
+
+Rewinding a roll can be heard.\nOff is silent.
+Nghe được tiếng tua lại cuộn phim.\nTắt là im lặng.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Nhỏ 1364 x 908, Vừa 2728 x 1816.\nẢnh Vừa mất gấp đôi thời gian.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+Ngày chụp ở góc mỗi tấm ảnh.\nMOVIE để tráng lại cuộn.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Hạt phim trên ảnh phòng tối,\nmạnh đúng như của từng loại phim.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Máy ảnh: vào thẳng khung ngắm khi\nđã lắp cuộn. Trang chính: menu.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Dấu M-Film khi mở ứng dụng.\nPhím nào cũng bỏ qua được.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Trượt và mờ dần giữa các màn hình.\nTắt thì nhanh hơn trên máy chậm.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Cách tạo hạt cho dải chuyển màu.\nChọn kiểu không lộ vòng trên LCD.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+Khi chụp: xoay giá trị đang chọn,\nluôn một giá trị, hoặc không làm gì.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+Khi chụp: chọn một giá trị cho các\nvòng xoay, hoặc một chức năng chụp.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+Khi chụp: chọn giá trị cho các vòng\nxoay. Máy có thể giữ lại nút Fn.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Tự động: theo ngôn ngữ đặt trong\nmáy. Hoặc chọn một ngôn ngữ ở đây.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Do máy ảnh đặt. M-Film cần RAW\nhoặc RAW+JPEG để tráng cuộn phim.
+
+Java heap in use and free space\non the memory card.
+Bộ nhớ Java đang dùng và chỗ\ntrống trên thẻ nhớ.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film cho máy Sony, miễn phí và\nmã nguồn mở. ENTER: cà phê, mạng XH.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: mã để quét mời cà phê,\nvà nơi theo dõi M-Film.
+
+Selected value
+Giá trị đang chọn
+
+Shutter
+Tốc độ
+
+Aperture
+Khẩu độ
+
+ISO
+ISO
+
+Exp. comp
+Bù sáng
+
+Next value
+Giá trị kế tiếp
+
+Select shutter
+Chọn tốc độ
+
+Select aperture
+Chọn khẩu độ
+
+Select ISO
+Chọn ISO
+
+Select exp. comp
+Chọn bù sáng
+
+Viewfinder style
+Kiểu khung ngắm
+
+Open roll
+Mở cuộn
+
+MANUAL
+THỦ CÔNG
+
+PROGRAM
+CHƯƠNG TRÌNH
+
+FAVORITES
+YÊU THÍCH
+
+COLOUR
+MÀU
+
+SLIDE
+SLIDE
+
+B&W
+ĐEN TRẮNG
+
+CINE
+ĐIỆN ẢNH
+
+Soft warm skin, gentle highlights
+Da mềm và ấm, vùng sáng dịu
+
+Tungsten cine film, night goes blue
+Phim điện ảnh tungsten, đêm ngả xanh
+
+Punchy colour, ultra fine grain
+Màu đậm đà, hạt siêu mịn
+
+Golden hour, all day long
+Giờ vàng suốt cả ngày
+
+Green shadows, everyday snaps
+Bóng tối ngả lục, ảnh đời thường
+
+Vivid slide film, hard contrast
+Phim slide rực rỡ, tương phản gắt
+
+Classic B&W, forgiving latitude
+Đen trắng kinh điển, dễ phơi sáng
+
+Gritty contrast, street classic
+Tương phản gai góc, kinh điển đường phố
+
+M-Film's own cine look, cool shadows
+Chất điện ảnh riêng của M-Film, bóng tối lạnh
+
+Fine grain, natural skin tones
+Hạt mịn, màu da tự nhiên
+
+Low light portraits, warm grain
+Chân dung thiếu sáng, hạt ấm
+
+Natural colour, soft contrast
+Màu tự nhiên, tương phản mềm
+
+Vivid colour for portraits
+Màu rực rỡ cho chân dung
+
+Neutral skin, quiet colour
+Da trung tính, màu trầm lặng
+
+More colour, same skin tones
+Thêm màu, vẫn giữ màu da
+
+Ultra colour, punchy everyday
+Màu cực đậm, nổi bật mỗi ngày
+
+Bright consumer colour
+Màu tươi sáng phổ thông
+
+Everyday colour, more speed
+Màu đời thường, độ nhạy cao hơn
+
+Crisp colour, cool and clean
+Màu trong trẻo, mát và sạch
+
+Airy pastels, fourth colour layer
+Pastel nhẹ nhàng, lớp màu thứ tư
+
+Night portraits, soft palette
+Chân dung đêm, bảng màu dịu
+
+Natural colour, fine grain
+Màu tự nhiên, hạt mịn
+
+Clean daylight colour
+Màu ánh sáng ngày trong sạch
+
+Fuji greens, everyday snaps
+Sắc lục Fuji, ảnh đời thường
+
+Indoor speed, Fuji colour
+Độ nhạy cho trong nhà, màu Fuji
+
+Night snaps, bold grain
+Ảnh đêm, hạt đậm
+
+Fast all-rounder, cool shadows
+Nhanh và đa năng, bóng tối lạnh
+
+Warm reds, holiday colour
+Đỏ ấm, màu kỳ nghỉ
+
+Saturated, punchy Agfa colour
+Màu Agfa bão hòa, đậm đà
+
+Shot through the back: red-orange
+Chụp qua mặt sau: đỏ cam
+
+Rich colour, softer than the 50
+Màu đậm, dịu hơn bản 50
+
+Neutral slide, balanced colour
+Slide trung tính, màu cân bằng
+
+Fast slide, clean colour
+Slide nhanh, màu sạch
+
+Fast slide, finer grain
+Slide nhanh, hạt mịn hơn
+
+Soft slide film for skin
+Slide mềm cho màu da
+
+Bright consumer slide
+Slide tươi sáng phổ thông
+
+Legendary fine grain, deep reds
+Hạt mịn huyền thoại, đỏ sâu
+
+Magazine colour of the 70s
+Màu tạp chí thập niên 70
+
+Faster Kodachrome, warm grain
+Kodachrome nhanh hơn, hạt ấm
+
+Warm, gentle Ektachrome
+Ektachrome ấm áp, dịu dàng
+
+Very saturated Ektachrome
+Ektachrome rất bão hòa
+
+Everyday Kodak slide
+Slide Kodak đời thường
+
+Fast Kodak slide, more grain
+Slide Kodak nhanh, nhiều hạt hơn
+
+Extra saturated Kodak slide
+Slide Kodak siêu bão hòa
+
+Cool, crisp Agfa slide
+Slide Agfa mát, trong trẻo
+
+Slide in C-41: wild contrast
+Slide tráng C-41: tương phản hoang dại
+
+Cross-processed, yellow highlights
+Tráng chéo, vùng sáng ngả vàng
+
+Cross-process blues and yellows
+Xanh và vàng của tráng chéo
+
+Ultra fine grain, smooth tones
+Hạt siêu mịn, tông mượt
+
+Sharp, modern B&W
+Đen trắng hiện đại, sắc nét
+
+Push-ready, grainy nights
+Sẵn sàng đẩy, đêm nhiều hạt
+
+Chromogenic B&W, smooth grain
+Đen trắng chromogenic, hạt mượt
+
+Infrared impression, white leaves
+Dáng hồng ngoại, lá trắng
+
+Fine, sharp modern B&W
+Đen trắng hiện đại, mịn và nét
+
+Smooth grain at 400
+Hạt mượt ở 400
+
+Pushes into the dark
+Đẩy sâu vào bóng tối
+
+Classic medium speed B&W
+Đen trắng kinh điển tốc độ vừa
+
+Slow, super fine grain
+Chậm, hạt siêu mịn
+
+Fast classic Ilford
+Ilford kinh điển tốc độ cao
+
+C-41 B&W, smooth tones
+Đen trắng C-41, tông mượt
+
+Fine grain, deep blacks
+Hạt mịn, đen sâu
+
+Fast and contrasty B&W
+Đen trắng nhanh và tương phản
+
+Very fine, slow Agfa B&W
+Đen trắng Agfa chậm, rất mịn
+
+Classic Agfa B&W
+Đen trắng Agfa kinh điển
+
+Extended red, dark skies
+Nhạy đỏ mở rộng, trời tối sẫm
+
+Soft tonal B&W
+Đen trắng tông mềm
+
+Orthochromatic: reds go dark
+Orthochromatic: màu đỏ thành tối
+
+Infrared impression, bright leaves
+Dáng hồng ngoại, lá sáng
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 chụp ở 1600, đẩy một stop
+
+Portra 800 at 3200, pushed two stops
+Portra 800 ở 3200, đẩy hai stop
+
+Warm everyday Kodak, bright colour
+Kodak ấm áp đời thường, màu tươi
+
+Fuji's cheap and cheerful daylight film
+Phim ánh sáng ngày rẻ mà vui của Fuji
+
+Fuji all-rounder, cool greens
+Fuji đa năng, sắc lục mát
+
+Clean modern slide, neutral colour
+Slide hiện đại sạch sẽ, màu trung tính
+
+Cine daylight, finest grain
+Điện ảnh ánh sáng ngày, hạt mịn nhất
+
+Cine tungsten, night goes blue
+Điện ảnh tungsten, đêm ngả xanh
+
+Cine daylight, soft movie colour
+Điện ảnh ánh sáng ngày, màu phim dịu
+
+Cine night film, tungsten blue
+Phim điện ảnh ban đêm, xanh tungsten
+
+Kodak's new cine daylight stock
+Phim điện ảnh ánh sáng ngày mới của Kodak
+
+Buy the developer a coffee
+Mời nhà phát triển một ly cà phê

@@ -15,11 +15,18 @@ import android.graphics.Bitmap;
 final class Dither {
     private static final int[] BAYER = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
+    /** Set at launch when libmfilmui loaded (and MFILM/JAVAUI.TXT is not on the card): the C loops, same pixels. */
+    static boolean nativeOn;
+
     private Dither() {
     }
 
     /** px: ARGB, w wide, h high; (x0, y0): where px[0] sits, so neighbouring pieces share one pattern. */
     static void to4bit(int[] px, int w, int h, int x0, int y0) {
+        if (nativeOn) {
+            NativeUi.dither4(px, w, h, x0, y0);
+            return;
+        }
         for (int y = 0, i = 0; y < h; y++) {
             int by = ((y + y0) & 3) << 2;
             for (int x = 0; x < w; x++, i++) {
@@ -40,6 +47,24 @@ final class Dither {
                 b = lo * 17;
                 px[i] = (p & 0xff000000) | r << 16 | g << 8 | b;
             }
+        }
+    }
+
+    /** The first n pixels of px (ARGB) faded toward bg by dim (1..255), like a SRC_ATOP blend. */
+    static void dim(int[] px, int n, int dim, int bg) {
+        if (nativeOn) {
+            NativeUi.dim(px, n, dim, bg);
+            return;
+        }
+        int k = 255 - dim;
+        int br = ((bg >> 16) & 0xff) * dim, bgG = ((bg >> 8) & 0xff) * dim, bb = (bg & 0xff) * dim;
+        for (int i = 0; i < n; i++) {
+            int p = px[i];
+            if ((p >>> 24) == 0) continue;
+            int r = (((p >> 16) & 0xff) * k + br + 127) / 255;
+            int g = (((p >> 8) & 0xff) * k + bgG + 127) / 255;
+            int b = ((p & 0xff) * k + bb + 127) / 255;
+            px[i] = (p & 0xff000000) | r << 16 | g << 8 | b;
         }
     }
 
@@ -73,18 +98,7 @@ final class Dither {
         try {
             int[] px = new int[w * h];
             src.getPixels(px, 0, w, 0, 0, w, h);
-            if (dim > 0) {
-                int k = 255 - dim;
-                int br = ((bg >> 16) & 0xff) * dim, bgG = ((bg >> 8) & 0xff) * dim, bb = (bg & 0xff) * dim;
-                for (int i = 0; i < px.length; i++) {
-                    int p = px[i];
-                    if ((p >>> 24) == 0) continue;
-                    int r = (((p >> 16) & 0xff) * k + br + 127) / 255;
-                    int g = (((p >> 8) & 0xff) * k + bgG + 127) / 255;
-                    int b = ((p & 0xff) * k + bb + 127) / 255;
-                    px[i] = (p & 0xff000000) | r << 16 | g << 8 | b;
-                }
-            }
+            if (dim > 0) dim(px, px.length, dim, bg);
             if (to4) to4bit(px, w, h, 0, 0);
             Bitmap out = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888);
             src.recycle();

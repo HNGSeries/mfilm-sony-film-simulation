@@ -1,0 +1,1042 @@
+# M-Film Sony: Türkçe (Turkish, tr).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Biten ruloyu burada, makinede banyo edip baskıya çevirin
+
+Every finished roll is developed
+Biten bütün rulolar banyo edildi
+
+1 roll to develop
+Banyo edilecek 1 rulo
+
+{0} rolls to develop
+Banyo edilecek {0} rulo
+
+IN THE CAMERA
+MAKİNEDE
+
+{0} of {1} frames shot
+{1} karenin {0} tanesi çekildi
+
+Nothing is shot on Roll {0} yet
+Rulo {0} ile henüz hiçbir şey çekilmedi
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER, Rulo {0} banyo edilebilsin diye geri sarar
+
+1 frame
+1 kare
+
+{0} frames
+{0} kare
+
+NO RAW
+RAW YOK
+
+TO DEVELOP
+BANYO BEKLİYOR
+
+{0}/{1} PRINTS
+{0}/{1} BASKI
+
+DEVELOPED
+BANYO EDİLDİ
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Rulo {0} yeniden banyo edilip {1} baskısı değiştirilsin mi? MOVIE'ye bir kez daha basın
+
+No prints of Roll {0} yet: ENTER develops it
+Rulo {0} için henüz baskı yok: ENTER banyo eder
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Rulo {0}, {2} karenin {1} tanesi çekilmişken şimdi geri sarılsın mı? ENTER'a bir kez daha basın
+
+Rewinding Roll {0}...
+Rulo {0} geri sarılıyor...
+
+The roll cannot be rewound just now: try again in a moment
+Rulo şu anda geri sarılamıyor: biraz sonra yeniden deneyin
+
+The roll could not be rewound: try again in a moment
+Rulo geri sarılamadı: biraz sonra yeniden deneyin
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+Rulo {0} yalnızca JPEG çekildi: banyo edilecek RAW yok
+
+The card is almost full: free {0} MB to develop a roll
+Kart neredeyse dolu: banyo için {0} MB yer açın
+
+The battery is too low to develop a roll
+Pil, rulo banyo etmek için çok zayıf
+
+DEVELOPING ROLL {0}
+RULO {0} BANYO EDİLİYOR
+
+Roll {0}
+Rulo {0}
+
+Mixing the chemistry
+Kimyasallar karıştırılıyor
+
+No colour table for this film in the app
+Uygulamada bu film için renk tablosu yok
+
+This film has no darkroom recipe
+Bu filmin karanlık oda reçetesi yok
+
+Cannot make {0} on the card
+Kartta {0} oluşturulamıyor
+
+The card is full
+Kart dolu
+
+Frame {0} of {1}
+Kare {0} / {1}
+
+Reading the negative
+Negatif okunuyor
+
+In the developer
+Banyoda
+
+Fixed and washed
+Tespit edildi ve yıkandı
+
+Stopped
+Durduruldu
+
+{0} of {1} prints are on the card
+{1} baskının {0} tanesi kartta
+
+{0} of {1} prints so far · develop the roll again for the rest
+Şimdilik {1} baskının {0} tanesi · kalanı için ruloyu yeniden banyo edin
+
+1 print
+1 baskı
+
+{0} prints
+{0} baskı
+
+In {0} on the card
+Kartta {0} içinde
+
+{0} failed (see MFILM.LOG)
+{0} başarısız (MFILM.LOG'a bakın)
+
+about a minute left
+yaklaşık bir dakika kaldı
+
+about {0} min left
+yaklaşık {0} dk kaldı
+
+WARN: {0}
+UYARI: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+RULO {0} SÜRDÜRÜLDÜ ({1}/{2})
+
+UNTESTED CAMERA {0}
+DENENMEMİŞ MAKİNE {0}
+
+CHECKING LAST SHOT
+SON ÇEKİM DENETLENİYOR
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+ÇEKİM YARIDA KALDI - KARE KAYDEDİLEMEDİ: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+ÇEKİM YARIDA KALDI - SON KAREYE BAKIN
+
+WAIT: SAVING FRAME TO CARD
+BEKLEYİN: KARE KARTA KAYDEDİLİYOR
+
+Pick a film on another shelf first
+Önce başka bir raftan film seçin
+
+Favorites are full ({0}): unstar one first
+Favoriler dolu ({0}): önce birini çıkarın
+
+{0} starred ({1} of {2})
+{0} favorilere eklendi ({1} / {2})
+
+{0} unstarred
+{0} favorilerden çıkarıldı
+
+CARD LOW (<100 MB): CANNOT START ROLL
+KARTTA YER AZ (<100 MB): RULO BAŞLATILAMAZ
+
+Card low (<100 MB): cannot start a roll
+Kartta yer az (<100 MB): rulo başlatılamaz
+
+{0} exposures
+{0} poz
+
+LOADED ROLL {0}
+RULO {0} TAKILDI
+
+ROLL WRITE FAILED: {0}
+RULO YAZILAMADI: {0}
+
+ROLL LOAD ERROR: {0}
+RULO TAKMA HATASI: {0}
+
+REWOUND ROLL {0}
+RULO {0} GERİ SARILDI
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+RULO {0} GERİ SARILDI ({1} KARE) - KARANLIK ODAYA HAZIR
+
+REWIND FAILED: {0}
+GERİ SARMA BAŞARISIZ: {0}
+
+REWIND ERROR: {0}
+GERİ SARMA HATASI: {0}
+
+VIEWFINDER: {0}
+VİZÖR: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+DEMO MODUNDA MAKİNE KONTROLÜ YOK
+
+CAMERA NOT READY
+MAKİNE HAZIR DEĞİL
+
+MODE CHANGE FAILED
+MOD DEĞİŞTİRİLEMEDİ
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO FİLME KİLİTLİ (AYARLAR > FİLM ISO)
+
+CHECKING LAST SHOT - WAIT
+SON ÇEKİM DENETLENİYOR - BEKLEYİN
+
+ROLL COMPLETE - PRESS ENTER
+RULO BİTTİ - ENTER'A BASIN
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+KARTTA YER AZ (<100 MB) - ÇEKİM YAPILAMAZ
+
+PREPARING CARD - TRY AGAIN
+KART HAZIRLANIYOR - YENİDEN DENEYİN
+
+CAPTURE FAILED
+ÇEKİM BAŞARISIZ
+
+SAVED {0}
+{0} KAYDEDİLDİ
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+RULO BİTTİ ({0}/{1}) - ENTER'A BASIN
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+MAKİNE SAATİ AYARLI DEĞİL - TARİH/SAATE BAKIN
+
+JPEG ONLY! SET RAW+JPG
+YALNIZCA JPEG! RAW+JPG SEÇİN
+
+ROLL LOG WRITE FAILED: {0}
+RULO GÜNLÜĞÜ YAZILAMADI: {0}
+
+ROLL LOG ERROR: {0}
+RULO GÜNLÜĞÜ HATASI: {0}
+
+JPEG ONLY!
+YALNIZCA JPEG!
+
+END OF ROLL
+RULO SONU
+
+End of roll · rewind to load
+Rulo sonu · takmak için geri sarın
+
+{0} shot · {1} left
+{0} çekildi · {1} kaldı
+
+Finish Roll {0}
+Rulo {0} bitir
+
+{0} of {1} · rewind to load next
+{0} / {1} · sıradakini takmak için geri sarın
+
+{0} of {1}
+{0} / {1}
+
+{0} left · last frames · rewind roll
+{0} kaldı · son kareler · ruloyu geri sar
+
+Roll {0} is finished
+Rulo {0} bitti
+
+Rewind Roll {0}?
+Rulo {0} geri sarılsın mı?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+{0} karanlık oda için kapatılır. DCIM'deki fotoğraflara dokunulmaz.
+
+Rewind & Load
+Geri sar ve tak
+
+Rewind & New Roll
+Geri sar ve yeni rulo
+
+Load film
+Film tak
+
+Choose a stock and start shooting
+Bir film seçin ve çekmeye başlayın
+
+No favorites yet
+Henüz favori yok
+
+No films
+Film yok
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+Diğer raflar için DOWN, sonra MOVIE filmi favori yapar (en çok 5)
+
+{0} viewfinder · Camera status
+{0} vizör · Makine durumu
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Kahve ve sosyal
+
+SAVING... DO NOT POWER OFF
+KAYDEDİLİYOR... KAPATMAYIN
+
+CARD LOW (<100 MB)
+KARTTA YER AZ (<100 MB)
+
+CARD LOW!
+KARTTA YER AZ!
+
+ROLL COMPLETE (ENTER)
+RULO BİTTİ (ENTER)
+
+{0} GB free
+{0} GB boş
+
+{0} MB free
+{0} MB boş
+
+card ?
+kart ?
+
+IN CAMERA
+MAKİNEDE
+
+No film
+Film yok
+
+Load a roll to start
+Başlamak için bir rulo takın
+
+Change film
+Film değiştir
+
+Rewinds this roll first
+Önce bu ruloyu geri sarar
+
+Darkroom
+Karanlık oda
+
+Develop finished rolls in the camera
+Biten ruloları makinede banyo edin
+
+Settings
+Ayarlar
+
+Exit M-Film
+M-Film'den çık
+
+Return to Sony camera
+Sony makineye dön
+
+PROCESS
+İŞLEM
+
+No roll loaded
+Takılı rulo yok
+
+LAST FRAMES
+SON KARELER
+
+No frames yet
+Henüz kare yok
+
+Cancel
+Vazgeç
+
+FRAMES
+KARE
+
+M-Film is free.
+M-Film ücretsizdir.
+
+A coffee keeps it going.
+Bir kahve onu ayakta tutar.
+
+DEMO MODE (NO SONY CAMERA)
+DEMO MODU (SONY MAKİNE YOK)
+
+Shutter simulates a shot · MENU for Home
+Deklanşör çekimi taklit eder · MENU: Ana ekran
+
+Select
+Seç
+
+Open
+Aç
+
+Rewind
+Geri sar
+
+Camera
+Makine
+
+Exit
+Çık
+
+Film
+Film
+
+Shelf
+Raf
+
+Exp
+Poz
+
+Favorite
+Favori
+
+Load
+Tak
+
+Back
+Geri
+
+Home
+Ana ekran
+
+Rewind roll
+Ruloyu geri sar
+
+Change
+Değiştir
+
+ENTER Zoom
+ENTER Yakınlaştır
+
+Zoom {0}x
+Yakınlaştırma {0}x
+
+Bringing up the print...
+Baskı getiriliyor...
+
+This print cannot be shown
+Bu baskı gösterilemiyor
+
+Not enough memory to show this print
+Bu baskıyı göstermek için bellek yetersiz
+
+REWINDING
+GERİ SARILIYOR
+
+Winding the film back into its cartridge
+Film kasetine geri sarılıyor
+
+Rewound
+Geri sarıldı
+
+Reading the rolls...
+Rulolar okunuyor...
+
+No finished rolls yet
+Henüz biten rulo yok
+
+Shoot a roll and rewind it, then develop it here.
+Bir rulo çekip geri sarın, sonra burada banyo edin.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: ekran kapalı  ·  başka bir tuş: ekran açık
+
+The picture comes up here
+Görüntü burada belirir
+
+WANT IT FASTER?
+DAHA HIZLI OLSUN MU?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Bilgisayarınızdaki Darkrooms\nbu karttan bütün bir ruloyu\nsaniyeler içinde banyo eder.
+
+LOADING
+TAKILIYOR
+
+FRAME
+KARE
+
+Cartridge in
+Kaset yerinde
+
+Drawing the leader across
+Film ucu karşıya çekiliyor
+
+Ready for frame 1
+1. kare için hazır
+
+Winding on to the first frame
+İlk kareye sarılıyor
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film ücretsiz ve açık kaynaklıdır. Size\nsevdiğiniz kareler verdiyse kodu telefonunuzla\ntarayın. Her kahve onu ayakta tutar.
+
+FOLLOW M-FILM
+M-FILM'İ TAKİP EDİN
+
+Thank you!
+Teşekkürler!
+
+Loading...
+Yükleniyor...
+
+Roll
+Rulo
+
+Develop
+Banyo et
+
+Prints
+Baskılar
+
+Develop again
+Yeniden banyo et
+
+See the prints
+Baskılara bak
+
+Stopping after this frame
+Bu kareden sonra duracak
+
+Stop after this frame
+Bu kareden sonra dur
+
+Dim the screen (saves battery)
+Ekranı karart (pil tasarrufu)
+
+Auto
+Otomatik
+
+MODE: {0}
+MOD: {0}
+
+APERTURE: SET ON THE LENS
+DİYAFRAM: OBJEKTİFTEN AYARLANIR
+
+{0}: NOT SET BY HAND IN {1}
+{0}: {1} MODUNDA ELLE AYARLANMAZ
+
+Viewfinder
+Vizör
+
+Focusing screen
+Netleme ekranı
+
+Battery in viewfinder
+Vizörde pil
+
+Shooting mode
+Çekim modu
+
+Film ISO
+Film ISO
+
+Flash
+Flaş
+
+Film mode
+Film modu
+
+Sounds
+Sesler
+
+Print size
+Baskı boyutu
+
+Date stamp
+Tarih damgası
+
+Grain
+Gren
+
+Start screen
+Başlangıç ekranı
+
+Boot animation
+Açılış animasyonu
+
+Motion
+Hareket
+
+Screen colour
+Ekran rengi
+
+Second dial
+İkinci kadran
+
+Third dial
+Üçüncü kadran
+
+C1 button
+C1 düğmesi
+
+C2 button
+C2 düğmesi
+
+C3 button
+C3 düğmesi
+
+AEL button
+AEL düğmesi
+
+Fn button
+Fn düğmesi
+
+Language
+Dil / Language
+
+Storage quality
+Kayıt kalitesi
+
+Memory & card
+Bellek ve kart
+
+About
+Hakkında
+
+Support M-Film
+M-Film'e destek ol
+
+Off
+Kapalı
+
+On
+Açık
+
+Classic
+Klasik
+
+Minimal
+Yalın
+
+Rangefinder
+Telemetre
+
+Clean
+Temiz
+
+Split image
+Bölünmüş görüntü
+
+Grid
+Izgara
+
+Crosshair
+Artı işareti
+
+Adjustable
+Ayarlanabilir
+
+Locked
+Kilitli
+
+Basic
+Basit
+
+Realistic
+Gerçekçi
+
+Small
+Küçük
+
+Medium
+Orta
+
+12-bit
+12 bit
+
+16-bit
+16 bit
+
+24-bit
+24 bit
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Çekim sırasında vizörün gösterdiği.\nUP (DISP) de değiştirir.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Bölünmüş görüntü dairesi, ızgara\nveya artı. Yalnızca süs.
+
+Battery level beside the frame\ncounter while shooting.
+Çekim sırasında kare sayacının\nyanında pil düzeyi.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S veya M. Çekim sırasında\nMOVIE düğmesi değiştirir.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Yeni rulo filmin kendi ISO'sunu\nayarlar. Kilitli: sonra değişmez.
+
+When the flash is up: fire with every\nframe, or never fire.
+Flaş açıkken: her karede patlar\nya da hiç patlamaz.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Basit: biten rulo yalnızca kapanır.\nGerçekçi: önce geri sarılır.
+
+Rewinding a roll can be heard.\nOff is silent.
+Rulonun geri sarılması duyulur.\nKapalı: sessiz.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Küçük 1364 x 908, Orta 2728 x 1816.\nOrta baskı iki kat uzun sürer.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+Çekim günü her baskının köşesinde.\nMOVIE ruloyu yeniden banyo eder.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Baskılarda film greni,\nfilmin kendi greni kadar güçlü.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Makine: rulo takılıysa doğrudan\nvizör. Ana ekran: menü.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Uygulama açılırken M-Film işareti.\nHerhangi bir tuş geçer.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Ekranlar arası kayma ve solma.\nKapalı: yavaş makinede daha hızlı.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Geçişlerin nasıl taranacağı. LCD'de\nhalka göstermeyeni seçin.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+Çekimde: seçili değeri çevirir,\nhep tek bir değer ya da hiçbir şey.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+Çekimde: kadranlar için bir değer\nya da bir çekim işi seçer.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+Çekimde: kadranlar için değer seçer.\nMakine Fn'yi kendine ayırabilir.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Otomatik: makinenin ayarlı olduğu\ndil. Ya da buradan seçin.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Makine belirler. Banyo için\nRAW veya RAW+JPEG gerekir.
+
+Java heap in use and free space\non the memory card.
+Kullanılan Java belleği ve\nbellek kartındaki boş alan.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+Sony makineler için M-Film, ücretsiz\nve açık kaynak. ENTER: kahve, sosyal.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: kahve ısmarlamak için kod\nve M-Film'i takip etme yerleri.
+
+Selected value
+Seçili değer
+
+Shutter
+Enstantane
+
+Aperture
+Diyafram
+
+ISO
+ISO
+
+Exp. comp
+Poz telafisi
+
+Next value
+Sonraki değer
+
+Select shutter
+Enstantane seç
+
+Select aperture
+Diyafram seç
+
+Select ISO
+ISO seç
+
+Select exp. comp
+Poz telafisi seç
+
+Viewfinder style
+Vizör stili
+
+Open roll
+Ruloyu aç
+
+MANUAL
+MANUEL
+
+PROGRAM
+PROGRAM
+
+FAVORITES
+FAVORİLER
+
+COLOUR
+RENKLİ
+
+SLIDE
+DİA
+
+B&W
+S/B
+
+CINE
+SİNE
+
+Soft warm skin, gentle highlights
+Yumuşak sıcak ten, nazik parlak alanlar
+
+Tungsten cine film, night goes blue
+Tungsten sine filmi, gece maviye döner
+
+Punchy colour, ultra fine grain
+Canlı renk, çok ince gren
+
+Golden hour, all day long
+Gün boyu altın saat
+
+Green shadows, everyday snaps
+Yeşil gölgeler, günlük kareler
+
+Vivid slide film, hard contrast
+Canlı dia filmi, sert kontrast
+
+Classic B&W, forgiving latitude
+Klasik siyah beyaz, hata affeder
+
+Gritty contrast, street classic
+Sert kontrast, sokak klasiği
+
+M-Film's own cine look, cool shadows
+M-Film'in kendi sine görünümü, soğuk gölgeler
+
+Fine grain, natural skin tones
+İnce gren, doğal ten tonları
+
+Low light portraits, warm grain
+Az ışıkta portre, sıcak gren
+
+Natural colour, soft contrast
+Doğal renk, yumuşak kontrast
+
+Vivid colour for portraits
+Portreler için canlı renk
+
+Neutral skin, quiet colour
+Nötr ten, sakin renk
+
+More colour, same skin tones
+Daha çok renk, aynı ten tonları
+
+Ultra colour, punchy everyday
+Ultra renk, her gün canlı
+
+Bright consumer colour
+Parlak amatör renk
+
+Everyday colour, more speed
+Günlük renk, daha yüksek hız
+
+Crisp colour, cool and clean
+Net renk, serin ve temiz
+
+Airy pastels, fourth colour layer
+Hafif pasteller, dördüncü renk katmanı
+
+Night portraits, soft palette
+Gece portreleri, yumuşak palet
+
+Natural colour, fine grain
+Doğal renk, ince gren
+
+Clean daylight colour
+Temiz gün ışığı rengi
+
+Fuji greens, everyday snaps
+Fuji yeşilleri, günlük kareler
+
+Indoor speed, Fuji colour
+İç mekân hızı, Fuji rengi
+
+Night snaps, bold grain
+Gece kareleri, iri gren
+
+Fast all-rounder, cool shadows
+Hızlı ve çok yönlü, soğuk gölgeler
+
+Warm reds, holiday colour
+Sıcak kırmızılar, tatil rengi
+
+Saturated, punchy Agfa colour
+Doygun, canlı Agfa rengi
+
+Shot through the back: red-orange
+Arkasından pozlanmış: kırmızı-turuncu
+
+Rich colour, softer than the 50
+Zengin renk, 50'den daha yumuşak
+
+Neutral slide, balanced colour
+Nötr dia, dengeli renk
+
+Fast slide, clean colour
+Hızlı dia, temiz renk
+
+Fast slide, finer grain
+Hızlı dia, daha ince gren
+
+Soft slide film for skin
+Ten için yumuşak dia filmi
+
+Bright consumer slide
+Parlak amatör dia
+
+Legendary fine grain, deep reds
+Efsanevi ince gren, derin kırmızılar
+
+Magazine colour of the 70s
+70'lerin dergi rengi
+
+Faster Kodachrome, warm grain
+Daha hızlı Kodachrome, sıcak gren
+
+Warm, gentle Ektachrome
+Sıcak, yumuşak Ektachrome
+
+Very saturated Ektachrome
+Çok doygun Ektachrome
+
+Everyday Kodak slide
+Günlük Kodak dia
+
+Fast Kodak slide, more grain
+Hızlı Kodak dia, daha çok gren
+
+Extra saturated Kodak slide
+Ekstra doygun Kodak dia
+
+Cool, crisp Agfa slide
+Serin, net Agfa dia
+
+Slide in C-41: wild contrast
+C-41'de dia: çılgın kontrast
+
+Cross-processed, yellow highlights
+Çapraz banyo, sarı parlak alanlar
+
+Cross-process blues and yellows
+Çapraz banyonun mavileri ve sarıları
+
+Ultra fine grain, smooth tones
+Çok ince gren, pürüzsüz tonlar
+
+Sharp, modern B&W
+Keskin, modern siyah beyaz
+
+Push-ready, grainy nights
+İtmeye hazır, grenli geceler
+
+Chromogenic B&W, smooth grain
+Kromojenik siyah beyaz, pürüzsüz gren
+
+Infrared impression, white leaves
+Kızılötesi izlenimi, beyaz yapraklar
+
+Fine, sharp modern B&W
+İnce, keskin modern siyah beyaz
+
+Smooth grain at 400
+400'de pürüzsüz gren
+
+Pushes into the dark
+Karanlığa kadar itilir
+
+Classic medium speed B&W
+Klasik orta hızlı siyah beyaz
+
+Slow, super fine grain
+Yavaş, süper ince gren
+
+Fast classic Ilford
+Hızlı klasik Ilford
+
+C-41 B&W, smooth tones
+C-41 siyah beyaz, pürüzsüz tonlar
+
+Fine grain, deep blacks
+İnce gren, derin siyahlar
+
+Fast and contrasty B&W
+Hızlı ve kontrastlı siyah beyaz
+
+Very fine, slow Agfa B&W
+Çok ince, yavaş Agfa siyah beyaz
+
+Classic Agfa B&W
+Klasik Agfa siyah beyaz
+
+Extended red, dark skies
+Genişletilmiş kırmızı, koyu gökler
+
+Soft tonal B&W
+Yumuşak tonlu siyah beyaz
+
+Orthochromatic: reds go dark
+Ortokromatik: kırmızılar koyulaşır
+
+Infrared impression, bright leaves
+Kızılötesi izlenimi, parlak yapraklar
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800, 1600'de çekilip bir stop itilmiş
+
+Portra 800 at 3200, pushed two stops
+Portra 800, 3200'de, iki stop itilmiş
+
+Warm everyday Kodak, bright colour
+Sıcak günlük Kodak, parlak renk
+
+Fuji's cheap and cheerful daylight film
+Fuji'nin ucuz ve neşeli gün ışığı filmi
+
+Fuji all-rounder, cool greens
+Çok yönlü Fuji, serin yeşiller
+
+Clean modern slide, neutral colour
+Temiz modern dia, nötr renk
+
+Cine daylight, finest grain
+Sine gün ışığı, en ince gren
+
+Cine tungsten, night goes blue
+Sine tungsten, gece maviye döner
+
+Cine daylight, soft movie colour
+Sine gün ışığı, yumuşak film rengi
+
+Cine night film, tungsten blue
+Sine gece filmi, tungsten mavisi
+
+Kodak's new cine daylight stock
+Kodak'ın yeni sine gün ışığı filmi
+
+Buy the developer a coffee
+Geliştiriciye bir kahve ısmarlayın

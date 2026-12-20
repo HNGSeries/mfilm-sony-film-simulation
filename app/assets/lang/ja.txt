@@ -1,0 +1,1042 @@
+# M-Film Sony: 日本語 (Japanese, ja).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+撮り終えたロールをカメラ内で現像してプリントにします
+
+Every finished roll is developed
+撮り終えたロールはすべて現像済みです
+
+1 roll to develop
+現像待ちのロール 1本
+
+{0} rolls to develop
+現像待ちのロール {0}本
+
+IN THE CAMERA
+カメラ内
+
+{0} of {1} frames shot
+{1}コマ中 {0}コマ撮影
+
+Nothing is shot on Roll {0} yet
+ロール{0}はまだ何も撮影していません
+
+ENTER rewinds Roll {0} so it can be developed
+ENTERでロール{0}を巻き戻すと現像できます
+
+1 frame
+1コマ
+
+{0} frames
+{0}コマ
+
+NO RAW
+RAWなし
+
+TO DEVELOP
+現像待ち
+
+{0}/{1} PRINTS
+プリント {0}/{1}
+
+DEVELOPED
+現像済み
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+ロール{0}を再現像して{1}枚のプリントを置き換えますか? もう一度MOVIE
+
+No prints of Roll {0} yet: ENTER develops it
+ロール{0}のプリントはまだありません: ENTERで現像
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+{2}コマ中{1}コマ撮影のロール{0}を今巻き戻しますか? もう一度ENTER
+
+Rewinding Roll {0}...
+ロール{0}を巻き戻し中...
+
+The roll cannot be rewound just now: try again in a moment
+今は巻き戻せません: 少し待ってもう一度
+
+The roll could not be rewound: try again in a moment
+巻き戻せませんでした: 少し待ってもう一度
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+ロール{0}はJPEGのみで撮影: 現像するRAWがありません
+
+The card is almost full: free {0} MB to develop a roll
+カードの空きがわずかです: 現像には{0} MB空けてください
+
+The battery is too low to develop a roll
+バッテリー残量が少なく現像できません
+
+DEVELOPING ROLL {0}
+ロール{0}を現像中
+
+Roll {0}
+ロール{0}
+
+Mixing the chemistry
+薬品を調合中
+
+No colour table for this film in the app
+このフィルムの色テーブルがアプリにありません
+
+This film has no darkroom recipe
+このフィルムには暗室レシピがありません
+
+Cannot make {0} on the card
+カードに{0}を作成できません
+
+The card is full
+カードがいっぱいです
+
+Frame {0} of {1}
+コマ {0}/{1}
+
+Reading the negative
+ネガを読み取り中
+
+In the developer
+現像液の中
+
+Fixed and washed
+定着・水洗完了
+
+Stopped
+中止しました
+
+{0} of {1} prints are on the card
+{1}枚中{0}枚のプリントがカードにあります
+
+{0} of {1} prints so far · develop the roll again for the rest
+現在{1}枚中{0}枚 · 残りはもう一度現像してください
+
+1 print
+プリント1枚
+
+{0} prints
+プリント{0}枚
+
+In {0} on the card
+カードの{0}内
+
+{0} failed (see MFILM.LOG)
+{0}枚失敗 (MFILM.LOG参照)
+
+about a minute left
+残り約1分
+
+about {0} min left
+残り約{0}分
+
+WARN: {0}
+警告: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+ロール{0}を再開 ({1}/{2})
+
+UNTESTED CAMERA {0}
+未検証のカメラ {0}
+
+CHECKING LAST SHOT
+最後の1枚を確認中
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+撮影が中断 - コマを保存できません: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+撮影が中断 - 最後のコマを確認
+
+WAIT: SAVING FRAME TO CARD
+お待ちください: コマをカードに保存中
+
+Pick a film on another shelf first
+先に他の棚でフィルムを選んでください
+
+Favorites are full ({0}): unstar one first
+お気に入りがいっぱい ({0}): 先に1つ外してください
+
+{0} starred ({1} of {2})
+{0}をお気に入りに追加 ({1}/{2})
+
+{0} unstarred
+{0}をお気に入りから外しました
+
+CARD LOW (<100 MB): CANNOT START ROLL
+カード残量不足 (<100 MB): ロールを開始できません
+
+Card low (<100 MB): cannot start a roll
+カード残量不足 (<100 MB): ロールを開始できません
+
+{0} exposures
+{0}枚撮り
+
+LOADED ROLL {0}
+ロール{0}を装填
+
+ROLL WRITE FAILED: {0}
+ロールの書き込み失敗: {0}
+
+ROLL LOAD ERROR: {0}
+ロール装填エラー: {0}
+
+REWOUND ROLL {0}
+ロール{0}を巻き戻しました
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+ロール{0} ({1}コマ) を巻き戻し - 暗室へどうぞ
+
+REWIND FAILED: {0}
+巻き戻し失敗: {0}
+
+REWIND ERROR: {0}
+巻き戻しエラー: {0}
+
+VIEWFINDER: {0}
+ファインダー: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+デモモードではカメラ操作不可
+
+CAMERA NOT READY
+カメラの準備ができていません
+
+MODE CHANGE FAILED
+モード変更に失敗
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISOはフィルムに固定 (設定 > フィルムISO)
+
+CHECKING LAST SHOT - WAIT
+最後の1枚を確認中 - お待ちください
+
+ROLL COMPLETE - PRESS ENTER
+ロール終了 - ENTERを押す
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+カード残量不足 (<100 MB) - 撮影できません
+
+PREPARING CARD - TRY AGAIN
+カード準備中 - もう一度
+
+CAPTURE FAILED
+撮影に失敗
+
+SAVED {0}
+{0}を保存
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+ロール終了 ({0}/{1}) - ENTERを押す
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+カメラの時計が未設定 - 日時を確認
+
+JPEG ONLY! SET RAW+JPG
+JPEGのみ! RAW+JPGに設定
+
+ROLL LOG WRITE FAILED: {0}
+ロールログ書き込み失敗: {0}
+
+ROLL LOG ERROR: {0}
+ロールログエラー: {0}
+
+JPEG ONLY!
+JPEGのみ!
+
+END OF ROLL
+ロール終了
+
+End of roll · rewind to load
+ロール終了 · 巻き戻して装填
+
+{0} shot · {1} left
+{0}コマ撮影 · 残り{1}
+
+Finish Roll {0}
+ロール{0}を終了
+
+{0} of {1} · rewind to load next
+{0}/{1} · 巻き戻して次を装填
+
+{0} of {1}
+{0}/{1}
+
+{0} left · last frames · rewind roll
+残り{0} · 最後のコマ · 巻き戻し
+
+Roll {0} is finished
+ロール{0}は撮り終えました
+
+Rewind Roll {0}?
+ロール{0}を巻き戻しますか?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+{0}を閉じて暗室へ。DCIMの写真はそのままです。
+
+Rewind & Load
+巻き戻して装填
+
+Rewind & New Roll
+巻き戻して新ロール
+
+Load film
+フィルムを装填
+
+Choose a stock and start shooting
+フィルムを選んで撮影開始
+
+No favorites yet
+お気に入りはまだありません
+
+No films
+フィルムなし
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWNで他の棚へ、MOVIEでお気に入り登録 (5本まで)
+
+{0} viewfinder · Camera status
+{0}ファインダー · カメラの状態
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+コーヒーとSNS
+
+SAVING... DO NOT POWER OFF
+保存中... 電源を切らないで
+
+CARD LOW (<100 MB)
+カード残量不足 (<100 MB)
+
+CARD LOW!
+カード残量不足!
+
+ROLL COMPLETE (ENTER)
+ロール終了 (ENTER)
+
+{0} GB free
+空き {0} GB
+
+{0} MB free
+空き {0} MB
+
+card ?
+カード ?
+
+IN CAMERA
+カメラ内
+
+No film
+フィルムなし
+
+Load a roll to start
+ロールを装填して開始
+
+Change film
+フィルム交換
+
+Rewinds this roll first
+先にこのロールを巻き戻します
+
+Darkroom
+暗室
+
+Develop finished rolls in the camera
+撮り終えたロールをカメラ内で現像
+
+Settings
+設定
+
+Exit M-Film
+M-Filmを終了
+
+Return to Sony camera
+Sonyカメラに戻る
+
+PROCESS
+現像方式
+
+No roll loaded
+ロール未装填
+
+LAST FRAMES
+最後のコマ
+
+No frames yet
+まだコマがありません
+
+Cancel
+キャンセル
+
+FRAMES
+コマ
+
+M-Film is free.
+M-Filmは無料です。
+
+A coffee keeps it going.
+コーヒー1杯が支えになります。
+
+DEMO MODE (NO SONY CAMERA)
+デモモード (SONYカメラなし)
+
+Shutter simulates a shot · MENU for Home
+シャッターで撮影を模擬 · MENUでホーム
+
+Select
+選択
+
+Open
+開く
+
+Rewind
+巻き戻し
+
+Camera
+カメラ
+
+Exit
+終了
+
+Film
+フィルム
+
+Shelf
+棚
+
+Exp
+枚数
+
+Favorite
+お気に入り
+
+Load
+装填
+
+Back
+戻る
+
+Home
+ホーム
+
+Rewind roll
+ロール巻き戻し
+
+Change
+変更
+
+ENTER Zoom
+ENTER ズーム
+
+Zoom {0}x
+ズーム {0}x
+
+Bringing up the print...
+プリントを表示中...
+
+This print cannot be shown
+このプリントは表示できません
+
+Not enough memory to show this print
+メモリー不足でこのプリントを表示できません
+
+REWINDING
+巻き戻し中
+
+Winding the film back into its cartridge
+フィルムをパトローネに巻き戻しています
+
+Rewound
+巻き戻し完了
+
+Reading the rolls...
+ロールを読み込み中...
+
+No finished rolls yet
+撮り終えたロールはまだありません
+
+Shoot a roll and rewind it, then develop it here.
+ロールを撮って巻き戻し、ここで現像します。
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: 画面オフ  ·  他のキー: 画面オン
+
+The picture comes up here
+ここに写真が浮かび上がります
+
+WANT IT FASTER?
+もっと速くしたい?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+パソコンのDarkroomsなら\nこのカードからロール1本を\n数秒で現像できます。
+
+LOADING
+装填中
+
+FRAME
+コマ
+
+Cartridge in
+パトローネを装填
+
+Drawing the leader across
+リーダーを引き出しています
+
+Ready for frame 1
+1コマ目の準備完了
+
+Winding on to the first frame
+最初のコマまで巻き上げ中
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Filmは無料のオープンソースです。気に入った\n写真が撮れたら、スマホでコードを読み取って\nください。コーヒー1杯が開発の支えになります。
+
+FOLLOW M-FILM
+M-FILMをフォロー
+
+Thank you!
+ありがとう!
+
+Loading...
+読み込み中...
+
+Roll
+ロール
+
+Develop
+現像
+
+Prints
+プリント
+
+Develop again
+再現像
+
+See the prints
+プリントを見る
+
+Stopping after this frame
+このコマの後に中止します
+
+Stop after this frame
+このコマの後に中止
+
+Dim the screen (saves battery)
+画面を暗くする (節電)
+
+Auto
+オート
+
+MODE: {0}
+モード: {0}
+
+APERTURE: SET ON THE LENS
+絞り: レンズ側で設定
+
+{0}: NOT SET BY HAND IN {1}
+{0}: {1}では手動設定不可
+
+Viewfinder
+ファインダー
+
+Focusing screen
+フォーカシングスクリーン
+
+Battery in viewfinder
+ファインダーに電池表示
+
+Shooting mode
+撮影モード
+
+Film ISO
+フィルムISO
+
+Flash
+フラッシュ
+
+Film mode
+フィルムモード
+
+Sounds
+サウンド
+
+Print size
+プリントサイズ
+
+Date stamp
+日付写し込み
+
+Grain
+粒子
+
+Start screen
+起動画面
+
+Boot animation
+起動アニメーション
+
+Motion
+モーション
+
+Screen colour
+画面の色
+
+Second dial
+第2ダイヤル
+
+Third dial
+第3ダイヤル
+
+C1 button
+C1ボタン
+
+C2 button
+C2ボタン
+
+C3 button
+C3ボタン
+
+AEL button
+AELボタン
+
+Fn button
+Fnボタン
+
+Language
+言語 / Language
+
+Storage quality
+記録画質
+
+Memory & card
+メモリーとカード
+
+About
+アプリ情報
+
+Support M-Film
+M-Filmを支援
+
+Off
+オフ
+
+On
+オン
+
+Classic
+クラシック
+
+Minimal
+ミニマル
+
+Rangefinder
+レンジファインダー
+
+Clean
+クリーン
+
+Split image
+スプリットイメージ
+
+Grid
+グリッド
+
+Crosshair
+十字線
+
+Adjustable
+変更可
+
+Locked
+ロック
+
+Basic
+ベーシック
+
+Realistic
+リアル
+
+Small
+小
+
+Medium
+中
+
+12-bit
+12ビット
+
+16-bit
+16ビット
+
+24-bit
+24ビット
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+撮影中にファインダーに表示する内容。\nUP (DISP)でも切り替え。
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+スプリットイメージ、グリッド、十字線。\n飾りのみです。
+
+Battery level beside the frame\ncounter while shooting.
+撮影中、コマ数の横に\nバッテリー残量を表示。
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P、A、S、M。撮影中は\nMOVIEボタンで切り替え。
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+新しいロールはフィルムのISOに設定。\nロック: 以後変更不可。
+
+When the flash is up: fire with every\nframe, or never fire.
+フラッシュを上げたとき:\n毎コマ発光、または発光しない。
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+ベーシック: 撮り終えたら閉じるだけ。\nリアル: 巻き戻しを見せる。
+
+Rewinding a roll can be heard.\nOff is silent.
+ロールの巻き戻し音。\nオフで無音。
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+小 1364 x 908、中 2728 x 1816。\n中は現像時間が2倍。
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+各プリントの隅に撮影日。\nMOVIEでロールを再現像。
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+暗室のプリントにフィルム粒子。\n強さはフィルムごと。
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+カメラ: 装填済みならファインダーへ。\nホーム: メニューを表示。
+
+The M-Film mark when the app\nstarts. Any key skips it.
+起動時のM-Filmマーク。\nどのキーでもスキップ。
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+画面間のスライドとフェード。\n遅いカメラはオフが速い。
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+グラデーションのディザ方式。\n液晶に縞が出ないものを選択。
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+撮影中: 選択中の値を回す、\n常に同じ値、または何もしない。
+
+While shooting: select a value for\nthe dials, or a shooting job.
+撮影中: ダイヤルで変える値を\n選択、または撮影機能。
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+撮影中: ダイヤルで変える値を選択。\nFnはカメラが使う場合あり。
+
+Auto: the language the camera is\nset to. Or choose one here.
+オート: カメラの言語設定に従う。\nここで選ぶこともできます。
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+カメラ側で設定。現像には\nRAWかRAW+JPEGが必要。
+
+Java heap in use and free space\non the memory card.
+使用中のJavaヒープと\nメモリーカードの空き容量。
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+Sonyカメラ用M-Film。無料で\nオープンソース。ENTER: コーヒー、SNS
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: コーヒー用のコードと\nM-Filmのフォロー先。
+
+Selected value
+選択中の値
+
+Shutter
+シャッター
+
+Aperture
+絞り
+
+ISO
+ISO
+
+Exp. comp
+露出補正
+
+Next value
+次の値
+
+Select shutter
+シャッターを選択
+
+Select aperture
+絞りを選択
+
+Select ISO
+ISOを選択
+
+Select exp. comp
+露出補正を選択
+
+Viewfinder style
+ファインダー表示
+
+Open roll
+ロールを開く
+
+MANUAL
+マニュアル
+
+PROGRAM
+プログラム
+
+FAVORITES
+お気に入り
+
+COLOUR
+カラー
+
+SLIDE
+リバーサル
+
+B&W
+モノクロ
+
+CINE
+シネ
+
+Soft warm skin, gentle highlights
+柔らかく暖かな肌、穏やかなハイライト
+
+Tungsten cine film, night goes blue
+タングステン用シネ、夜は青く
+
+Punchy colour, ultra fine grain
+鮮烈な色、超微粒子
+
+Golden hour, all day long
+一日中ゴールデンアワー
+
+Green shadows, everyday snaps
+緑がかった影、日常スナップ
+
+Vivid slide film, hard contrast
+鮮やかなリバーサル、硬調
+
+Classic B&W, forgiving latitude
+定番モノクロ、広いラチチュード
+
+Gritty contrast, street classic
+ざらりと高コントラスト、ストリートの定番
+
+M-Film's own cine look, cool shadows
+M-Film独自のシネルック、クールな影
+
+Fine grain, natural skin tones
+微粒子、自然な肌色
+
+Low light portraits, warm grain
+暗所ポートレート、暖かな粒子
+
+Natural colour, soft contrast
+自然な色、軟調
+
+Vivid colour for portraits
+ポートレート向けの鮮やかな色
+
+Neutral skin, quiet colour
+ニュートラルな肌、落ち着いた色
+
+More colour, same skin tones
+色は濃く、肌色はそのまま
+
+Ultra colour, punchy everyday
+超高彩度、日常を鮮烈に
+
+Bright consumer colour
+明るい一般向けカラー
+
+Everyday colour, more speed
+日常カラー、高感度
+
+Crisp colour, cool and clean
+くっきりした色、クールでクリーン
+
+Airy pastels, fourth colour layer
+軽やかなパステル、第4の感色層
+
+Night portraits, soft palette
+夜のポートレート、柔らかな色調
+
+Natural colour, fine grain
+自然な色、微粒子
+
+Clean daylight colour
+クリーンなデイライトカラー
+
+Fuji greens, everyday snaps
+Fujiの緑、日常スナップ
+
+Indoor speed, Fuji colour
+室内向け感度、Fujiの色
+
+Night snaps, bold grain
+夜スナップ、力強い粒子
+
+Fast all-rounder, cool shadows
+高感度の万能型、クールな影
+
+Warm reds, holiday colour
+暖かな赤、休日の色
+
+Saturated, punchy Agfa colour
+高彩度で鮮烈なAgfaカラー
+
+Shot through the back: red-orange
+裏面から露光: 赤橙色
+
+Rich colour, softer than the 50
+豊かな色、50より柔らか
+
+Neutral slide, balanced colour
+ニュートラルなリバーサル、バランスの良い色
+
+Fast slide, clean colour
+高感度リバーサル、クリーンな色
+
+Fast slide, finer grain
+高感度リバーサル、より微粒子
+
+Soft slide film for skin
+肌向けの軟調リバーサル
+
+Bright consumer slide
+明るい一般向けリバーサル
+
+Legendary fine grain, deep reds
+伝説の微粒子、深い赤
+
+Magazine colour of the 70s
+70年代の雑誌の色
+
+Faster Kodachrome, warm grain
+高感度Kodachrome、暖かな粒子
+
+Warm, gentle Ektachrome
+暖かく穏やかなEktachrome
+
+Very saturated Ektachrome
+非常に高彩度なEktachrome
+
+Everyday Kodak slide
+日常使いのKodakリバーサル
+
+Fast Kodak slide, more grain
+高感度Kodakリバーサル、粒子多め
+
+Extra saturated Kodak slide
+特に高彩度なKodakリバーサル
+
+Cool, crisp Agfa slide
+クールで鮮明なAgfaリバーサル
+
+Slide in C-41: wild contrast
+リバーサルをC-41現像: 激しいコントラスト
+
+Cross-processed, yellow highlights
+クロス現像、黄色いハイライト
+
+Cross-process blues and yellows
+クロス現像の青と黄
+
+Ultra fine grain, smooth tones
+超微粒子、滑らかな階調
+
+Sharp, modern B&W
+シャープで現代的なモノクロ
+
+Push-ready, grainy nights
+増感向き、粒子の粗い夜
+
+Chromogenic B&W, smooth grain
+発色現像モノクロ、滑らかな粒子
+
+Infrared impression, white leaves
+赤外風、白い葉
+
+Fine, sharp modern B&W
+微粒子でシャープな現代モノクロ
+
+Smooth grain at 400
+400で滑らかな粒子
+
+Pushes into the dark
+闇まで増感
+
+Classic medium speed B&W
+定番の中感度モノクロ
+
+Slow, super fine grain
+低感度、超微粒子
+
+Fast classic Ilford
+高感度の定番Ilford
+
+C-41 B&W, smooth tones
+C-41モノクロ、滑らかな階調
+
+Fine grain, deep blacks
+微粒子、深い黒
+
+Fast and contrasty B&W
+高感度で硬調なモノクロ
+
+Very fine, slow Agfa B&W
+超微粒子の低感度Agfaモノクロ
+
+Classic Agfa B&W
+定番Agfaモノクロ
+
+Extended red, dark skies
+赤感度拡張、暗い空
+
+Soft tonal B&W
+軟調なモノクロ
+
+Orthochromatic: reds go dark
+オルソ: 赤は暗く
+
+Infrared impression, bright leaves
+赤外風、明るい葉
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800を1600で撮影、1段増感
+
+Portra 800 at 3200, pushed two stops
+Portra 800を3200で、2段増感
+
+Warm everyday Kodak, bright colour
+暖かな日常Kodak、明るい色
+
+Fuji's cheap and cheerful daylight film
+Fujiの手頃で楽しいデイライトフィルム
+
+Fuji all-rounder, cool greens
+Fujiの万能型、クールな緑
+
+Clean modern slide, neutral colour
+クリーンな現代リバーサル、ニュートラルな色
+
+Cine daylight, finest grain
+シネ用デイライト、最高の微粒子
+
+Cine tungsten, night goes blue
+シネ用タングステン、夜は青く
+
+Cine daylight, soft movie colour
+シネ用デイライト、柔らかな映画の色
+
+Cine night film, tungsten blue
+シネ用夜フィルム、タングステンの青
+
+Kodak's new cine daylight stock
+Kodakの新しいシネ用デイライト
+
+Buy the developer a coffee
+開発者にコーヒーを

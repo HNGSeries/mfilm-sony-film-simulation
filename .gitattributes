@@ -1,0 +1,2 @@
+# the translations go into the APK as they are: keep their line ends the same on every PC
+app/assets/lang/*.txt text eol=lf

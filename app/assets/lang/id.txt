@@ -1,0 +1,1042 @@
+# M-Film Sony: Bahasa Indonesia (Indonesian, id).
+# Each pair is the English text as the app has it, then its translation; a blank line ends the pair.
+# Keep {0} {1} and \n as they are. Key names (ENTER, MOVIE, MENU, DOWN, UP, Fn) stay in English.
+# A text the file leaves out is shown in English. Check with: python3 tools/i18n/check.py
+
+Develop a finished roll into prints, here in the camera
+Cuci rol yang sudah habis menjadi cetakan, langsung di kamera
+
+Every finished roll is developed
+Semua rol yang habis sudah dicuci
+
+1 roll to develop
+1 rol untuk dicuci
+
+{0} rolls to develop
+{0} rol untuk dicuci
+
+IN THE CAMERA
+DI KAMERA
+
+{0} of {1} frames shot
+{0} dari {1} frame terpotret
+
+Nothing is shot on Roll {0} yet
+Rol {0} belum dipakai memotret
+
+ENTER rewinds Roll {0} so it can be developed
+ENTER menggulung balik Rol {0} agar bisa dicuci
+
+1 frame
+1 frame
+
+{0} frames
+{0} frame
+
+NO RAW
+TANPA RAW
+
+TO DEVELOP
+UNTUK DICUCI
+
+{0}/{1} PRINTS
+{0}/{1} CETAKAN
+
+DEVELOPED
+SUDAH DICUCI
+
+Develop Roll {0} again, replacing its {1} prints? Press MOVIE once more
+Cuci ulang Rol {0} dan ganti {1} cetakannya? Tekan MOVIE sekali lagi
+
+No prints of Roll {0} yet: ENTER develops it
+Rol {0} belum punya cetakan: ENTER mencucinya
+
+Rewind Roll {0} now, with {1} of {2} frames shot? Press ENTER once more
+Gulung balik Rol {0} sekarang, dengan {1} dari {2} frame terpotret? Tekan ENTER sekali lagi
+
+Rewinding Roll {0}...
+Menggulung balik Rol {0}...
+
+The roll cannot be rewound just now: try again in a moment
+Rol belum bisa digulung balik sekarang: coba lagi sebentar lagi
+
+The roll could not be rewound: try again in a moment
+Rol tidak bisa digulung balik: coba lagi sebentar lagi
+
+Roll {0} was shot as JPEG only: there is no RAW to develop
+Rol {0} hanya dipotret sebagai JPEG: tidak ada RAW untuk dicuci
+
+The card is almost full: free {0} MB to develop a roll
+Kartu hampir penuh: kosongkan {0} MB untuk mencuci rol
+
+The battery is too low to develop a roll
+Baterai terlalu lemah untuk mencuci rol
+
+DEVELOPING ROLL {0}
+MENCUCI ROL {0}
+
+Roll {0}
+Rol {0}
+
+Mixing the chemistry
+Mencampur bahan kimia
+
+No colour table for this film in the app
+Tabel warna film ini tidak ada di aplikasi
+
+This film has no darkroom recipe
+Film ini tidak punya resep kamar gelap
+
+Cannot make {0} on the card
+Tidak bisa membuat {0} di kartu
+
+The card is full
+Kartu penuh
+
+Frame {0} of {1}
+Frame {0} dari {1}
+
+Reading the negative
+Membaca negatif
+
+In the developer
+Di dalam developer
+
+Fixed and washed
+Sudah difiksasi dan dibilas
+
+Stopped
+Dihentikan
+
+{0} of {1} prints are on the card
+{0} dari {1} cetakan ada di kartu
+
+{0} of {1} prints so far · develop the roll again for the rest
+{0} dari {1} cetakan sejauh ini · cuci ulang rol untuk sisanya
+
+1 print
+1 cetakan
+
+{0} prints
+{0} cetakan
+
+In {0} on the card
+Di {0} pada kartu
+
+{0} failed (see MFILM.LOG)
+{0} gagal (lihat MFILM.LOG)
+
+about a minute left
+sekitar semenit lagi
+
+about {0} min left
+sekitar {0} mnt lagi
+
+WARN: {0}
+PERINGATAN: {0}
+
+RESUMED ROLL {0} ({1}/{2})
+ROL {0} DILANJUTKAN ({1}/{2})
+
+UNTESTED CAMERA {0}
+KAMERA BELUM DIUJI {0}
+
+CHECKING LAST SHOT
+MEMERIKSA FOTO TERAKHIR
+
+SHOT INTERRUPTED - COULD NOT SAVE FRAME: {0}
+PEMOTRETAN TERPUTUS - FRAME TIDAK TERSIMPAN: {0}
+
+SHOT INTERRUPTED - CHECK LAST FRAME
+PEMOTRETAN TERPUTUS - PERIKSA FRAME TERAKHIR
+
+WAIT: SAVING FRAME TO CARD
+TUNGGU: MENYIMPAN FRAME KE KARTU
+
+Pick a film on another shelf first
+Pilih dulu film di rak lain
+
+Favorites are full ({0}): unstar one first
+Favorit penuh ({0}): lepas satu dulu
+
+{0} starred ({1} of {2})
+{0} jadi favorit ({1} dari {2})
+
+{0} unstarred
+{0} bukan favorit lagi
+
+CARD LOW (<100 MB): CANNOT START ROLL
+KARTU HAMPIR PENUH (<100 MB): TIDAK BISA MULAI ROL
+
+Card low (<100 MB): cannot start a roll
+Kartu hampir penuh (<100 MB): tidak bisa memulai rol
+
+{0} exposures
+{0} eksposur
+
+LOADED ROLL {0}
+ROL {0} TERPASANG
+
+ROLL WRITE FAILED: {0}
+GAGAL MENULIS ROL: {0}
+
+ROLL LOAD ERROR: {0}
+GALAT PASANG ROL: {0}
+
+REWOUND ROLL {0}
+ROL {0} DIGULUNG BALIK
+
+REWOUND ROLL {0} ({1} FRAMES) - READY FOR THE DARKROOM
+ROL {0} DIGULUNG BALIK ({1} FRAME) - SIAP UNTUK KAMAR GELAP
+
+REWIND FAILED: {0}
+GULUNG BALIK GAGAL: {0}
+
+REWIND ERROR: {0}
+GALAT GULUNG BALIK: {0}
+
+VIEWFINDER: {0}
+JENDELA BIDIK: {0}
+
+NO CAMERA CONTROL IN DEMO MODE
+TIDAK ADA KENDALI KAMERA DI MODE DEMO
+
+CAMERA NOT READY
+KAMERA BELUM SIAP
+
+MODE CHANGE FAILED
+GANTI MODE GAGAL
+
+ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)
+ISO DIKUNCI KE FILM (PENGATURAN > ISO FILM)
+
+CHECKING LAST SHOT - WAIT
+MEMERIKSA FOTO TERAKHIR - TUNGGU
+
+ROLL COMPLETE - PRESS ENTER
+ROL HABIS - TEKAN ENTER
+
+CARD LOW (<100 MB) - CANNOT SHOOT
+KARTU HAMPIR PENUH (<100 MB) - TIDAK BISA MEMOTRET
+
+PREPARING CARD - TRY AGAIN
+MENYIAPKAN KARTU - COBA LAGI
+
+CAPTURE FAILED
+PEMOTRETAN GAGAL
+
+SAVED {0}
+{0} TERSIMPAN
+
+ROLL COMPLETE ({0}/{1}) - PRESS ENTER
+ROL HABIS ({0}/{1}) - TEKAN ENTER
+
+CAMERA CLOCK NOT SET - CHECK DATE/TIME
+JAM KAMERA BELUM DIATUR - PERIKSA TANGGAL/WAKTU
+
+JPEG ONLY! SET RAW+JPG
+HANYA JPEG! ATUR RAW+JPG
+
+ROLL LOG WRITE FAILED: {0}
+GAGAL MENULIS LOG ROL: {0}
+
+ROLL LOG ERROR: {0}
+GALAT LOG ROL: {0}
+
+JPEG ONLY!
+HANYA JPEG!
+
+END OF ROLL
+ROL HABIS
+
+End of roll · rewind to load
+Rol habis · gulung balik untuk memasang
+
+{0} shot · {1} left
+{0} terpotret · sisa {1}
+
+Finish Roll {0}
+Selesaikan Rol {0}
+
+{0} of {1} · rewind to load next
+{0} dari {1} · gulung balik untuk memasang berikutnya
+
+{0} of {1}
+{0} dari {1}
+
+{0} left · last frames · rewind roll
+Sisa {0} · frame terakhir · gulung balik rol
+
+Roll {0} is finished
+Rol {0} sudah habis
+
+Rewind Roll {0}?
+Gulung balik Rol {0}?
+
+Closes {0} for the darkroom. Photos in DCIM stay untouched.
+Menutup {0} untuk kamar gelap. Foto di DCIM tidak diubah.
+
+Rewind & Load
+Gulung balik & pasang
+
+Rewind & New Roll
+Gulung balik & rol baru
+
+Load film
+Pasang film
+
+Choose a stock and start shooting
+Pilih film lalu mulai memotret
+
+No favorites yet
+Belum ada favorit
+
+No films
+Tidak ada film
+
+DOWN for the other shelves, then MOVIE stars a film (up to 5)
+DOWN untuk rak lain, lalu MOVIE menjadikan film favorit (maks. 5)
+
+{0} viewfinder · Camera status
+Jendela bidik {0} · Status kamera
+
+Heap {0}
+Heap {0}
+
+Coffee & socials
+Kopi & medsos
+
+SAVING... DO NOT POWER OFF
+MENYIMPAN... JANGAN MATIKAN
+
+CARD LOW (<100 MB)
+KARTU HAMPIR PENUH (<100 MB)
+
+CARD LOW!
+KARTU HAMPIR PENUH!
+
+ROLL COMPLETE (ENTER)
+ROL HABIS (ENTER)
+
+{0} GB free
+{0} GB kosong
+
+{0} MB free
+{0} MB kosong
+
+card ?
+kartu ?
+
+IN CAMERA
+DI KAMERA
+
+No film
+Tanpa film
+
+Load a roll to start
+Pasang rol untuk mulai
+
+Change film
+Ganti film
+
+Rewinds this roll first
+Rol ini digulung balik dulu
+
+Darkroom
+Kamar gelap
+
+Develop finished rolls in the camera
+Cuci rol yang sudah habis di kamera
+
+Settings
+Pengaturan
+
+Exit M-Film
+Keluar dari M-Film
+
+Return to Sony camera
+Kembali ke kamera Sony
+
+PROCESS
+PROSES
+
+No roll loaded
+Belum ada rol terpasang
+
+LAST FRAMES
+FRAME TERAKHIR
+
+No frames yet
+Belum ada frame
+
+Cancel
+Batal
+
+FRAMES
+FRAME
+
+M-Film is free.
+M-Film gratis.
+
+A coffee keeps it going.
+Secangkir kopi membuatnya terus jalan.
+
+DEMO MODE (NO SONY CAMERA)
+MODE DEMO (TANPA KAMERA SONY)
+
+Shutter simulates a shot · MENU for Home
+Tombol rana menirukan pemotretan · MENU: Beranda
+
+Select
+Pilih
+
+Open
+Buka
+
+Rewind
+Gulung balik
+
+Camera
+Kamera
+
+Exit
+Keluar
+
+Film
+Film
+
+Shelf
+Rak
+
+Exp
+Eksp
+
+Favorite
+Favorit
+
+Load
+Pasang
+
+Back
+Kembali
+
+Home
+Beranda
+
+Rewind roll
+Gulung balik rol
+
+Change
+Ubah
+
+ENTER Zoom
+ENTER Zoom
+
+Zoom {0}x
+Zoom {0}x
+
+Bringing up the print...
+Menampilkan cetakan...
+
+This print cannot be shown
+Cetakan ini tidak bisa ditampilkan
+
+Not enough memory to show this print
+Memori tidak cukup untuk menampilkan cetakan ini
+
+REWINDING
+MENGGULUNG BALIK
+
+Winding the film back into its cartridge
+Film digulung kembali ke selongsongnya
+
+Rewound
+Sudah digulung balik
+
+Reading the rolls...
+Membaca rol...
+
+No finished rolls yet
+Belum ada rol yang habis
+
+Shoot a roll and rewind it, then develop it here.
+Habiskan satu rol dan gulung balik, lalu cuci di sini.
+
+ENTER: screen off  ·  any other key: screen on
+ENTER: layar mati  ·  tombol lain: layar nyala
+
+The picture comes up here
+Gambar muncul di sini
+
+WANT IT FASTER?
+MAU LEBIH CEPAT?
+
+Darkrooms on your computer\ndevelops a whole roll in\nseconds, from this card.
+Darkrooms di komputer Anda\nmencuci satu rol penuh dalam\nhitungan detik, dari kartu ini.
+
+LOADING
+MEMASANG
+
+FRAME
+FRAME
+
+Cartridge in
+Selongsong masuk
+
+Drawing the leader across
+Menarik ujung film
+
+Ready for frame 1
+Siap untuk frame 1
+
+Winding on to the first frame
+Memutar ke frame pertama
+
+M-Film is free and open source. If it gave\nyou pictures you like, scan the code with\nyour phone. Every coffee keeps it going.
+M-Film gratis dan sumber terbuka. Jika ia memberi\nAnda foto yang Anda suka, pindai kodenya dengan\nponsel. Setiap kopi membuatnya terus jalan.
+
+FOLLOW M-FILM
+IKUTI M-FILM
+
+Thank you!
+Terima kasih!
+
+Loading...
+Memuat...
+
+Roll
+Rol
+
+Develop
+Cuci
+
+Prints
+Cetakan
+
+Develop again
+Cuci ulang
+
+See the prints
+Lihat cetakan
+
+Stopping after this frame
+Berhenti setelah frame ini
+
+Stop after this frame
+Hentikan setelah frame ini
+
+Dim the screen (saves battery)
+Redupkan layar (hemat baterai)
+
+Auto
+Otomatis
+
+MODE: {0}
+MODE: {0}
+
+APERTURE: SET ON THE LENS
+DIAFRAGMA: DIATUR DI LENSA
+
+{0}: NOT SET BY HAND IN {1}
+{0}: TIDAK DIATUR MANUAL DI {1}
+
+Viewfinder
+Jendela bidik
+
+Focusing screen
+Layar fokus
+
+Battery in viewfinder
+Baterai di jendela bidik
+
+Shooting mode
+Mode pemotretan
+
+Film ISO
+ISO film
+
+Flash
+Lampu kilat
+
+Film mode
+Mode film
+
+Sounds
+Suara
+
+Print size
+Ukuran cetakan
+
+Date stamp
+Cap tanggal
+
+Grain
+Grain
+
+Start screen
+Layar awal
+
+Boot animation
+Animasi pembuka
+
+Motion
+Gerakan
+
+Screen colour
+Warna layar
+
+Second dial
+Dial kedua
+
+Third dial
+Dial ketiga
+
+C1 button
+Tombol C1
+
+C2 button
+Tombol C2
+
+C3 button
+Tombol C3
+
+AEL button
+Tombol AEL
+
+Fn button
+Tombol Fn
+
+Language
+Bahasa / Language
+
+Storage quality
+Kualitas simpan
+
+Memory & card
+Memori & kartu
+
+About
+Tentang
+
+Support M-Film
+Dukung M-Film
+
+Off
+Mati
+
+On
+Nyala
+
+Classic
+Klasik
+
+Minimal
+Minimal
+
+Rangefinder
+Rangefinder
+
+Clean
+Polos
+
+Split image
+Gambar belah
+
+Grid
+Kisi
+
+Crosshair
+Tanda silang
+
+Adjustable
+Bisa diubah
+
+Locked
+Terkunci
+
+Basic
+Dasar
+
+Realistic
+Realistis
+
+Small
+Kecil
+
+Medium
+Sedang
+
+12-bit
+12 bit
+
+16-bit
+16 bit
+
+24-bit
+24 bit
+
+What the viewfinder shows while\nshooting. UP (DISP) also steps it.
+Yang ditampilkan jendela bidik saat\nmemotret. UP (DISP) juga menggantinya.
+
+A split-image circle, a grid or a\ncrosshair. Decoration only.
+Lingkaran gambar belah, kisi, atau\ntanda silang. Hanya hiasan.
+
+Battery level beside the frame\ncounter while shooting.
+Level baterai di samping penghitung\nframe saat memotret.
+
+P, A, S or M. The MOVIE button\nsteps it while shooting.
+P, A, S, atau M. Tombol MOVIE\nmenggantinya saat memotret.
+
+A new roll sets the film's own ISO.\nLocked: it then cannot be changed.
+Rol baru memakai ISO filmnya sendiri.\nTerkunci: setelah itu tidak bisa diubah.
+
+When the flash is up: fire with every\nframe, or never fire.
+Saat lampu kilat terangkat: menyala\ndi setiap frame, atau tidak pernah.
+
+Basic: a finished roll just closes.\nRealistic: watch it rewind first.
+Dasar: rol yang habis langsung ditutup.\nRealistis: lihat dulu digulung balik.
+
+Rewinding a roll can be heard.\nOff is silent.
+Gulung balik rol terdengar.\nMati berarti senyap.
+
+Small 1364 x 908, Medium 2728 x 1816.\nA Medium print takes twice as long.
+Kecil 1364 x 908, Sedang 2728 x 1816.\nSedang butuh waktu dua kali lipat.
+
+The day it was shot in the corner of\neach print. MOVIE redevelops a roll.
+Tanggal pemotretan di sudut tiap\ncetakan. MOVIE mencuci ulang rol.
+
+Film grain on the darkroom's prints,\nas strong as the stock's own.
+Grain film pada cetakan,\nsekuat grain film aslinya.
+
+Camera: straight to the viewfinder\nwhen a roll is loaded. Home: the menu.
+Kamera: langsung ke jendela bidik bila\nrol terpasang. Beranda: menu.
+
+The M-Film mark when the app\nstarts. Any key skips it.
+Tanda M-Film saat aplikasi dibuka.\nTombol apa pun melewatinya.
+
+Sliding and fading between screens.\nOff is quicker on a slow camera.
+Geser dan pudar antarlayar.\nMati lebih gesit di kamera lambat.
+
+How gradients are dithered. Pick the\none that shows no rings on your LCD.
+Cara gradasi di-dither. Pilih yang\ntidak memunculkan cincin di LCD.
+
+While shooting: turn the selected\nvalue, always one value, or nothing.
+Saat memotret: memutar nilai terpilih,\nselalu satu nilai, atau tidak apa-apa.
+
+While shooting: select a value for\nthe dials, or a shooting job.
+Saat memotret: memilih nilai untuk\ndial, atau satu fungsi pemotretan.
+
+While shooting: select a value for\nthe dials. The camera may keep Fn.
+Saat memotret: memilih nilai untuk\ndial. Kamera mungkin menahan Fn.
+
+Auto: the language the camera is\nset to. Or choose one here.
+Otomatis: bahasa yang diatur di\nkamera. Atau pilih satu di sini.
+
+Set by the camera. M-Film needs\nRAW or RAW+JPEG to develop a roll.
+Diatur oleh kamera. M-Film butuh\nRAW atau RAW+JPEG untuk mencuci rol.
+
+Java heap in use and free space\non the memory card.
+Heap Java yang terpakai dan ruang\nkosong di kartu memori.
+
+M-Film for Sony cameras, free and\nopen source. ENTER: coffee, socials.
+M-Film untuk kamera Sony, gratis dan\nsumber terbuka. ENTER: kopi, medsos.
+
+ENTER: a code to scan for a coffee,\nand where to follow M-Film.
+ENTER: kode untuk dipindai buat\nkopi, dan tempat mengikuti M-Film.
+
+Selected value
+Nilai terpilih
+
+Shutter
+Rana
+
+Aperture
+Diafragma
+
+ISO
+ISO
+
+Exp. comp
+Komp. eksp.
+
+Next value
+Nilai berikutnya
+
+Select shutter
+Pilih rana
+
+Select aperture
+Pilih diafragma
+
+Select ISO
+Pilih ISO
+
+Select exp. comp
+Pilih komp. eksp.
+
+Viewfinder style
+Gaya jendela bidik
+
+Open roll
+Buka rol
+
+MANUAL
+MANUAL
+
+PROGRAM
+PROGRAM
+
+FAVORITES
+FAVORIT
+
+COLOUR
+WARNA
+
+SLIDE
+SLIDE
+
+B&W
+HITAM PUTIH
+
+CINE
+SINE
+
+Soft warm skin, gentle highlights
+Kulit lembut hangat, highlight halus
+
+Tungsten cine film, night goes blue
+Film sine tungsten, malam jadi biru
+
+Punchy colour, ultra fine grain
+Warna menonjol, grain sangat halus
+
+Golden hour, all day long
+Golden hour sepanjang hari
+
+Green shadows, everyday snaps
+Bayangan hijau, jepretan sehari-hari
+
+Vivid slide film, hard contrast
+Film slide cerah, kontras keras
+
+Classic B&W, forgiving latitude
+Hitam putih klasik, toleransi lebar
+
+Gritty contrast, street classic
+Kontras kasar, klasik jalanan
+
+M-Film's own cine look, cool shadows
+Tampilan sine khas M-Film, bayangan dingin
+
+Fine grain, natural skin tones
+Grain halus, warna kulit alami
+
+Low light portraits, warm grain
+Potret minim cahaya, grain hangat
+
+Natural colour, soft contrast
+Warna alami, kontras lembut
+
+Vivid colour for portraits
+Warna cerah untuk potret
+
+Neutral skin, quiet colour
+Kulit netral, warna tenang
+
+More colour, same skin tones
+Lebih berwarna, warna kulit tetap
+
+Ultra colour, punchy everyday
+Ultra warna, menonjol setiap hari
+
+Bright consumer colour
+Warna cerah untuk umum
+
+Everyday colour, more speed
+Warna sehari-hari, lebih cepat
+
+Crisp colour, cool and clean
+Warna tegas, sejuk dan bersih
+
+Airy pastels, fourth colour layer
+Pastel ringan, lapisan warna keempat
+
+Night portraits, soft palette
+Potret malam, palet lembut
+
+Natural colour, fine grain
+Warna alami, grain halus
+
+Clean daylight colour
+Warna siang hari yang bersih
+
+Fuji greens, everyday snaps
+Hijau Fuji, jepretan sehari-hari
+
+Indoor speed, Fuji colour
+Cepat untuk dalam ruangan, warna Fuji
+
+Night snaps, bold grain
+Jepretan malam, grain tebal
+
+Fast all-rounder, cool shadows
+Serbabisa yang cepat, bayangan dingin
+
+Warm reds, holiday colour
+Merah hangat, warna liburan
+
+Saturated, punchy Agfa colour
+Warna Agfa yang pekat dan menonjol
+
+Shot through the back: red-orange
+Dipotret lewat sisi belakang: merah-jingga
+
+Rich colour, softer than the 50
+Warna kaya, lebih lembut dari yang 50
+
+Neutral slide, balanced colour
+Slide netral, warna seimbang
+
+Fast slide, clean colour
+Slide cepat, warna bersih
+
+Fast slide, finer grain
+Slide cepat, grain lebih halus
+
+Soft slide film for skin
+Film slide lembut untuk kulit
+
+Bright consumer slide
+Slide cerah untuk umum
+
+Legendary fine grain, deep reds
+Grain halus legendaris, merah pekat
+
+Magazine colour of the 70s
+Warna majalah era 70-an
+
+Faster Kodachrome, warm grain
+Kodachrome lebih cepat, grain hangat
+
+Warm, gentle Ektachrome
+Ektachrome hangat dan lembut
+
+Very saturated Ektachrome
+Ektachrome sangat pekat
+
+Everyday Kodak slide
+Slide Kodak sehari-hari
+
+Fast Kodak slide, more grain
+Slide Kodak cepat, grain lebih banyak
+
+Extra saturated Kodak slide
+Slide Kodak ekstra pekat
+
+Cool, crisp Agfa slide
+Slide Agfa sejuk dan tegas
+
+Slide in C-41: wild contrast
+Slide di C-41: kontras liar
+
+Cross-processed, yellow highlights
+Cross-process, highlight kuning
+
+Cross-process blues and yellows
+Biru dan kuning cross-process
+
+Ultra fine grain, smooth tones
+Grain sangat halus, tone mulus
+
+Sharp, modern B&W
+Hitam putih modern yang tajam
+
+Push-ready, grainy nights
+Siap di-push, malam berbutir
+
+Chromogenic B&W, smooth grain
+Hitam putih kromogenik, grain mulus
+
+Infrared impression, white leaves
+Kesan inframerah, daun putih
+
+Fine, sharp modern B&W
+Hitam putih modern, halus dan tajam
+
+Smooth grain at 400
+Grain mulus di 400
+
+Pushes into the dark
+Di-push sampai ke gelap
+
+Classic medium speed B&W
+Hitam putih klasik kecepatan sedang
+
+Slow, super fine grain
+Lambat, grain super halus
+
+Fast classic Ilford
+Ilford klasik yang cepat
+
+C-41 B&W, smooth tones
+Hitam putih C-41, tone mulus
+
+Fine grain, deep blacks
+Grain halus, hitam pekat
+
+Fast and contrasty B&W
+Hitam putih cepat dan kontras
+
+Very fine, slow Agfa B&W
+Hitam putih Agfa lambat, sangat halus
+
+Classic Agfa B&W
+Hitam putih Agfa klasik
+
+Extended red, dark skies
+Merah diperluas, langit gelap
+
+Soft tonal B&W
+Hitam putih bernada lembut
+
+Orthochromatic: reds go dark
+Ortokromatik: merah jadi gelap
+
+Infrared impression, bright leaves
+Kesan inframerah, daun terang
+
+Portra 800 shot at 1600, pushed a stop
+Portra 800 dipotret di 1600, di-push satu stop
+
+Portra 800 at 3200, pushed two stops
+Portra 800 di 3200, di-push dua stop
+
+Warm everyday Kodak, bright colour
+Kodak hangat sehari-hari, warna cerah
+
+Fuji's cheap and cheerful daylight film
+Film daylight Fuji yang murah meriah
+
+Fuji all-rounder, cool greens
+Fuji serbabisa, hijau sejuk
+
+Clean modern slide, neutral colour
+Slide modern yang bersih, warna netral
+
+Cine daylight, finest grain
+Sine daylight, grain paling halus
+
+Cine tungsten, night goes blue
+Sine tungsten, malam jadi biru
+
+Cine daylight, soft movie colour
+Sine daylight, warna film yang lembut
+
+Cine night film, tungsten blue
+Film sine malam, biru tungsten
+
+Kodak's new cine daylight stock
+Film sine daylight baru dari Kodak
+
+Buy the developer a coffee
+Traktir pengembang secangkir kopi

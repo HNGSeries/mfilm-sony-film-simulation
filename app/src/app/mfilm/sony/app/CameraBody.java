@@ -114,6 +114,41 @@ final class CameraBody {
                 + " (1 3:2, 2 16:9, 3 4:3) res=" + displayW + "x" + displayH;
     }
 
+    /**
+     * The processor's feature list from /proc/cpuinfo (e.g. "swp half thumb fastmult vfp edsp vfpv3 vfpv3d16"),
+     * or "?". Native code must not use NEON unless "neon" is in it: on the a6500 a NEON instruction reboots the
+     * camera.
+     */
+    static String cpuFeatures() {
+        java.io.BufferedReader r = null;
+        try {
+            r = new java.io.BufferedReader(new java.io.FileReader("/proc/cpuinfo"), 1024);
+            String line;
+            String part = "?";
+            String feat = "?";
+            while ((line = r.readLine()) != null) {
+                int c = line.indexOf(':');
+                if (c < 0) continue;
+                String k = line.substring(0, c).trim();
+                if ("Features".equals(k) && "?".equals(feat)) feat = line.substring(c + 1).trim();
+                if ("CPU part".equals(k) && "?".equals(part)) part = line.substring(c + 1).trim();
+            }
+            return feat + " (part " + part + ")";
+        } catch (java.io.IOException e) {
+            return "?";
+        } catch (RuntimeException e) {
+            return "?";
+        } finally {
+            if (r != null) {
+                try {
+                    r.close();
+                } catch (java.io.IOException ignored) {
+                    // nothing to do
+                }
+            }
+        }
+    }
+
     private static String scalar(String key) {
         try {
             Class<?> c = Class.forName("com.sony.scalar.sysutil.ScalarProperties");

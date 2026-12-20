@@ -75,6 +75,13 @@ public final class FilmDeveloper {
         public long seed = 1;
         /** How many threads develop the bands: 0 for one a processor core, up to {@link #MAX_THREADS}. */
         public int threads;
+        /** Develop the bands with the C library when it is there (same print byte for byte, much faster). */
+        public boolean useNative = true;
+    }
+
+    /** "mfilmdev 1 arm neon=off" when the C darkroom loaded, else why not. */
+    public static String nativeState() {
+        return NativeDev.STATE;
     }
 
     public static final class Result {
@@ -90,6 +97,8 @@ public final class FilmDeveloper {
         public long pixelMs;
         public long jpegMs;
         public int threads;
+        /** True when the bands were developed by the C library. */
+        public boolean nativeUsed;
     }
 
     public static final class Cancelled extends IOException {
@@ -132,6 +141,32 @@ public final class FilmDeveloper {
                 s = 1;
             }
             n -= s;
+        }
+    }
+
+    /**
+     * Small rows ya..yb of the first reading, decoded in C a few at a time. Only the two raw rows of each sixteen
+     * are read from the card (a seek past the rest, not a buffered stream that reads most of it anyway).
+     */
+    private static void readSmallNative(File arw, ArwInfo fi, long job, int rawW, int cropT, int sw, int ya,
+                                        int yb, short[] small) throws IOException {
+        final int chunk = 16;
+        byte[] buf = new byte[chunk * 2 * rawW];
+        RandomAccessFile raf = new RandomAccessFile(arw, "r");
+        try {
+            for (int y = ya; y < yb; ) {
+                int n = Math.min(chunk, yb - y);
+                for (int k = 0; k < n; k++) {
+                    raf.seek(fi.dataOffset + (long) rawW * (cropT + 16L * (y + k) + 6));
+                    raf.readFully(buf, k * 2 * rawW, 2 * rawW);
+                }
+                int e = NativeDev.smallRun(job, buf, n, sw, small, y * sw * 3);
+                if (e == -1) throw new OutOfMemoryError("native first reading");
+                if (e != 0) throw new IOException("native first reading failed: " + e);
+                y += n;
+            }
+        } finally {
+            raf.close();
         }
     }
 
@@ -227,14 +262,32 @@ public final class FilmDeveloper {
             if (w.cancelled()) throw new Cancelled();
             w.progress(STAGE_READING, 0);
         }
-        {
+        // in C when the library is there: the two rows of each sixteen are read here and decoded there
+        long sJob = 0L;
+        if (o.useNative && NativeDev.OK) {
+            int[] sv = new int[12];
+            sv[0] = rawW;
+            sv[1] = cropL;
+            sv[2] = clip;
+            System.arraycopy(m, 0, sv, 3, 9);
+            sJob = NativeDev.smallNew(sv, info.curve, tabR, tabG, tabB);
+            if (sJob == 0L) throw new OutOfMemoryError("native first reading");
+        }
+        final long smallJob = sJob;
+        Future<?>[] sFut = null;
+        try {
             final int parts = Math.min(threads, sh);
             final ArwInfo fi = info;
             Future<?>[] fut = new Future<?>[parts];
+            sFut = fut;
             for (int i = 0; i < parts; i++) {
                 final int ya = sh * i / parts, yb = sh * (i + 1) / parts;
                 Callable<Void> part = new Callable<Void>() {
                     public Void call() throws IOException {
+                        if (smallJob != 0L) {
+                            readSmallNative(arw, fi, smallJob, rawW, cropT, sw, ya, yb, small);
+                            return null;
+                        }
                         Arw2Decoder dec = new Arw2Decoder(rawW, fi.curve);
                         int[] row0 = new int[rawW];
                         int[] row1 = new int[rawW];
@@ -285,6 +338,9 @@ public final class FilmDeveloper {
             if (pool != null) {
                 for (int i = 0; i < parts; i++) await(fut[i]);
             }
+        } finally {
+            // free the C job only once no part can still be inside it (a failed part stops the awaits early)
+            if (sJob != 0L && allFinished(sFut)) NativeDev.jobFree(sJob);
         }
         if (w != null && w.cancelled()) throw new Cancelled();
 
@@ -431,12 +487,20 @@ public final class FilmDeveloper {
         FileInputStream fin = new FileInputStream(arw);
         BufferedOutputStream os = new BufferedOutputStream(new FileOutputStream(tmp), 1 << 16);
         BandTask[] task = new BandTask[threads];
+        long nJob = 0;
         boolean ok = false;
         try {
             JpegWriter jw = new JpegWriter(os, outW, outH, o.quality, info.orientation);
             // two sets of raw buffers: while one group of bands is developed, the next is read from the card
             byte[][][] raw = new byte[2][threads][bandBytes];
-            for (int i = 0; i < threads; i++) task[i] = new BandTask(j, jw.newBand());
+            if (o.useNative && NativeDev.OK) nJob = nativeJob(j, o.quality);
+            for (int i = 0; i < threads; i++) {
+                task[i] = new BandTask(j, jw.newBand());
+                if (nJob != 0) {
+                    task[i].nat = NativeDev.bandNew(nJob);
+                    if (task[i].nat == 0) throw new OutOfMemoryError("native band");
+                }
+            }
             skipFully(fin, info.dataOffset + (long) rawW * cropT);
             Future<?>[] fut = new Future<?>[threads];
             int next = 0;                               // the next band to read
@@ -458,7 +522,7 @@ public final class FilmDeveloper {
                     if (pool != null) await(fut[i]);
                     else task[i].run();
                     tIo = System.nanoTime();
-                    jw.writeSegment(task[i].enc.data(), task[i].jpegLen, task[i].rows);
+                    jw.writeSegment(task[i].data(), task[i].jpegLen, task[i].rows);
                     nsIo += System.nanoTime() - tIo;
                 }
                 first += have;
@@ -490,6 +554,17 @@ public final class FilmDeveloper {
                 ok = false;
             }
             if (!ok) tmp.delete();
+            // the pool has finished (or been stopped) by now, so no thread is inside the library; if a stopped
+            // thread is somehow still running after the wait, the C memory is left rather than freed under it
+            if (nJob != 0 && (ok || pool == null || pool.isTerminated())) {
+                for (int i = 0; i < threads; i++) {
+                    if (task[i] != null) task[i].takeNativeTimes();
+                }
+                for (int i = 0; i < threads; i++) {
+                    if (task[i] != null && task[i].nat != 0) NativeDev.bandFree(task[i].nat);
+                }
+                NativeDev.jobFree(nJob);
+            }
         }
         if (out.exists() && !out.delete()) throw new IOException("cannot replace " + out.getName());
         if (!tmp.renameTo(out)) throw new IOException("cannot rename " + tmp.getName());
@@ -499,6 +574,7 @@ public final class FilmDeveloper {
         res.height = outH;
         res.ev = ev;
         res.threads = threads;
+        res.nativeUsed = nJob != 0;
         res.readMs = tRead - t0;
         res.totalMs = System.currentTimeMillis() - t0;
         res.ioMs = nsIo / 1000000L;
@@ -511,6 +587,25 @@ public final class FilmDeveloper {
     }
 
     /** Waits for a piece of work on the pool; what it threw is thrown here. */
+    /** Waits for every future still running; false if interrupted first (then some may still run). */
+    private static boolean allFinished(Future<?>[] fut) {
+        if (fut == null) return true;
+        for (Future<?> f : fut) {
+            if (f == null || f.isDone()) continue;
+            try {
+                f.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (ExecutionException e) {
+                // its failure was or will be reported by await
+            } catch (java.util.concurrent.CancellationException e) {
+                // never started
+            }
+        }
+        return true;
+    }
+
     private static void await(Future<?> f) throws IOException {
         try {
             f.get();
@@ -541,6 +636,44 @@ public final class FilmDeveloper {
             n++;
         }
         return n;
+    }
+
+    /** The job handed to the C library, or 0 when it has no memory for it (then the Java bands run). */
+    private static long nativeJob(Job j, int quality) {
+        int[] v = new int[NativeDev.I_COUNT];
+        v[NativeDev.I_RAWW] = j.rawW;
+        v[NativeDev.I_CROPL] = j.cropL;
+        v[NativeDev.I_SCALE] = j.scale;
+        v[NativeDev.I_Q] = j.q;
+        v[NativeDev.I_NORM] = j.norm;
+        v[NativeDev.I_SHIFT] = j.shift;
+        v[NativeDev.I_OUTW] = j.outW;
+        v[NativeDev.I_OUTH] = j.outH;
+        System.arraycopy(j.m, 0, v, NativeDev.I_M0, 9);
+        v[NativeDev.I_CLIP] = j.clip;
+        v[NativeDev.I_GAIN] = j.gain;
+        v[NativeDev.I_THR] = j.thr;
+        v[NativeDev.I_HALR] = j.halR;
+        v[NativeDev.I_HALG] = j.halG;
+        v[NativeDev.I_HALB] = j.halB;
+        v[NativeDev.I_GRAINS] = j.grainS;
+        v[NativeDev.I_KQ] = j.kq;
+        v[NativeDev.I_KNORM] = j.knorm;
+        v[NativeDev.I_SEED] = j.seed;
+        v[NativeDev.I_MONO] = j.mono ? 1 : 0;
+        byte[] flat = null;
+        if (j.stamp != null) {
+            int sh = j.stamp.length, sw = j.stamp[0].length;
+            flat = new byte[sh * sw];
+            for (int y = 0; y < sh; y++) System.arraycopy(j.stamp[y], 0, flat, y * sw, sw);
+            v[NativeDev.I_STAMPW] = sw;
+            v[NativeDev.I_STAMPH] = sh;
+            v[NativeDev.I_STAMPX0] = j.stampX0;
+            v[NativeDev.I_STAMPY0] = j.stampY0;
+        }
+        v[NativeDev.I_QUALITY] = quality;
+        return NativeDev.jobNew(v, j.curve, j.tabR, j.tabG, j.tabB, j.cin, j.lut, j.glow, j.vx, j.gcell, j.gfrac,
+                flat);
     }
 
     /** What every band of a frame shares. Read-only once the second reading starts. */
@@ -584,6 +717,9 @@ public final class FilmDeveloper {
         int rows;
         int jpegLen;
         long nsDecode, nsPixel, nsJpeg;
+        /** The C library's band, or 0 to develop in Java. */
+        long nat;
+        private byte[] natOut;
 
         BandTask(Job j, JpegWriter.Band enc) {
             this.j = j;
@@ -606,7 +742,31 @@ public final class FilmDeveloper {
             this.rows = Math.min(16, j.outH - band * 16);
         }
 
+        /** The JPEG bytes of the band last run. */
+        byte[] data() {
+            return nat != 0 ? natOut : enc.data();
+        }
+
+        /** Adds the C library's clocks to this task's (once, when the frame is done). */
+        void takeNativeTimes() {
+            if (nat == 0) return;
+            long[] ns = new long[3];
+            NativeDev.bandTimes(nat, ns);
+            nsDecode += ns[0];
+            nsPixel += ns[1];
+            nsJpeg += ns[2];
+        }
+
         public void run() {
+            if (nat != 0) {
+                int n = NativeDev.bandRun(nat, raw, band);
+                if (n == -1) throw new OutOfMemoryError("native band " + band);
+                if (n < 0) throw new IllegalStateException("native band " + band + ": bad call");
+                if (natOut == null || natOut.length < n) natOut = new byte[n + 4096];
+                NativeDev.bandData(nat, natOut, n);
+                jpegLen = n;
+                return;
+            }
             final Job j = this.j;
             final int outW = j.outW, outH = j.outH, rawW = j.rawW, cropL = j.cropL, scale = j.scale, q = j.q;
             final int[] row0 = this.row0, row1 = this.row1, fr = this.fr, fg = this.fg, fb = this.fb;
