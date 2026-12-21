@@ -68,7 +68,7 @@ final class SonyKeys {
 
     /** The Settings row of a custom button (C1, C2, C3, AEL, Fn), or -1. */
     static int buttonRow(int sc) {
-        if (KeyMap.isAelKey(sc)) return Settings.KEY_AEL;     // 532, and the a6500's 638 (#293, temporary)
+        if (KeyMap.isAelKey(sc)) return Settings.KEY_AEL;     // 532, and the a6500's 638 (#293)
         switch (sc) {
             case SC_C1: return Settings.KEY_C1;
             case SC_C2: return Settings.KEY_C2;

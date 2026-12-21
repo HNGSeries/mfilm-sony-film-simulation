@@ -107,11 +107,17 @@ public final class RollTests {
             run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
                 public void run() { testDisplayShapeFix(); }
             });
-            run("#293 a6500: scan code 638 does the AEL row like 532 (temporary)", new TestBody() {
+            run("#293 a6500: scan code 638 (AF/MF/AEL button) does the AEL row like 532; 589 does not", new TestBody() {
                 public void run() { testAelScanCodes(); }
             });
             run("#293 a6500: no shutter event in 3.5 s but the photo is on the card -> it is the frame (DSC00499)", new TestBody() {
                 public void run() throws Exception { testLateShutterPhotoKept(sub(tmpRoot, "t18")); }
+            });
+            run("#293 review B3/B6: shot wait order (photo on card beats a late error or cancel)", new TestBody() {
+                public void run() { testShotWaitOrder(); }
+            });
+            run("#293 review B4: a photo written after a failed press joins the baseline before the next press", new TestBody() {
+                public void run() throws Exception { testLatePhotoAfterFailure(sub(tmpRoot, "t19")); }
             });
 
             if (args.length >= 1) {
@@ -1247,7 +1253,11 @@ public final class RollTests {
         check("".equals(KeyMap.slotName(NONE)), "no name for none");
     }
 
-    /** #293: the a6500's 638 (AEL button or AF/MF/AEL lever, still to be confirmed) does the AEL row, like 532. */
+    /**
+     * #293: the a6500's 638 (the AF/MF/AEL button, both lever positions in the vc122 key test) does the AEL
+     * row, like 532. The lever's 589, the lens's 530 and the mode dial's 572 do not. (SonyKeys.buttonRow, which
+     * maps these to the Settings row, needs Android and is not run here.)
+     */
     private static void testAelScanCodes() {
         check(KeyMap.SC_AEL == 532 && KeyMap.SC_AEL_AFMF == 638, "AEL scan codes");
         check(KeyMap.isAelKey(532), "532 is AEL");
@@ -1255,11 +1265,67 @@ public final class RollTests {
         // the other custom buttons, the dials and the keys every body has stay what they were
         int[] others = {520, 622, 623, 659, 595, 528, 529, 634, 635, 525, 526, 232, 513, 514, 515, 516, 518, 655, 0};
         for (int i = 0; i < others.length; i++) check(!KeyMap.isAelKey(others[i]), "not AEL: " + others[i]);
-        // 589 (AF/MF/AEL lever, second a6500 log) is only logged: never the AEL row
-        check(KeyMap.SC_SLI_AF_MF_AEL == 589 && !KeyMap.isAelKey(589), "589 does not do the AEL row");
-        check(KeyMap.isAelFamily(532) && KeyMap.isAelFamily(638) && KeyMap.isAelFamily(589), "532/638/589 are logged");
-        for (int i = 0; i < others.length; i++) check(!KeyMap.isAelFamily(others[i]), "not logged as AEL: " + others[i]);
-        check(!KeyMap.isAelFamily(530) && !KeyMap.isAelFamily(572), "lens attach and mode dial are not AEL");
+        check(!KeyMap.isAelKey(589), "589 (AF/MF/AEL lever) does not do the AEL row");
+        check(!KeyMap.isAelKey(530) && !KeyMap.isAelKey(572), "lens attach and mode dial are not AEL");
+    }
+
+    /**
+     * #293 review B3/B6: the order of ShotWait.decide. A new photo on the card wins over a late camera error
+     * or a "canceled" status; before that photo, an error beats the status, the status beats the times.
+     */
+    private static void testShotWaitOrder() {
+        long t = ShotWait.SHUTTER_TIMEOUT_MS;
+        long g = ShotWait.SHUTTER_GRACE_MS;
+        // B3: the photo is on the card, then a late error / status 1 / status 2 comes: keep following it
+        check(ShotWait.decide(true, false, -1, true, t + 100) == ShotWait.FOLLOW, "photo seen beats a late camera error");
+        check(ShotWait.decide(false, true, 1, true, t + 100) == ShotWait.FOLLOW, "photo seen beats a late cancel");
+        check(ShotWait.decide(true, true, 2, true, g + 1) == ShotWait.FOLLOW, "photo seen beats error and status, any time");
+        check(ShotWait.ignoredLateFailure(true, false, -1, true), "the late error is logged as ignored");
+        check(ShotWait.ignoredLateFailure(false, true, 1, true), "the late cancel is logged as ignored");
+        check(!ShotWait.ignoredLateFailure(false, true, 0, true), "status 0 is nothing to log");
+        check(!ShotWait.ignoredLateFailure(true, true, 1, false), "no photo seen: a real failure, not ignored");
+        // no photo yet: error, then status, then the times
+        check(ShotWait.decide(true, true, 0, false, 100) == ShotWait.FAIL_ERROR, "camera error before the status");
+        check(ShotWait.decide(true, false, -1, false, g + 1) == ShotWait.FAIL_ERROR, "camera error before the timeout");
+        check(ShotWait.decide(false, true, 1, false, 100) == ShotWait.FAIL_SHUTTER, "status 1: Shutter canceled");
+        check(ShotWait.decide(false, true, 2, false, g + 1) == ShotWait.FAIL_SHUTTER, "status before the timeout");
+        check(ShotWait.decide(false, true, 0, false, 100) == ShotWait.FOLLOW, "status 0: follow the file");
+        check(ShotWait.decide(false, true, 0, false, g + 1) == ShotWait.FOLLOW, "status 0 late: still follow");
+        // no event, no photo: the times
+        check(ShotWait.decide(false, false, -1, false, 0) == ShotWait.WAIT, "wait at the press");
+        check(ShotWait.decide(false, false, -1, false, t) == ShotWait.WAIT, "wait up to 3.5 s");
+        check(ShotWait.decide(false, false, -1, false, t + 1) == ShotWait.LATE_SCAN, "look on the card after 3.5 s");
+        check(ShotWait.decide(false, false, -1, false, g) == ShotWait.LATE_SCAN, "look on the card up to 8 s");
+        check(ShotWait.decide(false, false, -1, false, g + 1) == ShotWait.FAIL_TIMEOUT, "Shutter timeout after 8 s");
+    }
+
+    /**
+     * #293 review B4: the shot failed at 8 s ("Shutter timeout") and the camera wrote DSC00499 at 9 s. The next
+     * press first adds it to the baseline, so it sees only its own DSC00500 and no "2 photos in one press".
+     */
+    private static void testLatePhotoAfterFailure(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 493; n <= 498; n++) writeRaw(new File(d100, "DSC00" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+        // the failed press left the baseline as it was; DSC00499 lands after M-Film stopped waiting
+        writeRaw(new File(d100, "DSC00499.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> late = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(late.size() == 1 && late.get(0).fileNo == 499, "the late photo is new against the old baseline");
+        DcimScanner.Snapshot fresh = ShotWait.absorbLatePhotos(base, late);
+        check(fresh.newest != null && fresh.newest.fileNo == 499, "the baseline now ends at DSC00499");
+        check(DcimScanner.findNewPhotosAfter(dcim, fresh).isEmpty(), "nothing new against the fresh baseline");
+        // the next press writes DSC00500
+        writeRaw(new File(d100, "DSC00500.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, fresh);
+        DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, fresh.newest, false);
+        check(f != null && f.fileNo == 500, "the next press takes DSC00500");
+        check(DcimScanner.countAbove(added, fresh.newest) == 1, "one press, one photo (no false drive-mode warning)");
+        // without the fix the next press would see two
+        check(DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcim, base), base.newest) == 2, "old baseline: 2 photos");
+        // null-safe: no baseline or nothing new leaves it as it was
+        check(ShotWait.absorbLatePhotos(null, late) == null, "no baseline stays none");
+        check(ShotWait.absorbLatePhotos(fresh, null) == fresh, "nothing new: same baseline");
     }
 
     /**
