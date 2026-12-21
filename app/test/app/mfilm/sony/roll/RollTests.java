@@ -1255,6 +1255,11 @@ public final class RollTests {
         // the other custom buttons, the dials and the keys every body has stay what they were
         int[] others = {520, 622, 623, 659, 595, 528, 529, 634, 635, 525, 526, 232, 513, 514, 515, 516, 518, 655, 0};
         for (int i = 0; i < others.length; i++) check(!KeyMap.isAelKey(others[i]), "not AEL: " + others[i]);
+        // 589 (AF/MF/AEL lever, second a6500 log) is only logged: never the AEL row
+        check(KeyMap.SC_SLI_AF_MF_AEL == 589 && !KeyMap.isAelKey(589), "589 does not do the AEL row");
+        check(KeyMap.isAelFamily(532) && KeyMap.isAelFamily(638) && KeyMap.isAelFamily(589), "532/638/589 are logged");
+        for (int i = 0; i < others.length; i++) check(!KeyMap.isAelFamily(others[i]), "not logged as AEL: " + others[i]);
+        check(!KeyMap.isAelFamily(530) && !KeyMap.isAelFamily(572), "lens attach and mode dial are not AEL");
     }
 
     /**

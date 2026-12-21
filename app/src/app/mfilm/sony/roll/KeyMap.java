@@ -51,6 +51,17 @@ public final class KeyMap {
         return sc == SC_AEL || sc == SC_AEL_AFMF;
     }
 
+    /**
+     * #293 (a6500, logging only): ScalarInput ISV_KEY_SLI_AF_MF_AEL, seen once in the second a6500 log. By its
+     * name the AF/MF/AEL lever; it does nothing in M-Film.
+     */
+    public static final int SC_SLI_AF_MF_AEL = 589;
+
+    /** #293 (temporary): the codes whose every press is logged, to tell the a6500's AEL button from its lever. */
+    public static boolean isAelFamily(int sc) {
+        return isAelKey(sc) || sc == SC_SLI_AF_MF_AEL;
+    }
+
     /** The value a dial set to choice should turn, or SLOT_NONE for Off or a value this mode does not let you set. */
     public static int dialSlot(int choice, int mode, int focusSlot, boolean apertureKnown) {
         if (choice == DIAL_SELECTED) {

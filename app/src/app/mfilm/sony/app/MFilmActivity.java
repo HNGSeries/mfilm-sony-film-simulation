@@ -91,6 +91,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private CameraBody body;
     /** Scan codes M-Film does not use that have already been written to the log (a new body's buttons). */
     private final java.util.HashSet<Integer> loggedKeys = new java.util.HashSet<Integer>();
+    /** #293 (temporary): lines written for every AEL / AF-MF-AEL key event, to tell the button from the lever. */
+    private int aelFamilyLines;
+    private static final int MAX_AEL_FAMILY_LINES = 24;
     private String startBanner;
     private int startBannerKind;
     private long startBannerMs;
@@ -876,6 +879,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (rep == 0 && sc != 0 && !SonyKeys.isUsed(sc) && loggedKeys.size() < 32 && loggedKeys.add(sc)) {
             logger.info("key: extra scanCode=" + sc + " keyCode=" + keyCode);
         }
+        if (rep == 0) logAelFamily(sc, "down");
         if (rep == 0 && displayWatch != null) displayWatch.poll();
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
@@ -928,6 +932,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
+        logAelFamily(sc, "up");
         if (SonyKeys.isShutterHalf(sc)) {
             if (camera != null) {
                 camera.cancelAutoFocus();
@@ -1781,6 +1786,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         stepSlot(slot, dir);
+    }
+
+    /**
+     * #293 (temporary): every down/up of 532, 638 and 589 with the AEL row's setting, so a guided test on the
+     * a6500 can tell which control sends which code (the "extra scanCode" line is only the first press).
+     */
+    private void logAelFamily(int sc, String edge) {
+        if (!KeyMap.isAelFamily(sc) || aelFamilyLines >= MAX_AEL_FAMILY_LINES) return;
+        aelFamilyLines++;
+        int choice = Settings.get(storeState, Settings.KEY_AEL);
+        String row = choice >= 0 && choice < KeyMap.BUTTON_CHOICES.length ? KeyMap.BUTTON_CHOICES[choice] : ("" + choice);
+        logger.info("key #293: scanCode=" + sc + " " + edge + " (AEL row=" + row + ")"
+                + (aelFamilyLines == MAX_AEL_FAMILY_LINES ? " (no more #293 key lines)" : ""));
     }
 
     /** C1, C2, C3, AEL or Fn pressed while shooting, as set in Settings. */
