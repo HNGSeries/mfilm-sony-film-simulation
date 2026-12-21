@@ -63,13 +63,26 @@ permission. Try these in order:
    **No application**.
 3. Unplug the camera, close the installer, open the installer, plug the camera in.
 4. Apple chip Macs: if the Mac asks "Allow accessory to connect?", press **Allow**.
-5. Still "Access denied": run it once with administrator rights. In Terminal, in the folder with the app:
+5. Still "Access denied": run it once with administrator rights.
 
-   ```
-   sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
-   ```
+   **Read this first.** `sudo` runs the installer with full administrator (root) rights over the whole Mac,
+   not only USB, until you close it. Only do this with the copy you just unzipped from the zip you downloaded
+   from the official releases page,
+   [github.com/HNGSeries/mfilm-sony-film-simulation/releases](https://github.com/HNGSeries/mfilm-sony-film-simulation/releases).
+   Never with a file someone sent you or got from anywhere else.
 
-   Type your Mac password (nothing shows while you type). The same window opens; close it when it says
-   **"Done!"**. This gives the installer full rights over USB for that run only.
+   1. Open Terminal (Applications › Utilities › Terminal).
+   2. Type `cd ` (with a space after it), drag the folder that holds `M-Film Sony Installer.app` into the
+      Terminal window, and press Return.
+   3. Type this and press Return:
+
+      ```
+      sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
+      ```
+
+   4. Type your Mac password (nothing shows while you type) and press Return. The same window opens.
+
+   The camera may disconnect and connect again by itself once: that is normal, don't unplug it. Close the
+   window when it says **"Done!"**; the administrator rights end with it.
 
 Under the hood it uses Sony-PMCA-RE by ma1co (MIT), the same tool as `pmca-console`.

@@ -279,7 +279,9 @@ MSG = {
     'search': 'Looking for the camera… Plug in the USB cable and turn the camera on.',
     'none': 'No camera yet. Check that it is on and that USB Connection is set to MTP.',
     'many': 'More than one camera is connected. Unplug all but one.',
-    'mode': 'The camera is in a USB mode that can\'t be used. Set USB Connection to MTP or Mass Storage.',
+    # Mass Storage needs the macOS storage driver out of the way, which only root can do (see _patch_mac_detach)
+    'mode': 'The camera is in a USB mode that can\'t be used. Set USB Connection to MTP%s.'
+            % ('' if sys.platform == 'darwin' else ' or Mass Storage'),
     'switch': 'Camera found. Switching it to app install mode…',
     'noapps': 'This camera can\'t install apps (it isn\'t a PlayMemories camera).',
     'ask': 'M-Film isn\'t made for this camera yet.',
@@ -345,19 +347,49 @@ def _access_denied(e):
     return False
 
 
+_stopped = {}  # how often pkill stopped each macOS camera service this run
+
+
+def _milestone(n):
+    """True for 1, 2, 5, 10, 20, 50, 100, ..."""
+    while n >= 10 and n % 10 == 0:
+        n //= 10
+    return n in (1, 2, 5)
+
+
 def _free_camera_on_mac():
-    """macOS's photo import service (ptpcamerad) grabs MTP cameras; launchd restarts it by itself later."""
+    """macOS's photo import service (ptpcamerad) grabs MTP cameras; launchd can start it again at any time."""
     if sys.platform != 'darwin':
         return
     for name in ('ptpcamerad', 'PTPCamera'):
+        key = 'free-' + name
         try:
-            # pkill: 0 = stopped one, 1 = none running, anything else = could not
-            r = subprocess.call(['pkill', '-x', name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            text = {0: 'stopped %s (it held the camera)' % name, 1: None}.get(r, 'could not stop %s (pkill exit %s)' % (name, r))
+            # pkill exit 0: it signalled at least one process. Exit 1: none matched, but also when kill() was
+            # refused (EPERM), which only shows on stderr. Anything else: pkill itself failed.
+            p = subprocess.run(['pkill', '-x', name], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                               text=True, timeout=5)
+            lines = (p.stderr or '').strip().splitlines()
+            err = lines[0].strip() if lines else ''
+            if p.returncode == 0:
+                # the count is in the line, so a service that launchd keeps starting again shows up in the log
+                # (at the 1st, 2nd, 5th, 10th, 20th... stop) instead of looking like one stop
+                n = _stopped[name] = _stopped.get(name, 0) + 1
+                if _milestone(n):
+                    print('macOS camera service: stopped %s (it can hold the camera), %d time%s this run'
+                          % (name, n, '' if n == 1 else 's'))
+                _noted.pop(key, None)
+                continue
+            if p.returncode == 1:
+                text = err and 'could not stop %s: %s' % (name, err)
+            else:
+                text = 'could not stop %s (pkill exit %s%s)' % (name, p.returncode, ': ' + err if err else '')
         except Exception as e:
             text = 'could not stop %s: %s' % (name, _describe(e))
-        # logged when it changes; "stopped" again on every scan means something keeps starting it
-        _note('free-' + name, text and 'macOS camera service: %s' % text)
+        # a failure is logged when its text changes (the scan repeats every 2 s)
+        _note(key, text and 'macOS camera service: %s' % text)
+
+
+_detach_patched = False
 
 
 def _patch_mac_detach():
@@ -369,9 +401,10 @@ def _patch_mac_detach():
     it always fails with Errno 13 and PMCA-RE only lets NotImplementedError pass. Without the detach the next
     step simply claims the interface: it works if nothing holds it, and fails with the same Access denied if
     something does. As root the detach works and nothing here changes."""
-    if sys.platform != 'darwin' or _noted.get('patched'):
+    global _detach_patched
+    if sys.platform != 'darwin' or _detach_patched:
         return
-    _noted['patched'] = True
+    _detach_patched = True
     try:
         import usb.core
         from pmca.usb.driver.generic import libusb as pmca_libusb
@@ -446,7 +479,7 @@ def run(apk, stop, allow_other=None):
                 _note('scan', None)
             except Exception as e:
                 _note('scan', 'Scan error: %s' % _describe(e))
-                denied = _access_denied(e)
+                denied = sys.platform == 'darwin' and _access_denied(e)  # the 'busy' text is about the Mac
                 devices = []
             if not devices:
                 _say('busy' if denied else 'none')

@@ -56,12 +56,20 @@
 2. ปิด Photos, Image Capture, Preview, Lightroom, Capture One, Android File Transfer, OpenMTP และแอปกล้อง/มือถืออื่นทั้งหมด ใน Image Capture เลือกกล้อง แล้วตั้ง "Connecting this camera opens" เป็น **No application**
 3. ถอดสายกล้อง ปิดโปรแกรม เปิดโปรแกรมใหม่ แล้วเสียบกล้อง
 4. Mac ชิป Apple: ถ้าขึ้น "Allow accessory to connect?" กด **Allow**
-5. ยังขึ้น "Access denied": เปิดด้วยสิทธิ์ผู้ดูแลระบบหนึ่งครั้ง เปิด Terminal ในโฟลเดอร์ที่มีแอป แล้วพิมพ์
+5. ยังขึ้น "Access denied": เปิดด้วยสิทธิ์ผู้ดูแลระบบหนึ่งครั้ง
 
-   ```
-   sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
-   ```
+   **อ่านก่อน** `sudo` ให้โปรแกรมมีสิทธิ์ผู้ดูแลระบบ (root) เต็มทั้งเครื่อง ไม่ใช่แค่ USB จนกว่าจะปิดหน้าต่าง ทำแบบนี้เฉพาะกับไฟล์ที่เพิ่งแตกจาก zip ที่ดาวน์โหลดจากหน้า releases ทางการเท่านั้น [github.com/HNGSeries/mfilm-sony-film-simulation/releases](https://github.com/HNGSeries/mfilm-sony-film-simulation/releases) ห้ามใช้กับไฟล์ที่มีคนส่งมาหรือได้มาจากที่อื่น
 
-   ใส่รหัส Mac (พิมพ์แล้วไม่ขึ้นตัวอักษร เป็นเรื่องปกติ) หน้าต่างเดิมจะเปิดขึ้น ปิดได้เมื่อขึ้น **"Done!"** สิทธิ์นี้ใช้แค่รอบนั้นรอบเดียว
+   1. เปิด Terminal (Applications › Utilities › Terminal)
+   2. พิมพ์ `cd ` (มีเว้นวรรคต่อท้าย) ลากโฟลเดอร์ที่มี `M-Film Sony Installer.app` มาวางในหน้าต่าง Terminal แล้วกด Return
+   3. พิมพ์คำสั่งนี้แล้วกด Return
+
+      ```
+      sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
+      ```
+
+   4. ใส่รหัส Mac (พิมพ์แล้วไม่ขึ้นตัวอักษร เป็นเรื่องปกติ) แล้วกด Return หน้าต่างเดิมจะเปิดขึ้น
+
+   กล้องอาจหลุดแล้วต่อใหม่เองหนึ่งครั้ง เป็นเรื่องปกติ อย่าถอดสาย ปิดหน้าต่างได้เมื่อขึ้น **"Done!"** สิทธิ์ผู้ดูแลระบบจะหมดไปพร้อมกัน
 
 เบื้องหลังโปรแกรมใช้ Sony-PMCA-RE ของ ma1co (MIT) ตัวเดียวกับ `pmca-console` ที่ใช้อยู่
