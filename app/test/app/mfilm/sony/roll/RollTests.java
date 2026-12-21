@@ -110,6 +110,9 @@ public final class RollTests {
             run("#293 a6500: scan code 638 does the AEL row like 532 (temporary)", new TestBody() {
                 public void run() { testAelScanCodes(); }
             });
+            run("#293 a6500: no shutter event in 3.5 s but the photo is on the card -> it is the frame (DSC00499)", new TestBody() {
+                public void run() throws Exception { testLateShutterPhotoKept(sub(tmpRoot, "t18")); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -1252,5 +1255,50 @@ public final class RollTests {
         // the other custom buttons, the dials and the keys every body has stay what they were
         int[] others = {520, 622, 623, 659, 595, 528, 529, 634, 635, 525, 526, 232, 513, 514, 515, 516, 518, 655, 0};
         for (int i = 0; i < others.length; i++) check(!KeyMap.isAelKey(others[i]), "not AEL: " + others[i]);
+    }
+
+    /**
+     * Replays issue #293 (ILCE-6500 MFILM.LOG roll 002): frame 7's press got no shutter event in 3.5 s
+     * ("shot failed (3538 ms): Shutter timeout") but the camera wrote DSC00499. The next press then saw
+     * 499 + 500, took 500 and warned "one press made 2 photos". 499 was never a frame.
+     */
+    private static void testLateShutterPhotoKept(File root) throws Exception {
+        long t = ShotWait.SHUTTER_TIMEOUT_MS;
+        long g = ShotWait.SHUTTER_GRACE_MS;
+        check(t == 3500L && g > t && g < 15000L, "3.5 s, then the grace time, still under the 15 s file timeout");
+        // the shutter event came: as before, no late scan, follow the file, never a shutter timeout
+        check(!ShotWait.lateScan(true, false, g + 1), "event came: no late scan");
+        check(ShotWait.followFile(true, false), "event came: follow the file");
+        check(!ShotWait.shutterTimedOut(true, false, g + 1), "event came: no shutter timeout");
+        // no event yet
+        check(!ShotWait.lateScan(false, false, t), "no late scan before 3.5 s");
+        check(ShotWait.lateScan(false, false, t + 1), "late scan after 3.5 s");
+        check(!ShotWait.followFile(false, false), "no event, no photo: nothing to follow");
+        check(!ShotWait.shutterTimedOut(false, false, t + 38), "3538 ms is no longer a failure (#293)");
+        check(ShotWait.shutterTimedOut(false, false, g + 1), "no event and no photo by the grace time: Shutter timeout");
+        // no event but the photo is on the card
+        check(ShotWait.followFile(false, true), "photo on the card: follow it");
+        check(!ShotWait.lateScan(false, true, t + 500), "photo seen: stop the late scan");
+        check(!ShotWait.shutterTimedOut(false, true, g + 1), "photo seen: no shutter timeout, the 15 s file timeout rules");
+
+        // the card side: frames 1-6 = DSC00493-498, then the late press writes DSC00499
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 493; n <= 498; n++) writeRaw(new File(d100, "DSC00" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(DcimScanner.pickShotFile(added, base.newest, false) == null, "at 3.5 s the photo may not be on the card yet");
+        writeRaw(new File(d100, "DSC00499.ARW"), new byte[4096]);
+        added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f7 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f7 != null && f7.dirNo == 100 && f7.fileNo == 499, "the late scan finds DSC00499 for frame 7");
+        check(DcimScanner.countAbove(added, base.newest) == 1, "one press, one photo");
+        base = base.withAdded(100, 499);
+        // the next press: only DSC00500 is new, so no false "2 photos in one press"
+        writeRaw(new File(d100, "DSC00500.ARW"), new byte[4096]);
+        added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f8 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f8 != null && f8.fileNo == 500, "frame 8 = DSC00500");
+        check(DcimScanner.countAbove(added, base.newest) == 1, "no false drive-mode warning (#293 had 2)");
     }
 }

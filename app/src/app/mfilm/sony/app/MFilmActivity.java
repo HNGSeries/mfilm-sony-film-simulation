@@ -31,6 +31,7 @@ import app.mfilm.sony.roll.KeyMap;
 import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
+import app.mfilm.sony.roll.ShotWait;
 
 /**
  * M-Film main Activity for Sony PMCA cameras (tested: A5000; built for a5100, a6000, a6300, a6500; API 10, 640x480 framebuffer).
@@ -54,7 +55,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     static final String VERSION = "0.1.0";
 
     private static final long MIN_CARD_FREE_MB = 100L;
-    private static final long SHUTTER_TIMEOUT_MS = 3500L;
     private static final long FILE_TIMEOUT_MS = 15000L;
     private static final long FILE_STABLE_MS = 500L;
     private static final long POLL_STEP_MS = 150L;
@@ -2036,6 +2036,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         long lastDirResolve = 0L;
         String resolvedName = null;
         boolean resolvedHasArw = false;
+        boolean lateFileSeen = false;
 
         while (!paused) {
             long now = SystemClock.uptimeMillis();
@@ -2077,13 +2078,39 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                         sStatus == 1 ? "Shutter canceled" : ("Shutter error " + sStatus), null);
                 return;
             }
-            if (!shutterReady && el > SHUTTER_TIMEOUT_MS) {
+            // #293: no shutter event after 3.5 s. The camera may still have taken the photo, so look on the card
+            // (only files above the newest file before the press) until the grace time ends.
+            if (ShotWait.lateScan(shutterReady, lateFileSeen, el) && now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS) {
+                lastFallbackScan = now;
+                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, false);
+                if (found != null) {
+                    lateFileSeen = true;
+                    if (targetFile < 0) {
+                        targetDir = found.dirNo;
+                        targetFile = found.fileNo;
+                        lastSig = Long.MIN_VALUE;
+                        stableSince = 0L;
+                        resolvedName = null;
+                    }
+                    final long lateMs = el;
+                    final int lateDir = found.dirNo;
+                    final int lateFile = found.fileNo;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            logger.info("WARN no shutter event in " + ShotWait.SHUTTER_TIMEOUT_MS + " ms, but a new photo is on the card ("
+                                    + lateDir + "/" + lateFile + " at " + lateMs + " ms): following it");
+                        }
+                    });
+                }
+            }
+            if (ShotWait.shutterTimedOut(shutterReady, lateFileSeen, el)) {
                 completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Shutter timeout", null);
                 return;
             }
+            final boolean follow = ShotWait.followFile(shutterReady, lateFileSeen);
 
             // N5: ReviewInfo gave a file number but no usable folder: find the folder holding that new file.
-            if (shutterReady && targetFile >= 0 && targetDir < 100 && now - lastDirResolve >= DIR_RESOLVE_INTERVAL_MS) {
+            if (follow && targetFile >= 0 && targetDir < 100 && now - lastDirResolve >= DIR_RESOLVE_INTERVAL_MS) {
                 lastDirResolve = now;
                 int d = DcimScanner.findDirForFileNo(dcimDir, targetFile, preShotBaseline);
                 if (d >= 100) {
@@ -2094,7 +2121,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
 
             // Fallback when half-press skipped ReviewInfo: discover ANY new DCF file added since preShotBaseline.
-            if (shutterReady && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
+            if (follow && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
                     && (now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS)) {
                 lastFallbackScan = now;
                 DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, false);
@@ -2108,7 +2135,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
 
             // Poll card file sizes directly (never relies on PreviewStartListener).
-            if (shutterReady && targetFile >= 0 && targetDir >= 100) {
+            if (follow && targetFile >= 0 && targetDir >= 100) {
                 DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, targetDir, targetFile, expectedExts);
                 if (probe.primaryFilename != null) {
                     resolvedName = probe.primaryFilename;
@@ -2127,7 +2154,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
 
             if (el > FILE_TIMEOUT_MS) {
-                if (resolvedName == null && shutterReady) {
+                if (resolvedName == null && follow) {
                     DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, true);
                     if (found != null) {
                         DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, found.dirNo, found.fileNo, expectedExts);
