@@ -48,4 +48,20 @@
 - Mac: ปิดแอป Photos / Image Capture ก่อน
 - ติดตั้งไม่สำเร็จ: ถอดสาย เสียบใหม่ กด **"Try again"** ถ้ายังไม่ได้ กด **"Copy log"** แล้วส่งมา
 
+## Mac: ขึ้น "Access denied" / "the Mac won't let the installer use it"
+
+ใน log มี `[Errno 13] Access denied (insufficient permissions)` แปลว่า Mac เห็นกล้องแล้ว แต่มีโปรแกรมอื่นจับกล้องไว้ และ macOS ไม่ยอมให้โปรแกรมทั่วไปแย่งกล้องมาถ้าไม่มีสิทธิ์จาก Apple ลองตามลำดับ:
+
+1. กล้อง: USB Connection เป็น **MTP** (Mass Storage ใช้กับ Mac ไม่ได้)
+2. ปิด Photos, Image Capture, Preview, Lightroom, Capture One, Android File Transfer, OpenMTP และแอปกล้อง/มือถืออื่นทั้งหมด ใน Image Capture เลือกกล้อง แล้วตั้ง "Connecting this camera opens" เป็น **No application**
+3. ถอดสายกล้อง ปิดโปรแกรม เปิดโปรแกรมใหม่ แล้วเสียบกล้อง
+4. Mac ชิป Apple: ถ้าขึ้น "Allow accessory to connect?" กด **Allow**
+5. ยังขึ้น "Access denied": เปิดด้วยสิทธิ์ผู้ดูแลระบบหนึ่งครั้ง เปิด Terminal ในโฟลเดอร์ที่มีแอป แล้วพิมพ์
+
+   ```
+   sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
+   ```
+
+   ใส่รหัส Mac (พิมพ์แล้วไม่ขึ้นตัวอักษร เป็นเรื่องปกติ) หน้าต่างเดิมจะเปิดขึ้น ปิดได้เมื่อขึ้น **"Done!"** สิทธิ์นี้ใช้แค่รอบนั้นรอบเดียว
+
 เบื้องหลังโปรแกรมใช้ Sony-PMCA-RE ของ ma1co (MIT) ตัวเดียวกับ `pmca-console` ที่ใช้อยู่
