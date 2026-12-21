@@ -107,6 +107,9 @@ public final class RollTests {
             run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
                 public void run() { testDisplayShapeFix(); }
             });
+            run("#15 ShotDiag: heartbeat schedule, /proc parsing, CPU share; log card write off the buffer lock", new TestBody() {
+                public void run() throws Exception { testShotDiag(sub(tmpRoot, "t18")); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -136,6 +139,89 @@ public final class RollTests {
             System.out.println("  FAIL  " + name + ": " + t);
             t.printStackTrace(System.out);
         }
+    }
+
+    private static void testShotDiag(File dir) throws Exception {
+        // heartbeat: first at 250 ms, each once, missed ones skipped, none after the last
+        check(!ShotDiag.heartbeatDue(249L, 0), "no beat before 250 ms");
+        check(ShotDiag.heartbeatDue(250L, 0), "beat 0 at 250 ms");
+        check(ShotDiag.nextHeartbeat(250L, 0) == 1, "next after 250 ms is 1");
+        check(!ShotDiag.heartbeatDue(400L, 1), "beat 1 not before 500 ms");
+        check(ShotDiag.nextHeartbeat(5200L, 1) == 6, "a stall skips missed beats (5200 ms -> 6)");
+        check(!ShotDiag.heartbeatDue(5300L, 6), "no repeat beat at 5300 ms");
+        int last = ShotDiag.HEARTBEAT_MS.length;
+        check(ShotDiag.nextHeartbeat(60000L, 0) == last, "all beats used by 60 s");
+        check(!ShotDiag.heartbeatDue(60000L, last), "no beat after the last");
+        int beats = 0;
+        int writes = 0;
+        for (long el = 0; el <= 16000L; el += 150L) {
+            if (ShotDiag.heartbeatDue(el, beats)) {
+                beats = ShotDiag.nextHeartbeat(el, beats);
+                writes++;
+            }
+        }
+        check(beats == last && writes == last, "150 ms polling writes each beat once: " + beats + "/" + writes);
+
+        String meminfo = "MemTotal:         204800 kB\nMemFree:           12800 kB\nBuffers:            1024 kB\n"
+                + "Cached:            30720 kB\n";
+        check(ShotDiag.meminfoKb(meminfo, "MemFree") == 12800L, "MemFree kB");
+        check(ShotDiag.meminfoKb(meminfo, "Mem") == -1L, "key prefix does not match a longer key");
+        check("free=13MB cached=30MB".equals(ShotDiag.memSummary(meminfo)), "mem summary: " + ShotDiag.memSummary(meminfo));
+        check("free=? cached=?".equals(ShotDiag.memSummary(null)), "mem summary without /proc");
+        check("1.84".equals(ShotDiag.load1("1.84 1.20 0.90 2/180 1234\n")), "load1");
+        check("?".equals(ShotDiag.load1(null)), "load1 without /proc");
+        check("85%".equals(ShotDiag.cpuShare(850L, 1000L)), "cpu share");
+        check("?".equals(ShotDiag.cpuShare(10L, 0L)), "cpu share without wall time");
+
+        File f = new File(dir, "MEMINFO.TXT");
+        FileOutputStream out = new FileOutputStream(f);
+        try {
+            out.write(meminfo.getBytes("US-ASCII"));
+        } finally {
+            out.close();
+        }
+        check(meminfo.equals(ShotDiag.readSmall(f, 4096)), "readSmall whole file");
+        check("MemTotal".equals(ShotDiag.readSmall(f, 8)), "readSmall stops at max");
+        check(ShotDiag.readSmall(new File(dir, "NONE.TXT"), 64) == null, "readSmall missing file -> null");
+
+        // info() from a camera callback must not wait for a card write in flushAtomic()
+        File logDir = sub(dir, "MFILM");
+        final AppLogger log = new AppLogger(logDir);
+        log.info("before");
+        final boolean[] infoDone = {false};
+        final boolean[] flushDone = {false};
+        Thread flusher;
+        Thread writer;
+        synchronized (log.writeLock) { // stands in for a slow card write
+            flusher = new Thread(new Runnable() {
+                public void run() {
+                    log.flushAtomic();
+                    synchronized (flushDone) { flushDone[0] = true; }
+                }
+            });
+            flusher.start();
+            Thread.sleep(100L);
+            writer = new Thread(new Runnable() {
+                public void run() {
+                    log.info("during card write");
+                    synchronized (infoDone) { infoDone[0] = true; }
+                }
+            });
+            writer.start();
+            writer.join(2000L);
+            synchronized (infoDone) { check(infoDone[0], "info() returns while the card write is held"); }
+            synchronized (flushDone) { check(!flushDone[0], "flush waits for the card write lock"); }
+        }
+        flusher.join(5000L);
+        synchronized (flushDone) { check(flushDone[0], "flush finishes after the card write"); }
+        String afterWait = new String(AtomicCardIo.readFile(new File(logDir, AppLogger.LOG_FILE)), "UTF-8");
+        check(afterWait.indexOf("during card write") >= 0,
+                "the waiting flush writes the newest buffer, not the one from before it waited");
+        log.info("after");
+        log.flushAtomic();
+        String written = new String(AtomicCardIo.readFile(new File(logDir, AppLogger.LOG_FILE)), "UTF-8");
+        check(written.indexOf("before") >= 0 && written.indexOf("during card write") >= 0
+                && written.indexOf("after") >= 0, "all lines reach MFILM.LOG");
     }
 
     private static void test83Validation() {

@@ -1258,6 +1258,13 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             String now = readDriveMode();
             log.info("drive-mode now " + now + " (M-Film shoots one frame a press; " + driveMode
                     + " comes back when the app closes)");
+            // #15 (A5000 opened in speed-prior-burst, then no shot was ever written): what else the camera
+            // changed with the drive mode. Read only.
+            try {
+                log.info("drive-mode single: params changed since open:" + paramDiff(openParams, cam.getParameters().flatten()));
+            } catch (Throwable t) {
+                log.info("drive-mode single: params unreadable (" + t + ")");
+            }
             if (now != null && "single".equalsIgnoreCase(now)) {
                 driveRestore = driveMode;
                 driveMode = now;
@@ -1379,6 +1386,33 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             return null;
         }
     }
+    /**
+     * #15: the camera's drive, format, flash and burst settings right before takePicture(), read from one
+     * getParameters() (nothing is changed), for the "shot: press" line.
+     */
+    String readPressState() {
+        if (demoMode) return "demo";
+        if (cam == null) return "camera closed";
+        try {
+            Camera.Parameters p = cam.getParameters();
+            String drive = null;
+            try {
+                Method cm = camEx != null ? findSingleArgMethod(camEx.getClass(), "createParametersModifier") : null;
+                Object mod = cm != null ? cm.invoke(camEx, p) : null;
+                Object v = mod != null ? mod.getClass().getMethod("getDriveMode").invoke(mod) : null;
+                if (v != null) drive = v.toString();
+            } catch (Throwable ignored) {
+                // unreadable on this body
+            }
+            return "drive=" + (drive != null ? drive : "unreadable") + " p.drive-mode=" + p.get("drive-mode")
+                    + " storage-fmt=" + p.get("storage-fmt") + " flash-mode=" + p.get("flash-mode")
+                    + " burst-speed=" + p.get("burst-drive-speed") + " burst-n=" + p.get("num-of-burst-picture")
+                    + " burst-release=" + p.get("burst-drive-button-release-behave");
+        } catch (Throwable t) {
+            return "unreadable: " + t;
+        }
+    }
+
     String readColorState() {
         if (cam == null) return "camera closed";
         try {

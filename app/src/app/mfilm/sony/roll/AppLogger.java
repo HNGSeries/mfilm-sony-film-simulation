@@ -51,18 +51,37 @@ public final class AppLogger {
         while (lines.size() > MAX_LINES) lines.removeFirst();
     }
 
-    /** Atomically writes the ring buffer to MFILM/MFILM.LOG. Swallows I/O errors so logging never crashes shooting. */
-    public synchronized void flushAtomic() {
+    /**
+     * Atomically writes the ring buffer to MFILM/MFILM.LOG. Swallows I/O errors so logging never crashes shooting.
+     * #15: the card write runs under {@link #writeLock}, not the buffer lock, so info() from a camera callback
+     * on the UI thread never waits for a card write (the shot watcher flushes while the camera writes a RAW).
+     * Writes are serialized, and each takes the newest buffer once it holds writeLock, so an older copy never
+     * overwrites a newer one.
+     */
+    public void flushAtomic() {
         if (mfilmDir == null) return;
+        synchronized (writeLock) {
+            writeCard(snapshot());
+        }
+    }
+
+    /** Held only while MFILM.LOG is written to the card (package-private for RollTests). */
+    final Object writeLock = new Object();
+
+    private synchronized String snapshot() {
         StringBuilder sb = new StringBuilder();
         for (String line : lines) {
             sb.append(line).append('\n');
         }
+        return sb.toString();
+    }
+
+    private void writeCard(String text) {
         byte[] bytes;
         try {
-            bytes = sb.toString().getBytes("UTF-8");
+            bytes = text.getBytes("UTF-8");
         } catch (UnsupportedEncodingException e) {
-            bytes = sb.toString().getBytes();
+            bytes = text.getBytes();
         }
         try {
             AtomicCardIo.writeAtomic(mfilmDir, LOG_FILE, bytes);
