@@ -410,6 +410,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             } else {
                 uiModel.storageFmt = camera.getStorageFormat();
                 uiModel.jpegOnly = warnJpegOnly(uiModel.storageFmt);
+                uiModel.rawOnly = DcimScanner.isRawOnlyFormat(uiModel.storageFmt);
             }
         }
         refreshSystemTelemetry();
@@ -740,6 +741,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         refreshSystemTelemetry();
         if (uiModel.jpegOnly) {
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
+        }
+        // Sony #15 / #11: the controller switches RAW only to RAW+JPG at open; still RAW only here means the
+        // camera refused, and every RAW-only log we have ended while SAVING. A standing alert like JPEG ONLY.
+        uiModel.rawOnly = !demoMode && DcimScanner.isRawOnlyFormat(uiModel.storageFmt);
+        if (uiModel.rawOnly) {
+            logger.info("WARN camera storage-fmt is still RAW only: " + uiModel.storageFmt);
         }
         // Issue #285: a film camera makes one frame per press; continuous drive makes several files. A standing
         // alert (like JPEG ONLY) so it is seen after the start-up mark and the RESUMED ROLL banner too.
@@ -1971,6 +1978,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         final String[] expectedExts = DcimScanner.expectedExtensions(fmt);
         uiModel.storageFmt = fmt;
         uiModel.jpegOnly = warnJpegOnly(fmt);
+        uiModel.rawOnly = DcimScanner.isRawOnlyFormat(fmt);
 
         final RollLog.Frame lastRecorded = roll.lastFrame();
         final int lastDirNo = lastRecorded != null ? lastRecorded.dirNo : -1;

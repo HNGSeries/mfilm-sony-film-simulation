@@ -19,6 +19,7 @@ import java.util.Locale;
 
 import app.mfilm.sony.roll.AppLogger;
 import app.mfilm.sony.roll.CameraTime;
+import app.mfilm.sony.roll.DcimScanner;
 import app.mfilm.sony.roll.ExposureModel;
 
 /**
@@ -30,10 +31,12 @@ import app.mfilm.sony.roll.ExposureModel;
  *    fails startPreview on A5000 (0.2.2 case A), so reopen replaces the SurfaceView with a fresh one (0.2.2 case B).
  * 3. Uses reflection Proxy for Sony-private review/preview listeners (no broken compile-time interfaces),
  *    and clears all listeners prior to CameraEx.release().
- * 4. Colour/storage settings stay read-only (logged on close if they ever changed). From 0.3.1 the app
- *    changes ONLY exposure: scene-mode (P/A/S/M), iso-sensitivity, exposure-compensation, and shutter/aperture
+ * 4. Colour settings stay read-only (logged on close if they ever changed). From 0.3.1 the app
+ *    changes exposure: scene-mode (P/A/S/M), iso-sensitivity, exposure-compensation, and shutter/aperture
  *    via CameraEx increment/decrement. The camera's own scene-mode/ISO/EV are snapshotted at open and
- *    written back in release(), so the camera is left exactly as the user had it.
+ *    written back in release(), so the camera is left exactly as the user had it. Two shooting settings are
+ *    also held while M-Film has the camera and put back in release(): drive mode (single, #285 / Sony #11)
+ *    and storage format (RAW only becomes RAW+JPG, Sony #15 / #11; see forceRawJpeg).
  * 5. Falls back cleanly to demo/no-camera mode on non-Sony devices (e.g. Android emulator).
  *
  * Every Sony-private exposure API is reached by reflection (the compile stub only has open/release/
@@ -147,6 +150,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     private String driveMode;
     /** The camera's own drive mode while M-Film holds it at single; null when nothing to put back. */
     private String driveRestore;
+    /** The camera's own storage format ("raw") while M-Film holds it at rawjpeg; null when nothing to put back. */
+    private String storageRestore;
     private String initialColorState;
 
     SonyCameraController(SurfaceView surfaceView, AppLogger log, Listener listener) {
@@ -217,6 +222,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         driveMode = readDriveMode();
         log.info("camera drive-mode at open: " + (driveMode != null ? driveMode : "unreadable"));
         forceSingleDrive();
+        forceRawJpeg();
+        storageFmt = getStorageFormat();
         snapshotExposure();
         startPreviewIfReady();
         if (listener != null) listener.onCameraReady(false, storageFmt);
@@ -1165,6 +1172,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             }
             restoreExposure(reason);
             restoreDrive(reason);
+            // before readColorState, so the close check compares the camera's own format with itself
+            restoreStorage(reason);
             clearAfPoint();
             String endState = readColorState();
             if (initialColorState != null && !initialColorState.equals(endState)) {
@@ -1287,6 +1296,71 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             log.info("drive-mode restored (" + reason + "): " + readDriveMode() + " (wanted " + back + ")");
         } catch (Throwable t) {
             log.info("WARN drive-mode restore failed: " + t);
+        }
+    }
+
+    /**
+     * Sony #15 / Canon-repo #305 (A5000) and Sony #11 (a5100): every log with storage-fmt=raw (RAW only) ended
+     * while SAVING, with no frame recorded and no Java crash, and a user reports RAW+JPG fixed it; RAW+JPG
+     * shot 52 frames on our A5000. So while M-Film has the camera, RAW only becomes RAW+JPG (the ARW is still
+     * written; the JPG is extra), when the camera lists rawjpeg. The camera's own format comes back in
+     * {@link #release}. When the camera refuses, the app shows the RAW ONLY alert instead.
+     */
+    private void forceRawJpeg() {
+        storageRestore = null;
+        String fmt = getStorageFormat();
+        if (!DcimScanner.isRawOnlyFormat(fmt)) return;
+        String values = null;
+        try {
+            values = cam.getParameters().get("storage-fmt-values");
+        } catch (Throwable t) {
+            log.info("storage-fmt-values unreadable: " + t);
+        }
+        if (!DcimScanner.shouldSwitchToRawJpeg(fmt, values)) {
+            log.info("WARN storage-fmt " + fmt + " kept: camera lists " + values + " (no rawjpeg)");
+            return;
+        }
+        try {
+            Camera.Parameters p = emptyParams();
+            if (p == null) return;
+            p.set("storage-fmt", "rawjpeg");
+            if (!commit(p, "storage-fmt=rawjpeg (camera had " + fmt + ")")) return;
+            String now = getStorageFormat();
+            log.info("storage-fmt now " + now + " (RAW only ended every save in #15/#11; " + fmt
+                    + " comes back when the app closes)");
+            try {
+                log.info("storage-fmt rawjpeg: params changed since open:" + paramDiff(openParams, cam.getParameters().flatten()));
+            } catch (Throwable t) {
+                log.info("storage-fmt rawjpeg: params unreadable (" + t + ")");
+            }
+            if ("rawjpeg".equalsIgnoreCase(now)) {
+                storageRestore = fmt;
+            } else {
+                log.info("WARN storage-fmt switch did not hold: " + now);
+            }
+        } catch (Throwable t) {
+            log.info("WARN storage-fmt rawjpeg refused: " + t);
+        }
+    }
+
+    private void restoreStorage(String reason) {
+        String back = storageRestore;
+        storageRestore = null;
+        if (back == null || cam == null) return;
+        try {
+            Camera.Parameters p = emptyParams();
+            if (p == null) return;
+            p.set("storage-fmt", back);
+            commit(p, null);
+            String now = null;
+            try {
+                now = cam.getParameters().get("storage-fmt");
+            } catch (Throwable ignored) {
+            }
+            if (now != null && now.length() > 0) storageFmt = now;
+            log.info("storage-fmt restored (" + reason + "): " + now + " (wanted " + back + ")");
+        } catch (Throwable t) {
+            log.info("WARN storage-fmt restore failed: " + t);
         }
     }
 

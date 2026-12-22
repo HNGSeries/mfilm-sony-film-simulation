@@ -519,6 +519,29 @@ public final class DcimScanner {
         return !low.contains("raw") && (low.contains("jpeg") || low.contains("jpg") || low.contains("fine") || low.contains("std"));
     }
 
+    /**
+     * True for RAW without JPEG ("raw"). Every RAW-only log we have (Sony #15 and the Canon-repo #305 on the
+     * A5000, Sony #11 on the a5100) ended while SAVING with no frame recorded; RAW+JPG shot fine.
+     */
+    public static boolean isRawOnlyFormat(String storageFmt) {
+        if (storageFmt == null) return false;
+        String low = storageFmt.toLowerCase(Locale.US);
+        return low.contains("raw") && !(low.contains("jpeg") || low.contains("jpg") || low.contains("fine") || low.contains("std"));
+    }
+
+    /**
+     * Whether M-Film should switch the camera from RAW only to RAW+JPG while it holds the camera: only when
+     * the camera is RAW only and its storage-fmt-values list offers "rawjpeg" (an unknown list: no switch).
+     */
+    public static boolean shouldSwitchToRawJpeg(String storageFmt, String storageFmtValues) {
+        if (!isRawOnlyFormat(storageFmt) || storageFmtValues == null) return false;
+        String[] values = storageFmtValues.split(",");
+        for (int i = 0; i < values.length; i++) {
+            if ("rawjpeg".equalsIgnoreCase(values[i].trim())) return true;
+        }
+        return false;
+    }
+
     static int parseDirNo(String name) {
         if (name == null || name.length() != 8) return -1;
         for (int i = 0; i < 3; i++) {

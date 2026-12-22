@@ -22,6 +22,9 @@ public final class RollTests {
         try {
             run("8.3 filename validation", new TestBody() { public void run() { test83Validation(); } });
             run("FilmCatalog integrity & groups", new TestBody() { public void run() { testFilmCatalog(); } });
+            run("Sony #15/#11: RAW only -> RAW+JPG decision and expected files", new TestBody() {
+                public void run() { testRawOnlyFormat(); }
+            });
             run("Roll lifecycle: load, 36 frames, rewind, next roll", new TestBody() {
                 public void run() throws Exception { testFullRollLifecycle(sub(tmpRoot, "t1")); }
             });
@@ -652,6 +655,36 @@ public final class RollTests {
         check(DcimScanner.isJpegOnlyFormat("fine"), "fine detected as JPEG-only");
         check(!DcimScanner.isJpegOnlyFormat("rawjpeg"), "rawjpeg is NOT JPEG-only");
         check(!DcimScanner.isJpegOnlyFormat("raw"), "raw is NOT JPEG-only");
+    }
+
+    /** Sony #15 / #11: RAW only is switched to RAW+JPG while M-Film holds the camera, else the RAW ONLY alert. */
+    private static void testRawOnlyFormat() {
+        check(DcimScanner.isRawOnlyFormat("raw"), "raw is RAW only");
+        check(DcimScanner.isRawOnlyFormat("RAW"), "RAW (capitals) is RAW only");
+        check(!DcimScanner.isRawOnlyFormat("rawjpeg"), "rawjpeg is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat("jpeg"), "jpeg is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat("fine"), "fine is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat(null), "null is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat(""), "empty is NOT RAW only");
+
+        String a5000 = "jpeg,raw,rawjpeg";   // storage-fmt-values from the A5000 probe 0.2.1 PARAMS.TXT
+        check(DcimScanner.shouldSwitchToRawJpeg("raw", a5000), "raw + A5000 list -> switch to rawjpeg");
+        check(DcimScanner.shouldSwitchToRawJpeg("raw", "jpeg, raw, RAWJPEG"), "list with spaces/capitals -> switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("rawjpeg", a5000), "already rawjpeg -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("jpeg", a5000), "jpeg -> no switch (JPEG ONLY alert instead)");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", null), "unknown list -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", ""), "empty list -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", "jpeg,raw"), "list without rawjpeg -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", "rawjpegx"), "near-miss value -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg(null, a5000), "null format -> no switch");
+
+        // what the shot watcher waits for, before and after the switch
+        String[] raw = DcimScanner.expectedExtensions("raw");
+        check(raw.length == 1 && "ARW".equals(raw[0]), "raw waits for ARW only");
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+        check(both.length == 2 && "ARW".equals(both[0]) && "JPG".equals(both[1]), "rawjpeg waits for ARW + JPG");
+        String[] jpg = DcimScanner.expectedExtensions("jpeg");
+        check(jpg.length == 1 && "JPG".equals(jpg[0]), "jpeg waits for JPG only");
     }
 
     private static void testDcimSnapshotEmptyJumpMultiFolder(File root) throws Exception {
