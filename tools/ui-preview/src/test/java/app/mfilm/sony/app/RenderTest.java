@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.os.Looper;
 import android.view.View;
+import app.mfilm.sony.roll.DisplayShape;
 import app.mfilm.sony.roll.FilmCatalog;
 import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
@@ -35,6 +36,16 @@ import static org.robolectric.Shadows.shadowOf;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class RenderTest {
     static final int W = 640, H = 480;
+    /** -Daspect=1.3333 draws every screen as on a display of that shape (4:3 LCDs, EVFs); 16:9 if not given. */
+    static final float ASPECT = aspect();
+    /** The layout's height on it, which is also the saved pictures' height (854 wide, so shapes are as seen). */
+    static final float LH = DisplayShape.layoutHeight(ASPECT);
+
+    static float aspect() {
+        String a = System.getProperty("aspect", "");
+        return a.length() > 0 ? Float.parseFloat(a) : DisplayShape.WIDE;
+    }
+
     File out = new File(System.getProperty("outDir", "build/ui-preview"));
 
     static RollLog roll(int no, String film, int shots, boolean rewound) {
@@ -76,11 +87,22 @@ public class RenderTest {
         MFilmOverlayView.assetDir = new File(System.getProperty("assetDir", "../../app/assets"));
         MFilmOverlayView v = new MFilmOverlayView(RuntimeEnvironment.getApplication(), m);
         v.noLayers = !layers;
+        shape(v, m, ASPECT);
         org.junit.Assert.assertEquals("Barlow", v.fontState());
         v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, W, H);
         return v;
+    }
+
+    /** What MFilmActivity.fitDisplay does when a display of this shape shows the app. */
+    static void shape(MFilmOverlayView v, MFilmOverlayView.UiModel m, float aspect) {
+        v.setDisplayAspect(aspect);
+        float[] p = DisplayShape.picture(aspect, 3f / 2f);
+        m.lvL = p[0];
+        m.lvT = p[1];
+        m.lvR = p[2];
+        m.lvB = p[3];
     }
 
     Bitmap shot(View v) {
@@ -92,8 +114,8 @@ public class RenderTest {
 
     void save(Bitmap b, String name) throws Exception {
         out.mkdirs();
-        // what the A5000 LCD shows: 640x480 framebuffer stretched to 16:9
-        Bitmap lcd = Bitmap.createScaledBitmap(b, 854, 480, true);
+        // what the display shows: the 640x480 framebuffer stretched to its shape (16:9 unless -Daspect)
+        Bitmap lcd = Bitmap.createScaledBitmap(b, 854, Math.round(LH), true);
         try (FileOutputStream o = new FileOutputStream(new File(out, name + ".png"))) {
             lcd.compress(Bitmap.CompressFormat.PNG, 100, o);
         }
@@ -394,7 +416,7 @@ public class RenderTest {
             save(to4bit(old), "shelf-undithered-lcd");
             // along a row through the glow, away from the canisters: a banded picture has a few wide steps,
             // a dithered one changes level every pixel or two
-            int y = 80 * H / 480, x0 = 300 * W / 854, x1 = 554 * W / 854;
+            int y = Math.round((shelf.shFloor - 186f * shelf.canK) * H / LH), x0 = 300 * W / 854, x1 = 554 * W / 854;
             int stepsOld = levels(to4bit(old), x0, y, x1), stepsNew = levels(to4bit(now), x0, y, x1);
             System.out.printf("GLOW row %d: level changes undithered=%d dithered=%d%n", y, stepsOld, stepsNew);
             org.junit.Assert.assertTrue("glow is not dithered to the panel's levels", stepsNew > 4 * stepsOld);
@@ -501,7 +523,7 @@ public class RenderTest {
         int[] size = new int[2];
         int[] px = print(size);
         float s = Math.min(340f / size[0], 227f / size[1]);
-        int pw = Math.round(size[0] * s * W / 854f), ph = Math.round(size[1] * s * H / 480f);
+        int pw = Math.round(size[0] * s * W / 854f), ph = Math.round(size[1] * s * H / LH);
         still("develop", MFilmOverlayView.SCREEN_DEVELOP, m -> {
             m.dDevTitle = "DEVELOPING ROLL 011 · KODAK PORTRA 400";
             m.dDevFrame = "Frame 7 of 36";
@@ -525,8 +547,8 @@ public class RenderTest {
             m.devDone = true;
             m.devPreview = Dither.picture(px, size[0], size[1], pw, ph, false, true);
         });
-        float f = Math.min(854f / size[0], 480f / size[1]);
-        int fw = Math.round(size[0] * f * W / 854f), fh = Math.round(size[1] * f * H / 480f);
+        float f = Math.min(854f / size[0], LH / size[1]);
+        int fw = Math.round(size[0] * f * W / 854f), fh = Math.round(size[1] * f * H / LH);
         still("print", MFilmOverlayView.SCREEN_PRINTS, m -> {
             m.printBmp = Dither.picture(px, size[0], size[1], fw, fh, false, true);
             m.dPrintLeft = "7 / 36";
@@ -549,6 +571,50 @@ public class RenderTest {
             m.darkRolls = darkRolls();
             m.dDarkSub = "4 rolls to develop";
         });
+    }
+
+    /**
+     * A display change while the app runs (the eye sensor of an a6000, or the 4:3 LCD of an a7): every screen
+     * must come out exactly as if the app had started on that display, going there and coming back.
+     */
+    @Test
+    public void displaySwitch() throws Exception {
+        float[] shapes = {DisplayShape.FOUR_THIRDS, 3f / 2f, DisplayShape.WIDE};
+        int[] screens = {MFilmOverlayView.SCREEN_HOME, MFilmOverlayView.SCREEN_SHELF, MFilmOverlayView.SCREEN_ROLL,
+            MFilmOverlayView.SCREEN_SETTINGS, MFilmOverlayView.SCREEN_SHOOTING, MFilmOverlayView.SCREEN_DARK,
+            MFilmOverlayView.SCREEN_SUPPORT};
+        for (int screen : screens) {
+            MFilmOverlayView.UiModel m = switchModel(screen);
+            MFilmOverlayView v = view(m, true);
+            v.refresh();
+            idle(1500);
+            shot(v);
+            for (float a : shapes) {
+                shape(v, m, a);
+                v.refresh();
+                idle(1500);
+                shot(v);
+                Bitmap switched = shot(v);
+                MFilmOverlayView.UiModel m2 = switchModel(screen);
+                MFilmOverlayView v2 = view(m2, true);
+                shape(v2, m2, a);
+                v2.refresh();
+                idle(1500);
+                shot(v2);
+                int[] max = new int[1];
+                double d = diff(switched, shot(v2), 0, max);
+                System.out.printf("SWITCH screen %d aspect %.3f: %.4f%% px differ, max %d%n", screen, a, d * 100, max[0]);
+                org.junit.Assert.assertEquals("screen " + screen + " at " + a, 0, max[0]);
+            }
+        }
+    }
+
+    MFilmOverlayView.UiModel switchModel(int screen) {
+        MFilmOverlayView.UiModel m = model();
+        m.screen = screen;
+        m.darkRolls = darkRolls();
+        m.dDarkSub = "4 rolls to develop";
+        return m;
     }
 
     /**
@@ -635,9 +701,9 @@ public class RenderTest {
         int[] size = new int[2];
         int[] px = print(size);
         float sc = Math.min(340f / size[0], 227f / size[1]);
-        int pw = Math.round(size[0] * sc * W / 854f), ph = Math.round(size[1] * sc * H / 480f);
-        float fs = Math.min(854f / size[0], 480f / size[1]);
-        int fw = Math.round(size[0] * fs * W / 854f), fh = Math.round(size[1] * fs * H / 480f);
+        int pw = Math.round(size[0] * sc * W / 854f), ph = Math.round(size[1] * sc * H / LH);
+        float fs = Math.min(854f / size[0], LH / size[1]);
+        int fw = Math.round(size[0] * fs * W / 854f), fh = Math.round(size[1] * fs * H / LH);
         for (int li = 1; li < Lang.CODES.length; li++) {
             if (only.length() > 0 && !("," + only + ",").contains("," + Lang.CODES[li] + ",")) continue;
             final int lang = li;

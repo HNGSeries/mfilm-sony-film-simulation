@@ -92,15 +92,26 @@ final class PrintViewer {
         show();
     }
 
+    /** Another display shows the app (LCD or EVF): the pictures made for the one before are let go and read again. */
+    void displayChanged() {
+        if (!open) return;
+        drop();
+        show();
+    }
+
     /** Gives every picture back. Safe to call twice. */
     void close() {
         open = false;
+        drop();
+    }
+
+    private void drop() {
         gen++;
         if (flying != null) {
             BitmapFactory.Options o = flying.opts;
             if (o != null) o.requestCancelDecode();
         }
-        if (flying == null) releaseZoom();
+        if (flying == null && !open) releaseZoom();
         m.printBmp = null;
         m.printBusy = false;
         if (zoomBmp != null) zoomBmp.recycle();
@@ -256,11 +267,12 @@ final class PrintViewer {
         final Job job = j;
         final int vw = a.overlay.getWidth();
         final int vh = a.overlay.getHeight();
+        final float lh = a.overlay.H;
         final boolean to4 = Settings.get(a.storeState, Settings.SCREEN) == Settings.SCREEN_12BIT;
         Thread t = new Thread(new Runnable() {
             public void run() {
                 try {
-                    render(job, vw, vh, to4);
+                    render(job, vw, vh, lh, to4);
                     if (job.bmp == null && job.err == null) job.err = Lang.t("This print cannot be shown");
                 } catch (OutOfMemoryError e) {
                     job.err = Lang.t("Not enough memory to show this print");
@@ -297,6 +309,7 @@ final class PrintViewer {
         if (!open || j.gen != gen || m.screen != MFilmOverlayView.SCREEN_PRINTS) {
             if (j.bmp != null) j.bmp.recycle();
             if (!open) releaseZoom();
+            else pump();        // the display changed under this read: on to the view wanted now
             return;
         }
         boolean wanted = j.key().equals(want().key());
@@ -364,7 +377,7 @@ final class PrintViewer {
      * The view j asks for, upright, in the framebuffer's squeezed pixels and (to4) its 16 levels: the whole
      * print at zoom 1, otherwise the part round the centre that fills the screen.
      */
-    private void render(Job j, int vw, int vh, boolean to4) {
+    private void render(Job j, int vw, int vh, float lh, boolean to4) {
         if (vw <= 0 || vh <= 0) return;
         long t0 = System.currentTimeMillis();
         String path = j.file.getPath();
@@ -383,15 +396,15 @@ final class PrintViewer {
         boolean side = turn == 90 || turn == 270;
         float rw = side ? fh : fw;          // the upright print
         float rh = side ? fw : fh;
-        float scale = Math.min(854f / rw, 480f / rh) * j.zoom;      // screen units a print pixel
+        float scale = Math.min(854f / rw, lh / rh) * j.zoom;      // screen units a print pixel
         float uw = Math.min(rw, 854f / scale);                      // the part that shows, upright
-        float uh = Math.min(rh, 480f / scale);
+        float uh = Math.min(rh, lh / scale);
         float ux = Math.max(0f, Math.min(rw - uw, j.cx * rw - uw / 2f));
         float uy = Math.max(0f, Math.min(rh - uh, j.cy * rh - uh / 2f));
         j.outCx = (ux + uw / 2f) / rw;
         j.outCy = (uy + uh / 2f) / rh;
         int dw = Math.max(1, Math.round(uw * scale * vw / 854f));
-        int dh = Math.max(1, Math.round(uh * scale * vh / 480f));
+        int dh = Math.max(1, Math.round(uh * scale * vh / lh));
         // that part in the file's own turn
         float x0, y0, x1, y1;
         if (turn == 90) {
@@ -487,12 +500,16 @@ final class PrintViewer {
 
     /** One view of a print, read here and now: for the PC preview's tests. */
     Bitmap view(File f, int zoom, float cx, float cy, int vw, int vh, boolean to4, String[] note) {
+        return view(f, zoom, cx, cy, vw, vh, MFilmOverlayView.H0, to4, note);
+    }
+
+    Bitmap view(File f, int zoom, float cx, float cy, int vw, int vh, float lh, boolean to4, String[] note) {
         Job j = new Job();
         j.file = f;
         j.zoom = zoom;
         j.cx = cx;
         j.cy = cy;
-        render(j, vw, vh, to4);
+        render(j, vw, vh, lh, to4);
         if (note != null) note[0] = j.note + " centre=" + j.outCx + "," + j.outCy;
         return j.bmp;
     }

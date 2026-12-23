@@ -38,6 +38,13 @@ final class HudPainter {
 
     /** The exposure readout that slides up for two seconds after an exposure key (Minimal's pill). */
     void exposurePill(Canvas c) {
+        float dy = v.snap(v.ex);
+        v.shift(c, dy);
+        pill(c);
+        v.unshift(c, dy);
+    }
+
+    private void pill(Canvas c) {
         float e;
         if (m.expPill) {
             float pin = v.prog(v.tPillIn, 200);
@@ -65,6 +72,8 @@ final class HudPainter {
         v.textCond(32f, MFilmOverlayView.C_RED);
         float cw = v.tp.measureText(m.dCount);
         float left = right - tw - cw - 30f - (battery ? 34f : 0f);
+        float dy = v.snap(v.ex);
+        v.shift(c, dy);
         v.roundRect(c, left, 428f, right, 472f, 6f, MFilmOverlayView.C_HUD_BAR);
         float x = left + 14f;
         float pc = v.prog(v.tCount, 300);
@@ -74,11 +83,14 @@ final class HudPainter {
         v.text(18f, MFilmOverlayView.C_TEXT2, false);
         c.drawText(m.dTotal, x + cw + 3f, 459f, v.tp);
         if (battery) v.drawBattery(c, right - 38f, 444f, MFilmOverlayView.C_TEXT2);
+        v.unshift(c, dy);
     }
 
     void rangefinder(Canvas c, RollLog r, boolean battery) {
         // bright-line frame: four corners and a tick in the middle of each side
-        final float l = 112f, t = 34f, rt = 742f, b = 404f, leg = 74f;
+        // (on a higher display it grows a little and stays over the middle of the picture)
+        final float mid = 219f + v.ex / 2f, half = 185f + v.ex * 0.15f;
+        final float l = 112f, t = mid - half, rt = 742f, b = mid + half, leg = 74f;
         for (int pass = 0; pass < 2; pass++) {
             float o = pass == 0 ? 1.5f : 0f;
             int col = pass == 0 ? C_SHADOW : C_FRAME;
@@ -93,15 +105,18 @@ final class HudPainter {
             v.line(c, rt + o, b + o, rt + o, b - leg + o, col, w);
             v.line(c, 427f - 18f + o, t + o, 427f + 18f + o, t + o, col, w);
             v.line(c, 427f - 18f + o, b + o, 427f + 18f + o, b + o, col, w);
-            v.line(c, l + o, 219f - 14f + o, l + o, 219f + 14f + o, col, w);
-            v.line(c, rt + o, 219f - 14f + o, rt + o, 219f + 14f + o, col, w);
+            v.line(c, l + o, mid - 14f + o, l + o, mid + 14f + o, col, w);
+            v.line(c, rt + o, mid - 14f + o, rt + o, mid + 14f + o, col, w);
         }
         alerts(c);
         // islands along the bottom: mode, exposure, counter
+        float dy = v.snap(v.ex);
+        v.shift(c, dy);
         v.roundRect(c, 14f, 428f, 64f, 472f, 6f, MFilmOverlayView.C_HUD_BAR);
         v.drawBadge(c, v.badgePop(), 17f, 16f, 5f, 20f, 7f, m.badgeFlash ? 2.5f : 1.5f);
         v.roundRect(c, 207f, 428f, 647f, 472f, 6f, MFilmOverlayView.C_HUD_BAR);
         v.drawSlots(c, 213f, 641f, 450f, 457f, 34f, 20f, 18f);
+        v.unshift(c, dy);
         counter(c, 840f, battery);
     }
 
@@ -119,6 +134,17 @@ final class HudPainter {
     /** kind: 1 split image (the rangefinder's patch in that style), 2 grid, 3 crosshair. */
     void focusScreen(Canvas c, int kind, boolean rangefinderStyle) {
         final int col = 0x99F2EFE8;
+        if (kind == 2) {
+            // thirds of the picture, wherever it lies on this display
+            float x3 = (m.lvR - m.lvL) / 3f, y3 = (m.lvB - m.lvT) / 3f;
+            for (int i = 1; i <= 2; i++) {
+                v.line(c, m.lvL + i * x3, m.lvT, m.lvL + i * x3, m.lvB, 0x66F2EFE8, 1f);
+                v.line(c, m.lvL, m.lvT + i * y3, m.lvR, m.lvT + i * y3, 0x66F2EFE8, 1f);
+            }
+            return;
+        }
+        float dy = v.down(0.5f);
+        v.shift(c, dy);
         if (kind == 1) {
             if (rangefinderStyle) {
                 v.roundRect(c, 392f, 196f, 462f, 242f, 3f, 0x30ECA834);
@@ -130,17 +156,13 @@ final class HudPainter {
                 c.drawCircle(427f, 219f, 66f, v.stroke);
                 v.line(c, 383f, 219f, 471f, 219f, col, 1.5f);
             }
-        } else if (kind == 2) {
-            v.line(c, 307f, 0f, 307f, 480f, 0x66F2EFE8, 1f);
-            v.line(c, 547f, 0f, 547f, 480f, 0x66F2EFE8, 1f);
-            v.line(c, 67f, 160f, 787f, 160f, 0x66F2EFE8, 1f);
-            v.line(c, 67f, 320f, 787f, 320f, 0x66F2EFE8, 1f);
         } else if (kind == 3) {
             v.line(c, 397f, 219f, 417f, 219f, col, 1.5f);
             v.line(c, 437f, 219f, 457f, 219f, col, 1.5f);
             v.line(c, 427f, 189f, 427f, 209f, col, 1.5f);
             v.line(c, 427f, 229f, 427f, 249f, col, 1.5f);
         }
+        v.unshift(c, dy);
     }
 
     /** The small picture of a style for Settings (x 552..814, y 164..320 is the scene). */

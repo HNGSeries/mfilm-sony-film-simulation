@@ -24,6 +24,7 @@ import java.util.Locale;
 import app.mfilm.sony.roll.AppLogger;
 import app.mfilm.sony.roll.CameraTime;
 import app.mfilm.sony.roll.DcimScanner;
+import app.mfilm.sony.roll.DisplayShape;
 import app.mfilm.sony.roll.ExposureModel;
 import app.mfilm.sony.roll.Favorites;
 import app.mfilm.sony.roll.FilmCatalog;
@@ -51,7 +52,9 @@ import app.mfilm.sony.roll.RollStore;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.0";
+    static final String VERSION = "0.1.1";
+    /** A test version on every body, also the ones in CameraBody.TESTED (build_app.ps1 then gets "-beta"). */
+    static final boolean BETA = true;
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long SHUTTER_TIMEOUT_MS = 3500L;
@@ -81,7 +84,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private DarkroomController dark;
     SoundBox sounds;
     PanelPower panel;
-    /** #285: rear panel or EVF, and the squeeze M-Film's own screens need on it. */
+    /** #285: rear panel or EVF, and the shape M-Film's screens are laid out for on it. */
     private DisplayWatch displayWatch;
 
     volatile boolean paused;
@@ -216,7 +219,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         mfilmDir = new File(sdRoot, "MFILM");
         dcimDir = new File(sdRoot, "DCIM");
         logger = new AppLogger(mfilmDir);
-        logger.info("======== M-Film " + VERSION + " launch ========");
+        logger.info("======== M-Film " + VERSION + (BETA ? "-beta" : "") + " launch ========");
         installCrashLog();
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -260,18 +263,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("language: " + overlay.langState() + " | camera locale=" + camLocale + " default="
                 + Locale.getDefault() + localeProps());
         // The full version on bodies already run with this build (CameraBody.TESTED), Beta on the others.
-        String shown = body.tested() ? VERSION : VERSION + " Beta";
+        String shown = body.tested() && !BETA ? VERSION : VERSION + " Beta";
         uiModel.versionText = shown;
         uiModel.dBootLine = "SONY · FULL " + shown.toUpperCase(Locale.US);
         sounds = new SoundBox(this, logger);
         panel = new PanelPower(this, logger);
-        displayWatch = new DisplayWatch(logger, ui, new DisplayWatch.Listener() {
-            public void displayFix(float x, float y) {
-                overlay.setDisplayFix(x, y);
-                placeLiveView(x, y);
+        dark = new DarkroomController(this, uiModel);
+        // the body's own LCD first, so the start-up mark is in shape; DisplayWatch then follows the EVF
+        fitDisplay(body.panelAspect());
+        displayWatch = new DisplayWatch(logger, ui, body.panelAspect(), new DisplayWatch.Listener() {
+            public void displayAspect(float aspect) {
+                fitDisplay(aspect);
             }
         });
-        dark = new DarkroomController(this, uiModel);
         for (int i = 0; i < storeState.recoveryNotes.size(); i++) {
             logger.info("recovery: " + storeState.recoveryNotes.get(i));
         }
@@ -1532,8 +1536,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void moveSettings(int pos) {
         uiModel.settingsCursor = pos;
         if (pos < uiModel.settingsTop) uiModel.settingsTop = pos;
-        if (pos >= uiModel.settingsTop + MFilmOverlayView.SETTINGS_VISIBLE) {
-            uiModel.settingsTop = pos - MFilmOverlayView.SETTINGS_VISIBLE + 1;
+        if (pos >= uiModel.settingsTop + overlay.settingsRows) {
+            uiModel.settingsTop = pos - overlay.settingsRows + 1;
         }
         redraw();
     }
@@ -1667,28 +1671,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     /**
-     * Where live view's picture lies under the viewfinder, in the 854 x 480 layout. The layout fills the
-     * display; the picture (3:2, or 4:3 on the HX and WX zooms) is fitted inside it at its own shape. The
-     * display's shape comes from DisplayWatch's squeeze (1, 1 = the A5000's 16:9 panel).
+     * Fits everything to a display of this aspect (width / height): the screens' layout, and where live view's
+     * picture (3:2, or 4:3 on the HX and WX zooms) lies under the viewfinder, fitted inside the display.
      */
-    private void placeLiveView(float fixX, float fixY) {
-        float panel = 16f / 9f;
-        float a = fixY < 1f ? panel * fixY : (fixX < 1f ? panel / fixX : panel);
-        float img = body != null && body.jpegOnlyBody() ? 4f / 3f : 3f / 2f;
-        float w = MFilmOverlayView.W, h = MFilmOverlayView.H;
-        if (a >= img) {
-            float half = w * (img / a) / 2f;
-            uiModel.lvL = w / 2f - half;
-            uiModel.lvR = w / 2f + half;
-            uiModel.lvT = 0f;
-            uiModel.lvB = h;
-        } else {
-            float half = h * (a / img) / 2f;
-            uiModel.lvL = 0f;
-            uiModel.lvR = w;
-            uiModel.lvT = h / 2f - half;
-            uiModel.lvB = h / 2f + half;
-        }
+    private void fitDisplay(float aspect) {
+        overlay.setDisplayAspect(aspect);
+        float[] p = DisplayShape.picture(aspect, body.jpegOnlyBody() ? 4f / 3f : 3f / 2f);
+        uiModel.lvL = p[0];
+        uiModel.lvT = p[1];
+        uiModel.lvR = p[2];
+        uiModel.lvB = p[3];
+        dark.displayChanged();
     }
 
     /**
@@ -1708,7 +1701,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.screen != MFilmOverlayView.SCREEN_SHOOTING || saving || overlay == null) return true;
         if (overlay.getWidth() <= 0 || overlay.getHeight() <= 0) return true;
         float lx = e.getX() * MFilmOverlayView.W / overlay.getWidth();
-        float ly = e.getY() * MFilmOverlayView.H / overlay.getHeight();
+        float ly = e.getY() * overlay.H / overlay.getHeight();
         if (lx < uiModel.lvL || lx > uiModel.lvR || ly < uiModel.lvT || ly > uiModel.lvB) return true;
         if (!exposureUsable()) return true;
         if (Settings.get(storeState, Settings.AF_POINT) != Settings.AF_MOVABLE) {

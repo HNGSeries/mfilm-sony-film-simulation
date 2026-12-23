@@ -104,8 +104,8 @@ public final class RollTests {
             run("#285 review R2: a burst still being written waits, then never becomes the next frame", new TestBody() {
                 public void run() throws Exception { testBurstStillWritingNotNextFrame(sub(tmpRoot, "t17")); }
             });
-            run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
-                public void run() { testDisplayShapeFix(); }
+            run("display shape: layout height, live view's place, body list when the firmware does not say", new TestBody() {
+                public void run() { testDisplayShape(); }
             });
 
             if (args.length >= 1) {
@@ -657,28 +657,35 @@ public final class RollTests {
     }
 
     /**
-     * #285: on the a6000 the menus and the darkroom looked squeezed in the EVF. The layout is drawn for the
-     * rear panel; DisplayShape squeezes the screen to the active display's reported aspect.
+     * #285 and the 4:3 LCDs of the a7, RX and HX bodies: the layout is as high as the display's shape asks for,
+     * so shapes come out square and the screen is filled.
      */
-    private static void testDisplayShapeFix() {
-        float panel = 16f / 9f;
-        float[] same = DisplayShape.fix(16f / 9f, panel);
-        check(same[0] == 1f && same[1] == 1f, "a display shaped like the panel is left as it is");
-        float[] unknownA = DisplayShape.fix(0f, panel);
-        float[] unknownP = DisplayShape.fix(4f / 3f, 0f);
-        check(unknownA[0] == 1f && unknownA[1] == 1f && unknownP[0] == 1f && unknownP[1] == 1f,
-                "an unknown aspect changes nothing");
-        float[] near = DisplayShape.fix(16f / 9f * 1.02f, panel);
-        check(near[0] == 1f && near[1] == 1f, "a 2% difference is left as it is");
-        float[] four3 = DisplayShape.fix(4f / 3f, panel);
-        check(four3[0] == 1f && Math.abs(four3[1] - 0.75f) < 1e-4f, "4:3 finder: squeezed top to bottom to 3/4");
-        float[] three2 = DisplayShape.fix(3f / 2f, panel);
-        check(three2[0] == 1f && Math.abs(three2[1] - 0.84375f) < 1e-4f, "3:2 finder: squeezed top to bottom to 27/32");
-        float[] wide = DisplayShape.fix(2f, panel);
-        check(Math.abs(wide[0] - 0.888889f) < 1e-4f && wide[1] == 1f, "a wider display: squeezed side to side");
-        // shapes come out as on the panel: width ratio times the display's stretch equals the height ratio
-        float shown = four3[0] * (4f / 3f) / panel;
-        check(Math.abs(shown - four3[1]) < 1e-4f, "squeezed shapes keep the panel's proportions");
+    private static void testDisplayShape() {
+        float w = DisplayShape.BASE_W;
+        check(DisplayShape.layoutHeight(16f / 9f) == 480f, "16:9: the layout as drawn for the A5000");
+        check(DisplayShape.layoutHeight(0f) == 480f, "an unknown aspect changes nothing");
+        check(DisplayShape.layoutHeight(16f / 9f * 0.98f) == 480f, "a 2% difference is left as it is");
+        check(DisplayShape.layoutHeight(2f) == 480f && Math.abs(DisplayShape.squeezeX(2f) - 0.888889f) < 1e-4f,
+                "a wider display: squeezed side to side");
+        float[] shapes = {4f / 3f, 3f / 2f, 5f / 3f, 11f / 9f};
+        for (float a : shapes) {
+            check(Math.abs(w / DisplayShape.layoutHeight(a) - a) < 1e-3f && DisplayShape.squeezeX(a) == 1f,
+                    "the layout has the display's own shape at " + a);
+        }
+        check(DisplayShape.layoutHeight(1f) == DisplayShape.layoutHeight(11f / 9f), "never higher than 11:9");
+
+        // a 3:2 picture: bars at the sides on 16:9, above and below on 4:3; a 4:3 one fills a 4:3 display
+        float[] p = DisplayShape.picture(16f / 9f, 1.5f);
+        check(p[1] == 0f && p[3] == 480f && Math.abs(p[0] - 66.7f) < 0.1f && Math.abs(p[2] - 787.3f) < 0.1f, "3:2 on 16:9");
+        p = DisplayShape.picture(4f / 3f, 1.5f);
+        check(p[0] == 0f && p[2] == w && Math.abs((p[2] - p[0]) / (p[3] - p[1]) - 1.5f) < 1e-3f
+                && Math.abs(p[1] - (640.5f - p[3])) < 0.1f, "3:2 on 4:3: whole width, centred, in shape");
+        p = DisplayShape.picture(4f / 3f, 4f / 3f);
+        check(Math.abs(p[0]) < 0.01f && Math.abs(p[1]) < 0.01f && Math.abs(p[3] - 640.5f) < 0.01f, "4:3 on 4:3 fills it");
+
+        check(DisplayShape.choose(1.5f, false, 4f / 3f) == 1.5f, "what the firmware reports wins");
+        check(DisplayShape.choose(0f, false, 4f / 3f) == 4f / 3f, "no report: the body's own LCD");
+        check(DisplayShape.choose(0f, true, 16f / 9f) == 4f / 3f, "no report from an EVF: 4:3");
 
         int[] codes = {1, 3, Integer.MIN_VALUE, 7, 2};
         float[] values = {1.5f, 4f / 3f, 5f / 3f, 11f / 9f, 16f / 9f};

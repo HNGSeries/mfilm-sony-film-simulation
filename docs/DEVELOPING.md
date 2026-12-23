@@ -60,15 +60,18 @@ The signing key is a local key created on first build in `%USERPROFILE%\.mfilm-s
 - Colour matrices (LibRaw colordata): ILCE-5000/5100/6000, 6300/6500, a7 and a7 II families, RX100 III-V, RX10 II-III,
   RX1R II, NEX-5R/5T/6. Other bodies fall back to identity colour. HX/WX bodies shoot JPEG only: the darkroom
   develops the JPEG (FilmDeveloper.developJpeg, sRGB to linear ^0.72).
-- The app draws for the 16:9 LCD; DisplayWatch squeezes it to fit any other display (the 4:3 EVF of the a6000 class,
-  checked on an a6000 in #285).
+- Screens are 854 units wide and as high as the display's shape asks for (`DisplayShape.layoutHeight`): 480 on a 16:9 LCD
+  (NEX, a5000, a6000 class), 640 on a 4:3 one (a7, RX, HX/WX, every EVF), 569 on 3:2. DisplayWatch follows the camera's
+  own report (`DisplayManager`), `CameraBody.panelAspect` is used until it speaks. Preview a shape with
+  `mvn -o test -Dtest='RenderTest#render' -Daspect=1.3333` in `tools/ui-preview`. The 4:3 LCD layout has not been seen
+  on a real camera yet; the place of the live view on it (centred, bars above and below) is an assumption.
 - White level uses the camera tag (15360 on the a5000); LibRaw uses 16383. To be decided with real shots.
 - Bayer handling assumes an RGGB pattern with an even crop origin.
 
 ## Test results so far
 
 - PC: core tests 13/13 with the a5000 sample (9/9 without it); raw decode is bit-exact against LibRaw on all
-  20,122,624 pixels of the a5000 sample. Roll tests 28/28 and the Darkrooms roll-file check pass.
+  20,122,624 pixels of the a5000 sample. Roll tests 31/31 and the Darkrooms roll-file check pass.
 - PC, group 1 bodies: six public sample ARW files from raw.pixls.us (a5100, a6000, two a6300, two a6500) all parse
   as ARW2, crop to 6000x4000 and develop through the in-camera darkroom with a 16 MB Java heap, with the body's
   own colour matrix.
