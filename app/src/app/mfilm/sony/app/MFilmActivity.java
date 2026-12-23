@@ -32,6 +32,7 @@ import app.mfilm.sony.roll.KeyMap;
 import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
+import app.mfilm.sony.roll.ShotDiag;
 
 /**
  * M-Film main Activity for Sony PMCA cameras (tested: A5000; built for a5100, a6000, a6300, a6500; API 10, 640x480 framebuffer).
@@ -132,6 +133,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private String reviewRecTime;
     private boolean gotCamError;
     private String camErrorMsg;
+
+    // #15 diagnostics (A5000: SAVING, then the camera switched off, no file): how far a shot got, on the card.
+    private volatile long shotPressUptime;
+    private volatile long uiTickUptime;
+    /** Goes up by one for each shot event a callback logged; the shot watcher flushes when it changes. */
+    private volatile int shotEvents;
+    private final Runnable uiTick = new Runnable() {
+        public void run() {
+            uiTickUptime = SystemClock.uptimeMillis();
+        }
+    };
 
     private final Runnable clearBannerTask = new Runnable() {
         public void run() {
@@ -402,6 +414,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             } else {
                 uiModel.storageFmt = camera.getStorageFormat();
                 uiModel.jpegOnly = warnJpegOnly(uiModel.storageFmt);
+                uiModel.rawOnly = DcimScanner.isRawOnlyFormat(uiModel.storageFmt);
             }
         }
         refreshSystemTelemetry();
@@ -733,6 +746,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.jpegOnly) {
             logger.info("WARN camera storage-fmt is JPEG-only: " + uiModel.storageFmt);
         }
+        // Sony #15 / #11: the controller switches RAW only to RAW+JPG at open; still RAW only here means the
+        // camera refused, and every RAW-only log we have ended while SAVING. A standing alert like JPEG ONLY.
+        uiModel.rawOnly = !demoMode && DcimScanner.isRawOnlyFormat(uiModel.storageFmt);
+        if (uiModel.rawOnly) {
+            logger.info("WARN camera storage-fmt is still RAW only: " + uiModel.storageFmt);
+        }
         // Issue #285: a film camera makes one frame per press; continuous drive makes several files. A standing
         // alert (like JPEG ONLY) so it is seen after the start-up mark and the RESUMED ROLL banner too.
         String drive = (!demoMode && camera != null) ? camera.getDriveMode() : null;
@@ -753,6 +772,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     public void onCameraError(String message) {
+        if (saving) shotEvent("camera error \"" + message + "\"");
         synchronized (shotLock) {
             gotCamError = true;
             camErrorMsg = message;
@@ -762,6 +782,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     public void onShutterEvent(int status) {
+        shotEvent("shutter status=" + status);
         synchronized (shotLock) {
             gotShutter = true;
             shutterStatus = status;
@@ -770,6 +791,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     public void onReviewInfo(int dirNo, int fileNo, String fstop, String recTime) {
+        shotEvent("review dir=" + dirNo + " file=" + fileNo);
         if (recTime != null && !CameraTime.isEpochGarbage(recTime)) {
             CameraTime.learn(recTime, System.currentTimeMillis());
         }
@@ -787,7 +809,31 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     public void onPreviewRestarted() {
         // File recording does NOT depend on preview restart (verified in probe 0.2.2/0.2.5).
+        if (saving) shotEvent("live view back");
         redraw();
+    }
+
+    /**
+     * #15: one shot line in the buffer only (never a card write here: these run on the UI thread while the
+     * camera writes the photo). The shot watcher sees {@link #shotEvents} change and writes the log.
+     */
+    private void shotEvent(String what) {
+        logger.info("shot: " + what + " " + sincePress());
+        shotEvents++;
+    }
+
+    /** "+1234ms" since the last shutter press, for the #15 shot lines. */
+    private String sincePress() {
+        long t = shotPressUptime;
+        return t > 0 ? "+" + (SystemClock.uptimeMillis() - t) + "ms" : "(no shot)";
+    }
+
+    /** Memory, load and M-Film's native heap now, for the #15 shot lines (reads /proc only). */
+    private static String diagSystem() {
+        String mem = ShotDiag.memSummary(ShotDiag.readSmall(new File("/proc/meminfo"), 2048));
+        String load = ShotDiag.load1(ShotDiag.readSmall(new File("/proc/loadavg"), 128));
+        long nat = Debug.getNativeHeapAllocatedSize() / (1024L * 1024L);
+        return "mem " + mem + " load=" + load + " nat=" + nat + "MB";
     }
 
     public void onExposureChanged() {
@@ -940,6 +986,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return true;
         }
         if (SonyKeys.isShutterFull(keyCode, sc)) {
+            if (saving) shotEvent("shutter button released");
             if (camera != null) camera.cancelTakePictureOnRelease();
             return true;
         }
@@ -1924,6 +1971,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         final String[] expectedExts = DcimScanner.expectedExtensions(fmt);
         uiModel.storageFmt = fmt;
         uiModel.jpegOnly = warnJpegOnly(fmt);
+        uiModel.rawOnly = DcimScanner.isRawOnlyFormat(fmt);
 
         final RollLog.Frame lastRecorded = roll.lastFrame();
         final int lastDirNo = lastRecorded != null ? lastRecorded.dirNo : -1;
@@ -1947,8 +1995,34 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             camErrorMsg = null;
         }
 
-        if (!camera.takePicture()) return;
+        if (!demo) {
+            // #15: written to the card BEFORE takePicture(), while the camera is not writing a photo yet, so a
+            // shot the camera does not live through still shows in the log. Costs one log write of shutter lag
+            // (its time is in the next line). Unlike #11 review A1 on purpose: see the commit message.
+            long tDiag = SystemClock.uptimeMillis();
+            logger.info("shot: press roll=" + roll.rollId() + " next=" + (roll.shotCount() + 1) + "/" + roll.exposures
+                    + " fmt=" + fmt + " after=" + (preShotBaseline.newest != null
+                    ? preShotBaseline.newest.dirNo + "/" + preShotBaseline.newest.fileNo : "-")
+                    + " batt=" + uiModel.batteryPct + "% card=" + uiModel.cardFreeMb + "MB "
+                    + camera.readPressState() + " " + diagSystem());
+            logger.flushAtomic();
+            logger.info("shot: press line written in " + (SystemClock.uptimeMillis() - tDiag) + " ms, takePicture()");
+        }
+        shotPressUptime = SystemClock.uptimeMillis();
+        // the UI thread has not answered yet; uiTick runs once this key event is done, so the first heartbeat
+        // says "stuck" when the UI thread never got back after the press (#11 review A2)
+        uiTickUptime = shotPressUptime - 1;
+        ui.post(uiTick);
+        final int eventsAtPress = shotEvents;
+        if (!camera.takePicture()) {
+            if (!demo) {
+                logger.info("shot: takePicture() failed " + sincePress());
+                logger.flushAtomic();
+            }
+            return;
+        }
         final long pressWallMs = System.currentTimeMillis();
+        if (!demo) logger.info("shot: takePicture() returned " + sincePress());
 
         saving = true;
         uiModel.saving = true;
@@ -1964,6 +2038,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 aDir = preShotBaseline.newest.dirNo;
                 aFile = preShotBaseline.newest.fileNo;
             }
+            long tPending = SystemClock.uptimeMillis();
             try {
                 rollStore.markShotPending(storeState, aDir, aFile);
             } catch (IOException e) {
@@ -1971,6 +2046,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             } catch (RuntimeException e) {
                 logger.info("WARN markShotPending failed (runtime): " + e);
             }
+            logger.info("shot: STATE.TXT pending written in " + (SystemClock.uptimeMillis() - tPending) + " ms "
+                    + sincePress());
         }
 
         final long tPress = SystemClock.uptimeMillis();
@@ -1979,8 +2056,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 if (demo) {
                     finishDemoShot(mySeq, jpegOnly);
                 } else {
+                    // #15: the takePicture/STATE.TXT lines, written off the UI thread
+                    logger.flushAtomic();
                     watchRealShot(mySeq, tPress, pressWallMs, preShotBaseline, lastDirNo, lastFileNo,
-                            expectedExts, jpegOnly);
+                            expectedExts, jpegOnly, eventsAtPress);
                 }
             }
         }, "mfilm-shot");
@@ -2016,7 +2095,16 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     private void watchRealShot(long seq, long tPress, long pressWallMs, DcimScanner.Snapshot preShotBaseline,
-                               int lastDirNo, int lastFileNo, String[] expectedExts, boolean jpegOnly) {
+                               int lastDirNo, int lastFileNo, String[] expectedExts, boolean jpegOnly,
+                               int eventsAtPress) {
+        // #15 heartbeat: shutter, target, UI thread answering, M-Film's CPU, memory; the log is written each
+        // time, and whenever a camera callback logged a shot event
+        int beats = 0;
+        int eventsFlushed = eventsAtPress;
+        long lastUiPost = tPress;
+        long lastCpuMs = android.os.Process.getElapsedCpuTime();
+        long lastBeatAt = tPress;
+        long lastSize = -1L;
         int targetDir = -1;
         int targetFile = -1;
         String fstop = null;
@@ -2033,6 +2121,33 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         while (!paused) {
             long now = SystemClock.uptimeMillis();
             long el = now - tPress;
+
+            if (ShotDiag.heartbeatDue(el, beats)) {
+                beats = ShotDiag.nextHeartbeat(el, beats);
+                long cpu = android.os.Process.getElapsedCpuTime();
+                String uiState = uiTickUptime >= lastUiPost ? "ok" : ("stuck " + (now - lastUiPost) + "ms");
+                boolean sr;
+                int ss;
+                synchronized (shotLock) {
+                    if (seq != activeShotSeq) return;
+                    sr = gotShutter;
+                    ss = shutterStatus;
+                }
+                logger.info("shot hb " + sincePress() + ": shutter=" + (sr ? Integer.toString(ss) : "-")
+                        + " target=" + targetDir + "/" + targetFile
+                        + (resolvedName != null ? " " + resolvedName + " sig=" + lastSize : "")
+                        + " ui=" + uiState + " cpu=" + ShotDiag.cpuShare(cpu - lastCpuMs, now - lastBeatAt)
+                        + " " + diagSystem());
+                eventsFlushed = shotEvents;
+                logger.flushAtomic();
+                lastCpuMs = cpu;
+                lastBeatAt = now;
+                lastUiPost = SystemClock.uptimeMillis();
+                ui.post(uiTick);
+            } else if (shotEvents != eventsFlushed) {
+                eventsFlushed = shotEvents;
+                logger.flushAtomic();
+            }
 
             boolean shutterReady;
             int sStatus;
@@ -2107,6 +2222,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     resolvedName = probe.primaryFilename;
                     resolvedHasArw = probe.hasArw;
                 }
+                lastSize = probe.sizeSignature;
                 if (probe.sizeSignature != lastSig) {
                     lastSig = probe.sizeSignature;
                     stableSince = now;

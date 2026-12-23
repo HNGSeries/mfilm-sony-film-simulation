@@ -333,6 +333,8 @@ final class MFilmOverlayView extends View {
         boolean demoMode;
         boolean saving;
         boolean jpegOnly;
+        /** Sony #15 / #11: still RAW only after the controller tried RAW+JPG (the camera refused). */
+        boolean rawOnly;
         /** Issue #285: the camera drive mode is not single (read at open, or one press made several photos). */
         boolean driveNotSingle;
         boolean clockUnset;
@@ -416,6 +418,9 @@ final class MFilmOverlayView extends View {
                 dRollLabel = Lang.f("ROLL {0}", r.rollId());
                 if (jpegOnly) {
                     dPill = Lang.t("JPEG ONLY!");
+                    dPillRed = true;
+                } else if (rawOnly) {
+                    dPill = Lang.t("RAW ONLY!");
                     dPillRed = true;
                 } else if (full) {
                     dPill = Lang.t("END OF ROLL");
@@ -514,8 +519,8 @@ final class MFilmOverlayView extends View {
             dHomeSetSub = Lang.f("{0} viewfinder · Camera status", dHudValue);
             dModeValue = (expMode >= ExposureModel.MODE_M && expMode <= ExposureModel.MODE_P)
                     ? (ExposureModel.MODE_LETTERS[expMode] + " · " + Lang.t(ExposureModel.MODE_NAMES[expMode])) : "--";
-            dStorageRed = jpegOnly;
-            dStorageValue = jpegOnly ? Lang.t("JPEG ONLY!") : storage;
+            dStorageRed = jpegOnly || rawOnly;
+            dStorageValue = jpegOnly ? Lang.t("JPEG ONLY!") : rawOnly ? Lang.t("RAW ONLY!") : storage;
             dMemValue = Lang.f("Heap {0}", heapShort) + " · " + dCard;
             dAbout = versionText;
             dAboutMore = uiPerf.length() > 0 ? uiPerf + " · " + displayInfo : displayInfo;
@@ -543,6 +548,9 @@ final class MFilmOverlayView extends View {
             } else if (jpegOnly) {
                 dAlertLong = Lang.t("JPEG ONLY! SET RAW+JPG");
                 dAlertShort = Lang.t("JPEG ONLY!");
+            } else if (rawOnly) {
+                dAlertLong = Lang.t("RAW ONLY - SET RAW+JPG");
+                dAlertShort = Lang.t("RAW ONLY!");
             } else if (cardLow) {
                 dAlertLong = Lang.t("CARD LOW (<100 MB)");
                 dAlertShort = Lang.t("CARD LOW!");
@@ -2100,6 +2108,7 @@ final class MFilmOverlayView extends View {
 
         // Warning pill
         String warn = m.jpegOnly ? Lang.t("JPEG ONLY! SET RAW+JPG")
+                : m.rawOnly ? Lang.t("RAW ONLY - SET RAW+JPG")
                 : (m.cardFreeMb >= 0 && m.cardFreeMb < 100) ? Lang.t("CARD LOW (<100 MB)")
                 : m.driveNotSingle ? Lang.t("DRIVE MODE NOT SINGLE - SET SINGLE") : null;
         if (warn != null) {

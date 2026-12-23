@@ -237,6 +237,9 @@ CAMERA CLOCK NOT SET - CHECK DATE/TIME
 JPEG ONLY! SET RAW+JPG
 JPEG อย่างเดียว! ตั้งเป็น RAW+JPG
 
+RAW ONLY - SET RAW+JPG
+RAW อย่างเดียว! ตั้งเป็น RAW+JPG
+
 ROLL LOG WRITE FAILED: {0}
 เขียนบันทึกม้วนไม่สำเร็จ: {0}
 
@@ -245,6 +248,9 @@ ROLL LOG ERROR: {0}
 
 JPEG ONLY!
 JPEG อย่างเดียว!
+
+RAW ONLY!
+RAW อย่างเดียว!
 
 END OF ROLL
 หมดม้วน
