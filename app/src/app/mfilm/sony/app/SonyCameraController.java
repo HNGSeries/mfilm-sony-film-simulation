@@ -152,6 +152,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     private String driveRestore;
     /** The camera's own storage format ("raw") while M-Film holds it at rawjpeg; null when nothing to put back. */
     private String storageRestore;
+    /** The camera's own self-timer (seconds) while M-Film holds it at 0; -1 when nothing to put back. */
+    private int selfTimerRestore = -1;
     private String initialColorState;
 
     SonyCameraController(SurfaceView surfaceView, AppLogger log, Listener listener) {
@@ -224,6 +226,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         forceSingleDrive();
         forceRawJpeg();
         storageFmt = getStorageFormat();
+        forceNoSelfTimer();
         snapshotExposure();
         startPreviewIfReady();
         if (listener != null) listener.onCameraReady(false, storageFmt);
@@ -1174,6 +1177,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             restoreDrive(reason);
             // before readColorState, so the close check compares the camera's own format with itself
             restoreStorage(reason);
+            restoreSelfTimer(reason);
             clearAfPoint();
             String endState = readColorState();
             if (initialColorState != null && !initialColorState.equals(endState)) {
@@ -1280,6 +1284,51 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             }
         } catch (Throwable t) {
             log.info("WARN drive-mode single refused: " + t);
+        }
+    }
+
+    /**
+     * Sony #11 (a5100 fw 3.10): with the camera's self-timer at 2 s every takePicture() threw "takePicture
+     * failed" (13 presses in one session), while Sony's own camera app shot normally. On Sony's menus the
+     * self-timer is a drive mode, and a timed shot goes through CameraEx.startSelfTimerShutter(), which M-Film
+     * does not use. So while M-Film has the camera the self-timer is off; the camera's own value comes back in
+     * {@link #release}, like the drive mode.
+     */
+    private void forceNoSelfTimer() {
+        selfTimerRestore = -1;
+        try {
+            Object now = modifier(cam.getParameters());
+            if (now == null) return;
+            int was = ((Integer) now.getClass().getMethod("getSelfTimer").invoke(now)).intValue();
+            log.info("camera self-timer at open: " + was + " s");
+            if (was == 0) return;
+            Camera.Parameters p = emptyParams();
+            Object mod = p != null ? modifier(p) : null;
+            if (mod == null) return;
+            mod.getClass().getMethod("setSelfTimer", int.class).invoke(mod, 0);
+            if (!commit(p, "self-timer=0 (camera had " + was + " s)")) return;
+            Object back = modifier(cam.getParameters());
+            int after = back != null ? ((Integer) back.getClass().getMethod("getSelfTimer").invoke(back)).intValue() : -1;
+            log.info("self-timer now " + after + " s (" + was + " s comes back when the app closes)");
+            if (after == 0) selfTimerRestore = was;
+        } catch (Throwable t) {
+            log.info("WARN self-timer off refused: " + t);
+        }
+    }
+
+    private void restoreSelfTimer(String reason) {
+        int back = selfTimerRestore;
+        selfTimerRestore = -1;
+        if (back <= 0 || cam == null) return;
+        try {
+            Camera.Parameters p = emptyParams();
+            Object mod = p != null ? modifier(p) : null;
+            if (mod == null) return;
+            mod.getClass().getMethod("setSelfTimer", int.class).invoke(mod, back);
+            commit(p, null);
+            log.info("self-timer restored (" + reason + "): " + back + " s");
+        } catch (Throwable t) {
+            log.info("WARN self-timer restore failed: " + t);
         }
     }
 
@@ -1481,7 +1530,9 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             return "drive=" + (drive != null ? drive : "unreadable") + " p.drive-mode=" + p.get("drive-mode")
                     + " storage-fmt=" + p.get("storage-fmt") + " flash-mode=" + p.get("flash-mode")
                     + " burst-speed=" + p.get("burst-drive-speed") + " burst-n=" + p.get("num-of-burst-picture")
-                    + " burst-release=" + p.get("burst-drive-button-release-behave");
+                    + " burst-release=" + p.get("burst-drive-button-release-behave")
+                    + " self-timer=" + p.get("self-timer") + " focus-mode=" + p.get("focus-mode")
+                    + " af-mode=" + p.get("af-mode") + " long-nr=" + p.get("long-exposure-nr");
         } catch (Throwable t) {
             return "unreadable: " + t;
         }
