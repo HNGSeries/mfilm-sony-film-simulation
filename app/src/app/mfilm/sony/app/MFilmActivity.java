@@ -33,6 +33,7 @@ import app.mfilm.sony.roll.Lang;
 import app.mfilm.sony.roll.RollLog;
 import app.mfilm.sony.roll.RollStore;
 import app.mfilm.sony.roll.ShotDiag;
+import app.mfilm.sony.roll.ShotWait;
 
 /**
  * M-Film main Activity for Sony PMCA cameras (tested: A5000; built for a5100, a6000, a6300, a6500; API 10, 640x480 framebuffer).
@@ -53,12 +54,9 @@ import app.mfilm.sony.roll.ShotDiag;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.1";
-    /** A test version on every body, also the ones in CameraBody.TESTED (build_app.ps1 then gets "-beta"). */
-    static final boolean BETA = true;
+    static final String VERSION = "0.1.1-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
-    private static final long SHUTTER_TIMEOUT_MS = 3500L;
     private static final long FILE_TIMEOUT_MS = 15000L;
     private static final long FILE_STABLE_MS = 500L;
     private static final long POLL_STEP_MS = 150L;
@@ -95,11 +93,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private CameraBody body;
     /** Scan codes M-Film does not use that have already been written to the log (a new body's buttons). */
     private final java.util.HashSet<Integer> loggedKeys = new java.util.HashSet<Integer>();
+    /** Custom-button rows whose first press this session has been logged (noteButton). */
+    private final java.util.HashSet<Integer> loggedButtons = new java.util.HashSet<Integer>();
+    /** The APK's versionName (VERSION if it cannot be read), for the launch line and the About screen. */
+    private String appVersion = VERSION;
     private String startBanner;
     private int startBannerKind;
     private long startBannerMs;
     private volatile DcimScanner.Snapshot dcimBaseline;
     private volatile boolean baselineScanRunning;
+    /** #293 B4: the last press failed, so the next press first adds any photo the camera wrote late to the baseline. */
+    private boolean lastShotFailed;
     private int demoCounter = 1;
     private boolean reconciling;
     /** Issue #285: the shutter waits while a burst is still being written to the card. */
@@ -231,14 +235,22 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         mfilmDir = new File(sdRoot, "MFILM");
         dcimDir = new File(sdRoot, "DCIM");
         logger = new AppLogger(mfilmDir);
-        logger.info("======== M-Film " + VERSION + (BETA ? "-beta" : "") + " launch ========");
-        installCrashLog();
+        // the version the APK was built with (build_app.ps1 -Version); VERSION only if the package cannot be read
+        String apkName = null;
+        String apkWhy = null;
+        int apkCode = -1;
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            logger.info("apk versionName=" + pi.versionName + " versionCode=" + pi.versionCode);
+            apkName = pi.versionName;
+            apkCode = pi.versionCode;
         } catch (Exception e) {
-            logger.info("apk version: unreadable: " + e);
+            apkWhy = e.toString();
         }
+        appVersion = apkName != null && apkName.length() > 0 ? apkName : VERSION;
+        logger.info("======== M-Film " + appVersion + " launch ========");
+        installCrashLog();
+        logger.info(apkWhy == null ? ("apk versionName=" + apkName + " versionCode=" + apkCode)
+                : ("apk version: unreadable: " + apkWhy));
         logger.info("ui font: " + overlay.fontState());
         body = CameraBody.read();
         Settings.showCustomControls(body.hasCustomControls());
@@ -275,7 +287,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("language: " + overlay.langState() + " | camera locale=" + camLocale + " default="
                 + Locale.getDefault() + localeProps());
         // The full version on bodies already run with this build (CameraBody.TESTED), Beta on the others.
-        String shown = body.tested() && !BETA ? VERSION : VERSION + " Beta";
+        // A "-beta" version (build_app.ps1 -Version) is Beta on every body.
+        String plain = appVersion.replaceAll("(?i)-beta$", "");
+        String shown = body.tested() && plain.equals(appVersion) ? appVersion : plain + " Beta";
         uiModel.versionText = shown;
         uiModel.dBootLine = "SONY · FULL " + shown.toUpperCase(Locale.US);
         sounds = new SoundBox(this, logger);
@@ -1828,35 +1842,56 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         int choice = Settings.get(storeState, row);
         switch (choice) {
             case KeyMap.BTN_OFF:
+                noteButton(row, choice, "off");
                 return;
             case KeyMap.BTN_NEXT:
                 moveFocus(1);
+                noteButton(row, choice, "focus " + uiModel.focusSlot);
                 return;
             case KeyMap.BTN_MODE:
                 changeMode(ExposureModel.nextMode(uiModel.expMode), true);
+                noteButton(row, choice, "mode " + uiModel.expMode);
                 return;
             case KeyMap.BTN_HUD:
                 if (!saving) cycleHud();
+                noteButton(row, choice, saving ? "saving" : "done");
                 return;
             case KeyMap.BTN_ROLL:
                 if (!saving) goRoll(false, false);
+                noteButton(row, choice, saving ? "saving" : "done");
                 return;
             default:
                 break;
         }
         int slot = KeyMap.buttonSlot(choice);
-        if (slot == ExposureModel.SLOT_NONE || !exposureUsable()) return;
+        if (slot == ExposureModel.SLOT_NONE) return;
+        if (!exposureUsable()) {
+            noteButton(row, choice, "camera not ready");
+            return;
+        }
         if (!ExposureModel.slotAvailable(uiModel.expMode, slot, uiModel.apertureKnown)) {
+            noteButton(row, choice, "not in mode " + uiModel.expMode);
             showBanner(KeyMap.notInMode(slot, uiModel.expMode, uiModel.apertureKnown), MFilmOverlayView.BANNER_INFO, 1500);
             return;
         }
         if (slot == ExposureModel.SLOT_ISO && lockedFilmIso() > 0) {
+            noteButton(row, choice, "ISO locked to the film");
             showBanner(Lang.t("ISO IS LOCKED TO THE FILM (SETTINGS > FILM ISO)"), MFilmOverlayView.BANNER_INFO, 1800);
             return;
         }
+        int was = uiModel.focusSlot;
         uiModel.focusSlot = slot;
         popExposurePill();
         redraw();
+        noteButton(row, choice, "focus " + was + " -> " + slot + " (0 SS, 1 F, 2 ISO, 3 EV)");
+    }
+
+    /** The first press of each custom button in a session, with what it did, for MFILM.LOG (#293). */
+    private void noteButton(int row, int choice, String outcome) {
+        if (!loggedButtons.add(row)) return;
+        String label = row >= 0 && row < Settings.LABELS.length ? Settings.LABELS[row] : ("row " + row);
+        String what = choice >= 0 && choice < KeyMap.BUTTON_CHOICES.length ? KeyMap.BUTTON_CHOICES[choice] : ("" + choice);
+        logger.info("button: " + label + " = " + what + ": " + outcome);
     }
 
     /** LEFT / RIGHT while shooting: the selection moves to the previous or next value this mode lets you set. */
@@ -1958,6 +1993,18 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
 
         final boolean demo = camera.isDemoMode();
+        // #293 B4: the last press failed (say "Shutter timeout") but the camera may still have written its photo
+        // after M-Film stopped waiting. It joins the baseline now, so this press does not count it as its own.
+        if (lastShotFailed && !demo && dcimBaseline != null) {
+            lastShotFailed = false;
+            List<DcimScanner.DcfNumber> late = DcimScanner.findNewPhotosAfter(dcimDir, dcimBaseline);
+            if (late != null && !late.isEmpty()) {
+                dcimBaseline = ShotWait.absorbLatePhotos(dcimBaseline, late);
+                DcimScanner.DcfNumber last = late.get(late.size() - 1);
+                logger.info("WARN " + late.size() + " photo(s) written after the last failed press (newest "
+                        + last.dirNo + "/" + last.fileNo + "): left on the card, not on the roll, not this press's");
+            }
+        }
         // N4: never shoot without a pre-shot DCIM baseline (it decides which file is the new frame).
         final DcimScanner.Snapshot preShotBaseline = dcimBaseline;
         if (preShotBaseline == null && !demo) {
@@ -2117,6 +2164,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         long lastDirResolve = 0L;
         String resolvedName = null;
         boolean resolvedHasArw = false;
+        boolean lateFileSeen = false;
+        boolean lateFailureLogged = false;
 
         while (!paused) {
             long now = SystemClock.uptimeMillis();
@@ -2176,22 +2225,63 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 }
             }
 
-            if (errFlag) {
+            // The order of the checks is ShotWait.decide (tested in RollTests).
+            int act = ShotWait.decide(errFlag, shutterReady, sStatus, lateFileSeen, el);
+            // #293: no shutter event after 3.5 s. The camera may still have taken the photo, so look on the card
+            // (only files above the newest file before the press) until the grace time ends, and once more then.
+            if ((act == ShotWait.LATE_SCAN && now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS)
+                    || act == ShotWait.FAIL_TIMEOUT) {
+                lastFallbackScan = now;
+                DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, false);
+                if (found != null) {
+                    lateFileSeen = true;
+                    if (targetFile < 0) {
+                        targetDir = found.dirNo;
+                        targetFile = found.fileNo;
+                        lastSig = Long.MIN_VALUE;
+                        stableSince = 0L;
+                        resolvedName = null;
+                    }
+                    final long lateMs = el;
+                    final int lateDir = found.dirNo;
+                    final int lateFile = found.fileNo;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            logger.info("WARN no shutter event in " + ShotWait.SHUTTER_TIMEOUT_MS + " ms, but a new photo is on the card ("
+                                    + lateDir + "/" + lateFile + " at " + lateMs + " ms): following it");
+                        }
+                    });
+                    act = ShotWait.decide(errFlag, shutterReady, sStatus, lateFileSeen, el);
+                }
+            }
+            if (act == ShotWait.FAIL_ERROR) {
                 completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, errText != null ? errText : "Camera error", null);
                 return;
             }
-            if (shutterReady && sStatus != 0) {
+            if (act == ShotWait.FAIL_SHUTTER) {
                 completeShotRecord(seq, null, -1, -1, null, jpegOnly, el,
                         sStatus == 1 ? "Shutter canceled" : ("Shutter error " + sStatus), null);
                 return;
             }
-            if (!shutterReady && el > SHUTTER_TIMEOUT_MS) {
+            if (act == ShotWait.FAIL_TIMEOUT) {
                 completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Shutter timeout", null);
                 return;
             }
+            // B3: the photo is already on the card, so a late cancel/error is only logged and the file is followed.
+            if (!lateFailureLogged && ShotWait.ignoredLateFailure(errFlag, shutterReady, sStatus, lateFileSeen)) {
+                lateFailureLogged = true;
+                final String why = errFlag ? ("camera error " + errText) : ("shutter status " + sStatus);
+                final long whyMs = el;
+                ui.post(new Runnable() {
+                    public void run() {
+                        logger.info("WARN " + why + " at " + whyMs + " ms after the new photo was on the card: following it");
+                    }
+                });
+            }
+            final boolean follow = act == ShotWait.FOLLOW;
 
             // N5: ReviewInfo gave a file number but no usable folder: find the folder holding that new file.
-            if (shutterReady && targetFile >= 0 && targetDir < 100 && now - lastDirResolve >= DIR_RESOLVE_INTERVAL_MS) {
+            if (follow && targetFile >= 0 && targetDir < 100 && now - lastDirResolve >= DIR_RESOLVE_INTERVAL_MS) {
                 lastDirResolve = now;
                 int d = DcimScanner.findDirForFileNo(dcimDir, targetFile, preShotBaseline);
                 if (d >= 100) {
@@ -2202,7 +2292,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
 
             // Fallback when half-press skipped ReviewInfo: discover ANY new DCF file added since preShotBaseline.
-            if (shutterReady && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
+            if (follow && targetFile < 0 && el >= FALLBACK_SCAN_DELAY_MS
                     && (now - lastFallbackScan >= FALLBACK_SCAN_INTERVAL_MS)) {
                 lastFallbackScan = now;
                 DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, false);
@@ -2216,7 +2306,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
 
             // Poll card file sizes directly (never relies on PreviewStartListener).
-            if (shutterReady && targetFile >= 0 && targetDir >= 100) {
+            if (follow && targetFile >= 0 && targetDir >= 100) {
                 DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, targetDir, targetFile, expectedExts);
                 if (probe.primaryFilename != null) {
                     resolvedName = probe.primaryFilename;
@@ -2236,7 +2326,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
 
             if (el > FILE_TIMEOUT_MS) {
-                if (resolvedName == null && shutterReady) {
+                if (resolvedName == null && follow) {
                     DcimScanner.DcfNumber found = findFallbackNewPhoto(preShotBaseline, lastDirNo, lastFileNo, true);
                     if (found != null) {
                         DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, found.dirNo, found.fileNo, expectedExts);
@@ -2334,6 +2424,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
                 if (error != null || filename == null) {
                     logger.info("shot failed (" + elapsedMs + " ms): " + error);
+                    lastShotFailed = true;
                     clearShotPendingQuiet();
                     logger.flushAtomic();
                     showBanner(error != null ? error.toUpperCase(Locale.US) : Lang.t("CAPTURE FAILED"),

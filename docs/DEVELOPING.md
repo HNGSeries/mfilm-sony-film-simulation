@@ -71,7 +71,7 @@ The signing key is a local key created on first build in `%USERPROFILE%\.mfilm-s
 ## Test results so far
 
 - PC: core tests 13/13 with the a5000 sample (9/9 without it); raw decode is bit-exact against LibRaw on all
-  20,122,624 pixels of the a5000 sample. Roll tests 31/31 and the Darkrooms roll-file check pass.
+  20,122,624 pixels of the a5000 sample. Roll tests 37/37 and the Darkrooms roll-file check pass.
 - PC, group 1 bodies: six public sample ARW files from raw.pixls.us (a5100, a6000, two a6300, two a6500) all parse
   as ARW2, crop to 6000x4000 and develop through the in-camera darkroom with a 16 MB Java heap, with the body's
   own colour matrix.
