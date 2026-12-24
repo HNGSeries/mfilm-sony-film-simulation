@@ -54,7 +54,7 @@ import app.mfilm.sony.roll.ShotWait;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.1-beta";
+    static final String VERSION = "0.1.2-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long FILE_TIMEOUT_MS = 15000L;
