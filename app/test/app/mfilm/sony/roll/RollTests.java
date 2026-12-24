@@ -67,6 +67,9 @@ public final class RollTests {
             run("DcimScanner read-only check, DSC0/_DSC, size-sig stability & JPEG-only detect", new TestBody() {
                 public void run() throws Exception { testDcimScannerReadOnlyAndStability(sub(tmpRoot, "t8")); }
             });
+            run("Sony #19: files renamed with the camera's Set File Name are photos too", new TestBody() {
+                public void run() throws Exception { testCustomFileNames(sub(tmpRoot, "t8c")); }
+            });
             run("R4: DcimScanner Snapshot diff on empty card, jumped numbers & multiple folders", new TestBody() {
                 public void run() throws Exception { testDcimSnapshotEmptyJumpMultiFolder(sub(tmpRoot, "t8b")); }
             });
@@ -667,6 +670,46 @@ public final class RollTests {
         check(DcimScanner.isJpegOnlyFormat("fine"), "fine detected as JPEG-only");
         check(!DcimScanner.isJpegOnlyFormat("rawjpeg"), "rawjpeg is NOT JPEG-only");
         check(!DcimScanner.isJpegOnlyFormat("raw"), "raw is NOT JPEG-only");
+    }
+
+    /** Sony #19 (a7 II): Set File Name changes the first three letters; every shot was "not seen in 15 s". */
+    private static void testCustomFileNames(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+        writeRaw(new File(d100, "DSC00041.ARW"), new byte[4096]);
+        DcimScanner.Snapshot before = DcimScanner.takeSnapshot(dcim);
+
+        // sRGB: three own letters and five digits
+        writeRaw(new File(d100, "A7M00042.JPG"), new byte[1024]);
+        DcimScanner.ProbeResult half = DcimScanner.probeFiles(dcim, 100, 42, both);
+        check(!half.allExpectedPresent && half.hasJpg && !half.hasArw, "JPG alone: still waiting for the ARW");
+        writeRaw(new File(d100, "A7M00042.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber f = DcimScanner.findNewPhotoAfter(dcim, before);
+        check(f != null && f.dirNo == 100 && f.fileNo == 42, "A7M00042 is found as the new photo 100/42");
+        DcimScanner.ProbeResult p = DcimScanner.probeFiles(dcim, 100, 42, both);
+        check(p.allExpectedPresent && "A7M00042.ARW".equals(p.primaryFilename), "the frame keeps its real name");
+        check(p.sizeSignature == DcimScanner.probeFiles(dcim, 100, 42, both).sizeSignature, "signature is stable");
+        writeRaw(new File(d100, "A7M00042.ARW"), new byte[8192]);
+        check(p.sizeSignature != DcimScanner.probeFiles(dcim, 100, 42, both).sizeSignature, "a growing file changes it");
+        check(DcimScanner.findDirForFileNo(dcim, 42, before) == 100, "folder found from the file number");
+
+        // Adobe RGB: underscore, three own letters, four digits
+        writeRaw(new File(d100, "_A7M0043.ARW"), new byte[4096]);
+        DcimScanner.ProbeResult adobe = DcimScanner.probeFiles(dcim, 100, 43, DcimScanner.expectedExtensions("raw"));
+        check(adobe.allExpectedPresent && "_A7M0043.ARW".equals(adobe.primaryFilename), "Adobe RGB name _A7M0043");
+
+        // the log line for a photo that wasn't seen
+        writeRaw(new File(d100, "notes.txt"), new byte[8]);
+        check("DCIM has 1 entries; 100MSDCF: 5 files, 4 photos _A7M0043.ARW notes.txt".equals(DcimScanner.describe(dcim)),
+                "describe: " + DcimScanner.describe(dcim));
+        check("DCIM cannot be listed".equals(DcimScanner.describe(new File(root, "none"))), "describe without DCIM");
+
+        // not camera photos
+        check(DcimScanner.parsePhotoFileNo("IMG-0042.JPG") == -1, "a name with '-' is not a DCF photo");
+        check(DcimScanner.parsePhotoFileNo("A7M0004X.ARW") == -1, "four digits are needed");
+        check(DcimScanner.parsePhotoFileNo("A7M0+042.ARW") == -1, "a sign is not a digit");
+        check(DcimScanner.parsePhotoFileNo("A7M00042.MP4") == -1, "a movie is not a photo");
     }
 
     /** Sony #15 / #11: RAW only is switched to RAW+JPG while M-Film holds the camera, else the RAW ONLY alert. */

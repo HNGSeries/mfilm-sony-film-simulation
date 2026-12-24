@@ -2343,6 +2343,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     completeShotRecord(seq, resolvedName, targetDir, targetFile, fstop,
                             jpegOnly || !resolvedHasArw, el, null, when, photosThisPress(preShotBaseline));
                 } else {
+                    // Sony #19: the names on the card say why (this is the watcher thread, not the UI thread)
+                    logger.info("WARN photo not seen: camera said " + targetDir + "/" + targetFile + "; "
+                            + DcimScanner.describe(dcimDir));
                     completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Photo file not seen in 15 s", null);
                 }
                 return;

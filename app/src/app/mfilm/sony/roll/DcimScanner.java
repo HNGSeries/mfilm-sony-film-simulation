@@ -14,9 +14,12 @@ import java.util.Locale;
  * Uses the exact DCF numbering rules verified on the Sony A5000 (probes 0.2.1-0.2.5):
  * - sRGB filenames: DSC0nnnn.ARW / DSC0nnnn.JPG
  * - Adobe RGB filenames: _DSCnnnn.ARW / _DSCnnnn.JPG
+ * - Set File Name in the camera's menu (a7 II, a6500 and others) replaces the letters DSC: A7M0nnnn / _A7Mnnnn.
+ *   So a photo is any four of A-Z, 0-9, _ and then four digits (Sony #19).
  * - File stability is checked directly on card file sizes (independent of live view restart).
  */
 public final class DcimScanner {
+    /** The camera's own names, tried first because a File check is cheaper than listing the folder. */
     private static final String[] PREFIXES = {"DSC0", "_DSC"};
 
     public static final class DcfNumber {
@@ -496,9 +499,72 @@ public final class DcimScanner {
             }
             if (extFound) foundCount++;
         }
+        if (arwName == null && jpgName == null) {
+            ProbeResult renamed = probeRenamed(dir, fileNo % 10000, expectedExts);
+            if (renamed != null) return renamed;
+        }
         String primary = arwName != null ? arwName : jpgName;
         return new ProbeResult(foundCount == expectedExts.length && expectedExts.length > 0,
                 sig, primary, arwName != null, jpgName != null);
+    }
+
+    /**
+     * probeFiles for names changed with Set File Name (Sony #19): lists the folder once and takes the files
+     * with this number whatever their first four characters are. Null when there is none.
+     */
+    private static ProbeResult probeRenamed(File dir, int fileNo, String[] expectedExts) {
+        String[] names = dir.list();
+        if (names == null) return null;
+        long[] lens = new long[expectedExts.length];
+        String arwName = null;
+        String jpgName = null;
+        boolean any = false;
+        for (int i = 0; i < names.length; i++) {
+            if (parsePhotoFileNo(names[i]) != fileNo) continue;
+            String up = names[i].toUpperCase(Locale.US);
+            for (int e = 0; e < expectedExts.length; e++) {
+                String ext = expectedExts[e].toUpperCase(Locale.US);
+                if (lens[e] > 0 || !up.endsWith("." + ext)) continue;
+                any = true;
+                lens[e] = new File(dir, names[i]).length();
+                if (lens[e] <= 0) continue;
+                if ("ARW".equals(ext)) arwName = names[i];
+                if ("JPG".equals(ext)) jpgName = names[i];
+            }
+        }
+        if (!any) return null;
+        long sig = 17L;
+        int found = 0;
+        for (int e = 0; e < lens.length; e++) {
+            sig = sig * 31L + lens[e];
+            if (lens[e] > 0) found++;
+        }
+        return new ProbeResult(found == expectedExts.length, sig, arwName != null ? arwName : jpgName,
+                arwName != null, jpgName != null);
+    }
+
+    /**
+     * One log line for "Photo file not seen": every DCIM folder with its file count, how many of them count as
+     * photos, and its last two names. Read-only.
+     */
+    public static String describe(File dcimRoot) {
+        String[] dirs = dcimRoot != null ? dcimRoot.list() : null;
+        if (dirs == null) return "DCIM cannot be listed";
+        Arrays.sort(dirs);
+        StringBuilder sb = new StringBuilder("DCIM has " + dirs.length + " entries");
+        for (int i = Math.max(0, dirs.length - 6); i < dirs.length; i++) {
+            String[] names = new File(dcimRoot, dirs[i]).list();
+            sb.append("; ").append(dirs[i]);
+            if (names == null) continue;
+            Arrays.sort(names);
+            int photos = 0;
+            for (int j = 0; j < names.length; j++) {
+                if (parsePhotoFileNo(names[j]) >= 0) photos++;
+            }
+            sb.append(": ").append(names.length).append(" files, ").append(photos).append(" photos");
+            for (int j = Math.max(0, names.length - 2); j < names.length; j++) sb.append(' ').append(names[j]);
+        }
+        return sb.toString();
     }
 
     /** Expected extensions from Sony storage-fmt parameter ("rawjpeg", "raw", "jpeg", etc.). */
@@ -560,11 +626,17 @@ public final class DcimScanner {
         if (name == null || name.length() != 12) return -1;
         String up = name.toUpperCase(Locale.US);
         if (!up.endsWith(".ARW") && !up.endsWith(".JPG")) return -1;
-        if (!up.startsWith("DSC0") && !up.startsWith("_DSC")) return -1;
-        try {
-            return Integer.parseInt(up.substring(4, 8));
-        } catch (NumberFormatException e) {
-            return -1;
+        int no = 0;
+        for (int i = 0; i < 8; i++) {
+            char c = up.charAt(i);
+            boolean digit = c >= '0' && c <= '9';
+            if (i < 4) {
+                if (!digit && c != '_' && (c < 'A' || c > 'Z')) return -1;
+            } else {
+                if (!digit) return -1;
+                no = no * 10 + (c - '0');
+            }
         }
+        return no;
     }
 }
