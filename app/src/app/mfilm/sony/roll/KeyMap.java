@@ -32,9 +32,25 @@ public final class KeyMap {
         "Shooting mode", "Viewfinder style", "Open roll"
     };
 
+    /** The AEL button's scan code (ScalarInput ISV_KEY_AEL). */
+    public static final int SC_AEL = 532;
+    /**
+     * #293 (a6500 ILCE-6500): ScalarInput ISV_KEY_AEL_AFMF, the AF/MF/AEL button in the middle of the lever. In
+     * the reporter's guided key test (versionCode 122) it fired three times with the lever at AEL and three
+     * times at AF/MF, so it is that button in both lever positions; it does what the Settings AEL row says,
+     * like 532. The reporter has not said in words whether ISO was selected on screen. The lever itself sends
+     * 589 (ISV_KEY_SLI_AF_MF_AEL) once per move; M-Film does not use it.
+     */
+    public static final int SC_AEL_AFMF = 638;
+
     private static final String[] SLOT_NAMES = {"SHUTTER", "APERTURE", "ISO", "EXP. COMP"};
 
     private KeyMap() {
+    }
+
+    /** True for the scan codes that do the Settings AEL row's job: 532, and the a6500's 638 (#293). */
+    public static boolean isAelKey(int sc) {
+        return sc == SC_AEL || sc == SC_AEL_AFMF;
     }
 
     /** The value a dial set to choice should turn, or SLOT_NONE for Off or a value this mode does not let you set. */

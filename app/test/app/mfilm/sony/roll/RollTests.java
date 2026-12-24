@@ -22,6 +22,9 @@ public final class RollTests {
         try {
             run("8.3 filename validation", new TestBody() { public void run() { test83Validation(); } });
             run("FilmCatalog integrity & groups", new TestBody() { public void run() { testFilmCatalog(); } });
+            run("Sony #15/#11: RAW only -> RAW+JPG decision and expected files", new TestBody() {
+                public void run() { testRawOnlyFormat(); }
+            });
             run("Roll lifecycle: load, 36 frames, rewind, next roll", new TestBody() {
                 public void run() throws Exception { testFullRollLifecycle(sub(tmpRoot, "t1")); }
             });
@@ -64,6 +67,15 @@ public final class RollTests {
             run("DcimScanner read-only check, DSC0/_DSC, size-sig stability & JPEG-only detect", new TestBody() {
                 public void run() throws Exception { testDcimScannerReadOnlyAndStability(sub(tmpRoot, "t8")); }
             });
+            run("Sony #19: files renamed with the camera's Set File Name are photos too", new TestBody() {
+                public void run() throws Exception { testCustomFileNames(sub(tmpRoot, "t8c")); }
+            });
+            run("Sony #19 review: another camera's folders on the card do not hide the new photo", new TestBody() {
+                public void run() throws Exception { testForeignFolders(sub(tmpRoot, "t8d")); }
+            });
+            run("Sony #19 review: never an older photo with the same number, and few folder listings", new TestBody() {
+                public void run() throws Exception { testShotProbe(sub(tmpRoot, "t8e")); }
+            });
             run("R4: DcimScanner Snapshot diff on empty card, jumped numbers & multiple folders", new TestBody() {
                 public void run() throws Exception { testDcimSnapshotEmptyJumpMultiFolder(sub(tmpRoot, "t8b")); }
             });
@@ -104,8 +116,23 @@ public final class RollTests {
             run("#285 review R2: a burst still being written waits, then never becomes the next frame", new TestBody() {
                 public void run() throws Exception { testBurstStillWritingNotNextFrame(sub(tmpRoot, "t17")); }
             });
-            run("#285 EVF: screens squeezed to the finder's reported shape, untouched when unknown", new TestBody() {
-                public void run() { testDisplayShapeFix(); }
+            run("display shape: layout height, live view's place, body list when the firmware does not say", new TestBody() {
+                public void run() { testDisplayShape(); }
+            });
+            run("#15 ShotDiag: heartbeat schedule, /proc parsing, CPU share; log card write off the buffer lock", new TestBody() {
+                public void run() throws Exception { testShotDiag(sub(tmpRoot, "t18")); }
+            });
+            run("#293 a6500: scan code 638 (AF/MF/AEL button) does the AEL row like 532; 589 does not", new TestBody() {
+                public void run() { testAelScanCodes(); }
+            });
+            run("#293 a6500: no shutter event in 3.5 s but the photo is on the card -> it is the frame (DSC00499)", new TestBody() {
+                public void run() throws Exception { testLateShutterPhotoKept(sub(tmpRoot, "t18")); }
+            });
+            run("#293 review B3/B6: shot wait order (photo on card beats a late error or cancel)", new TestBody() {
+                public void run() { testShotWaitOrder(); }
+            });
+            run("#293 review B4: a photo written after a failed press joins the baseline before the next press", new TestBody() {
+                public void run() throws Exception { testLatePhotoAfterFailure(sub(tmpRoot, "t19")); }
             });
 
             if (args.length >= 1) {
@@ -136,6 +163,89 @@ public final class RollTests {
             System.out.println("  FAIL  " + name + ": " + t);
             t.printStackTrace(System.out);
         }
+    }
+
+    private static void testShotDiag(File dir) throws Exception {
+        // heartbeat: first at 250 ms, each once, missed ones skipped, none after the last
+        check(!ShotDiag.heartbeatDue(249L, 0), "no beat before 250 ms");
+        check(ShotDiag.heartbeatDue(250L, 0), "beat 0 at 250 ms");
+        check(ShotDiag.nextHeartbeat(250L, 0) == 1, "next after 250 ms is 1");
+        check(!ShotDiag.heartbeatDue(400L, 1), "beat 1 not before 500 ms");
+        check(ShotDiag.nextHeartbeat(5200L, 1) == 6, "a stall skips missed beats (5200 ms -> 6)");
+        check(!ShotDiag.heartbeatDue(5300L, 6), "no repeat beat at 5300 ms");
+        int last = ShotDiag.HEARTBEAT_MS.length;
+        check(ShotDiag.nextHeartbeat(60000L, 0) == last, "all beats used by 60 s");
+        check(!ShotDiag.heartbeatDue(60000L, last), "no beat after the last");
+        int beats = 0;
+        int writes = 0;
+        for (long el = 0; el <= 16000L; el += 150L) {
+            if (ShotDiag.heartbeatDue(el, beats)) {
+                beats = ShotDiag.nextHeartbeat(el, beats);
+                writes++;
+            }
+        }
+        check(beats == last && writes == last, "150 ms polling writes each beat once: " + beats + "/" + writes);
+
+        String meminfo = "MemTotal:         204800 kB\nMemFree:           12800 kB\nBuffers:            1024 kB\n"
+                + "Cached:            30720 kB\n";
+        check(ShotDiag.meminfoKb(meminfo, "MemFree") == 12800L, "MemFree kB");
+        check(ShotDiag.meminfoKb(meminfo, "Mem") == -1L, "key prefix does not match a longer key");
+        check("free=13MB cached=30MB".equals(ShotDiag.memSummary(meminfo)), "mem summary: " + ShotDiag.memSummary(meminfo));
+        check("free=? cached=?".equals(ShotDiag.memSummary(null)), "mem summary without /proc");
+        check("1.84".equals(ShotDiag.load1("1.84 1.20 0.90 2/180 1234\n")), "load1");
+        check("?".equals(ShotDiag.load1(null)), "load1 without /proc");
+        check("85%".equals(ShotDiag.cpuShare(850L, 1000L)), "cpu share");
+        check("?".equals(ShotDiag.cpuShare(10L, 0L)), "cpu share without wall time");
+
+        File f = new File(dir, "MEMINFO.TXT");
+        FileOutputStream out = new FileOutputStream(f);
+        try {
+            out.write(meminfo.getBytes("US-ASCII"));
+        } finally {
+            out.close();
+        }
+        check(meminfo.equals(ShotDiag.readSmall(f, 4096)), "readSmall whole file");
+        check("MemTotal".equals(ShotDiag.readSmall(f, 8)), "readSmall stops at max");
+        check(ShotDiag.readSmall(new File(dir, "NONE.TXT"), 64) == null, "readSmall missing file -> null");
+
+        // info() from a camera callback must not wait for a card write in flushAtomic()
+        File logDir = sub(dir, "MFILM");
+        final AppLogger log = new AppLogger(logDir);
+        log.info("before");
+        final boolean[] infoDone = {false};
+        final boolean[] flushDone = {false};
+        Thread flusher;
+        Thread writer;
+        synchronized (log.writeLock) { // stands in for a slow card write
+            flusher = new Thread(new Runnable() {
+                public void run() {
+                    log.flushAtomic();
+                    synchronized (flushDone) { flushDone[0] = true; }
+                }
+            });
+            flusher.start();
+            Thread.sleep(100L);
+            writer = new Thread(new Runnable() {
+                public void run() {
+                    log.info("during card write");
+                    synchronized (infoDone) { infoDone[0] = true; }
+                }
+            });
+            writer.start();
+            writer.join(2000L);
+            synchronized (infoDone) { check(infoDone[0], "info() returns while the card write is held"); }
+            synchronized (flushDone) { check(!flushDone[0], "flush waits for the card write lock"); }
+        }
+        flusher.join(5000L);
+        synchronized (flushDone) { check(flushDone[0], "flush finishes after the card write"); }
+        String afterWait = new String(AtomicCardIo.readFile(new File(logDir, AppLogger.LOG_FILE)), "UTF-8");
+        check(afterWait.indexOf("during card write") >= 0,
+                "the waiting flush writes the newest buffer, not the one from before it waited");
+        log.info("after");
+        log.flushAtomic();
+        String written = new String(AtomicCardIo.readFile(new File(logDir, AppLogger.LOG_FILE)), "UTF-8");
+        check(written.indexOf("before") >= 0 && written.indexOf("during card write") >= 0
+                && written.indexOf("after") >= 0, "all lines reach MFILM.LOG");
     }
 
     private static void test83Validation() {
@@ -568,6 +678,140 @@ public final class RollTests {
         check(!DcimScanner.isJpegOnlyFormat("raw"), "raw is NOT JPEG-only");
     }
 
+    /** Sony #19 (a7 II): Set File Name changes the first three letters; every shot was "not seen in 15 s". */
+    private static void testCustomFileNames(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+        writeRaw(new File(d100, "DSC00041.ARW"), new byte[4096]);
+        DcimScanner.Snapshot before = DcimScanner.takeSnapshot(dcim);
+
+        // sRGB: three own letters and five digits
+        writeRaw(new File(d100, "A7M00042.JPG"), new byte[1024]);
+        DcimScanner.ProbeResult half = DcimScanner.probeFiles(dcim, 100, 42, both);
+        check(!half.allExpectedPresent && half.hasJpg && !half.hasArw, "JPG alone: still waiting for the ARW");
+        writeRaw(new File(d100, "A7M00042.ARW"), new byte[4096]);
+        DcimScanner.DcfNumber f = DcimScanner.findNewPhotoAfter(dcim, before);
+        check(f != null && f.dirNo == 100 && f.fileNo == 42, "A7M00042 is found as the new photo 100/42");
+        DcimScanner.ProbeResult p = DcimScanner.probeFiles(dcim, 100, 42, both);
+        check(p.allExpectedPresent && "A7M00042.ARW".equals(p.primaryFilename), "the frame keeps its real name");
+        check(p.sizeSignature == DcimScanner.probeFiles(dcim, 100, 42, both).sizeSignature, "signature is stable");
+        writeRaw(new File(d100, "A7M00042.ARW"), new byte[8192]);
+        check(p.sizeSignature != DcimScanner.probeFiles(dcim, 100, 42, both).sizeSignature, "a growing file changes it");
+        check(DcimScanner.findDirForFileNo(dcim, 42, before) == 100, "folder found from the file number");
+
+        // Adobe RGB: underscore, three own letters, four digits
+        writeRaw(new File(d100, "_A7M0043.ARW"), new byte[4096]);
+        DcimScanner.ProbeResult adobe = DcimScanner.probeFiles(dcim, 100, 43, DcimScanner.expectedExtensions("raw"));
+        check(adobe.allExpectedPresent && "_A7M0043.ARW".equals(adobe.primaryFilename), "Adobe RGB name _A7M0043");
+
+        // the log line for a photo that wasn't seen
+        writeRaw(new File(d100, "notes.txt"), new byte[8]);
+        check("DCIM has 1 entries; 100MSDCF: 5 files, 4 photos, last _A7M0043.ARW, not photos: notes.txt"
+                .equals(DcimScanner.describe(dcim)),
+                "describe: " + DcimScanner.describe(dcim));
+        check("DCIM cannot be listed".equals(DcimScanner.describe(new File(root, "none"))), "describe without DCIM");
+
+        // not camera photos
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "IMG-0042.JPG") == -1, "a name with '-' is not a DCF photo");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "A7M0004X.ARW") == -1, "four digits are needed");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "A7M0+042.ARW") == -1, "a sign is not a digit");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "A7M00042.MP4") == -1, "a movie is not a photo");
+    }
+
+    /** Coco review 1: IMG_0500 or DJI_0001 in another folder must not become the newest photo on the card. */
+    private static void testForeignFolders(File root) throws Exception {
+        String[][] cards = {{"101CANON", "IMG_0500.JPG"}, {"100CANON", "IMG_0500.JPG"}, {"999MEDIA", "DJI_0001.JPG"}};
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+        for (int k = 0; k < cards.length; k++) {
+            for (int own = 0; own < 2; own++) {
+                String what = cards[k][0] + (own == 0 ? " + DSC" : " + A7M");
+                String letters = own == 0 ? "DSC0" : "A7M0";
+                File dcim = sub(sub(root, "c" + k + own), "DCIM");
+                File sony = sub(dcim, "100MSDCF");
+                writeRaw(new File(sub(dcim, cards[k][0]), cards[k][1]), new byte[1024]);
+                writeRaw(new File(sony, letters + "0042.ARW"), new byte[4096]);
+                writeRaw(new File(sony, letters + "0042.JPG"), new byte[1024]);
+                DcimScanner.Snapshot before = DcimScanner.takeSnapshot(dcim);
+                check(before.newest != null && before.newest.dirNo == 100 && before.newest.fileNo == 42,
+                        what + ": the newest photo is the Sony one");
+                writeRaw(new File(sony, letters + "0043.ARW"), new byte[4096]);
+                writeRaw(new File(sony, letters + "0043.JPG"), new byte[1024]);
+                List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, before);
+                DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, before.newest, false);
+                check(f != null && f.dirNo == 100 && f.fileNo == 43, what + ": the shot is found at once");
+                check(DcimScanner.countAbove(added, before.newest) == 1, what + ": one press, one photo");
+                DcimScanner.InterruptedShotResult r = DcimScanner.checkInterruptedShot(dcim, new long[0], true, null,
+                        before.newest.dirNo, before.newest.fileNo, both, 0L, 0L);
+                check(r.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME
+                        && (letters + "0043.ARW").equals(r.filename), what + ": an interrupted shot is recovered");
+            }
+        }
+        check(DcimScanner.isSonyDir("10061224"), "date form folder is Sony's");
+        check(!DcimScanner.isSonyDir("100CANON") && !DcimScanner.isSonyDir("MISC"), "other folders are not");
+        check(DcimScanner.parsePhotoFileNo("100CANON", "DSC00042.JPG") == 42, "DSC names count anywhere, as before");
+    }
+
+    /** Coco review 2 and 3: the shot watcher's probe. */
+    private static void testShotProbe(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+
+        // an old A7M00043 is on the card, the camera (letters set back to DSC) names 100/43 for the new shot
+        writeRaw(new File(d100, "A7M00043.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "A7M00043.JPG"), new byte[1024]);
+        DcimScanner.ShotProbe old = new DcimScanner.ShotProbe(DcimScanner.takeSnapshot(dcim));
+        check(old.probe(dcim, 100, 43, both, 0L).primaryFilename == null, "the old A7M00043 is not this shot");
+        writeRaw(new File(d100, "DSC00043.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC00043.JPG"), new byte[1024]);
+        check("DSC00043.ARW".equals(old.probe(dcim, 100, 43, both, 150L).primaryFilename), "the new DSC00043 is");
+
+        // one probe every 150 ms, as in watchRealShot
+        DcimScanner.ShotProbe shot = new DcimScanner.ShotProbe(DcimScanner.takeSnapshot(dcim));
+        for (long t = 0; t < 1200; t += 150) {
+            check(shot.probe(dcim, 100, 44, both, t).primaryFilename == null, "nothing at " + t);
+        }
+        check(shot.listings == 2, "8 polls list the folder twice, not 8 times: " + shot.listings);
+        writeRaw(new File(d100, "A7M00044.ARW"), new byte[2048]);
+        writeRaw(new File(d100, "A7M00044.JPG"), new byte[1024]);
+        DcimScanner.ProbeResult p = shot.probe(dcim, 100, 44, both, 1200L);
+        check(p.allExpectedPresent && "A7M00044.ARW".equals(p.primaryFilename), "found at the next listing");
+        writeRaw(new File(d100, "A7M00044.ARW"), new byte[4096]);
+        check(shot.probe(dcim, 100, 44, both, 1350L).sizeSignature != p.sizeSignature, "growth is seen by name");
+        check(shot.listings == 3, "no listing once the letters are known: " + shot.listings);
+    }
+
+    /** Sony #15 / #11: RAW only is switched to RAW+JPG while M-Film holds the camera, else the RAW ONLY alert. */
+    private static void testRawOnlyFormat() {
+        check(DcimScanner.isRawOnlyFormat("raw"), "raw is RAW only");
+        check(DcimScanner.isRawOnlyFormat("RAW"), "RAW (capitals) is RAW only");
+        check(!DcimScanner.isRawOnlyFormat("rawjpeg"), "rawjpeg is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat("jpeg"), "jpeg is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat("fine"), "fine is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat(null), "null is NOT RAW only");
+        check(!DcimScanner.isRawOnlyFormat(""), "empty is NOT RAW only");
+
+        String a5000 = "jpeg,raw,rawjpeg";   // storage-fmt-values from the A5000 probe 0.2.1 PARAMS.TXT
+        check(DcimScanner.shouldSwitchToRawJpeg("raw", a5000), "raw + A5000 list -> switch to rawjpeg");
+        check(DcimScanner.shouldSwitchToRawJpeg("raw", "jpeg, raw, RAWJPEG"), "list with spaces/capitals -> switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("rawjpeg", a5000), "already rawjpeg -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("jpeg", a5000), "jpeg -> no switch (JPEG ONLY alert instead)");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", null), "unknown list -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", ""), "empty list -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", "jpeg,raw"), "list without rawjpeg -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg("raw", "rawjpegx"), "near-miss value -> no switch");
+        check(!DcimScanner.shouldSwitchToRawJpeg(null, a5000), "null format -> no switch");
+
+        // what the shot watcher waits for, before and after the switch
+        String[] raw = DcimScanner.expectedExtensions("raw");
+        check(raw.length == 1 && "ARW".equals(raw[0]), "raw waits for ARW only");
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+        check(both.length == 2 && "ARW".equals(both[0]) && "JPG".equals(both[1]), "rawjpeg waits for ARW + JPG");
+        String[] jpg = DcimScanner.expectedExtensions("jpeg");
+        check(jpg.length == 1 && "JPG".equals(jpg[0]), "jpeg waits for JPG only");
+    }
+
     private static void testDcimSnapshotEmptyJumpMultiFolder(File root) throws Exception {
         File dcim = sub(root, "DCIM");
 
@@ -657,28 +901,35 @@ public final class RollTests {
     }
 
     /**
-     * #285: on the a6000 the menus and the darkroom looked squeezed in the EVF. The layout is drawn for the
-     * rear panel; DisplayShape squeezes the screen to the active display's reported aspect.
+     * #285 and the 4:3 LCDs of the a7, RX and HX bodies: the layout is as high as the display's shape asks for,
+     * so shapes come out square and the screen is filled.
      */
-    private static void testDisplayShapeFix() {
-        float panel = 16f / 9f;
-        float[] same = DisplayShape.fix(16f / 9f, panel);
-        check(same[0] == 1f && same[1] == 1f, "a display shaped like the panel is left as it is");
-        float[] unknownA = DisplayShape.fix(0f, panel);
-        float[] unknownP = DisplayShape.fix(4f / 3f, 0f);
-        check(unknownA[0] == 1f && unknownA[1] == 1f && unknownP[0] == 1f && unknownP[1] == 1f,
-                "an unknown aspect changes nothing");
-        float[] near = DisplayShape.fix(16f / 9f * 1.02f, panel);
-        check(near[0] == 1f && near[1] == 1f, "a 2% difference is left as it is");
-        float[] four3 = DisplayShape.fix(4f / 3f, panel);
-        check(four3[0] == 1f && Math.abs(four3[1] - 0.75f) < 1e-4f, "4:3 finder: squeezed top to bottom to 3/4");
-        float[] three2 = DisplayShape.fix(3f / 2f, panel);
-        check(three2[0] == 1f && Math.abs(three2[1] - 0.84375f) < 1e-4f, "3:2 finder: squeezed top to bottom to 27/32");
-        float[] wide = DisplayShape.fix(2f, panel);
-        check(Math.abs(wide[0] - 0.888889f) < 1e-4f && wide[1] == 1f, "a wider display: squeezed side to side");
-        // shapes come out as on the panel: width ratio times the display's stretch equals the height ratio
-        float shown = four3[0] * (4f / 3f) / panel;
-        check(Math.abs(shown - four3[1]) < 1e-4f, "squeezed shapes keep the panel's proportions");
+    private static void testDisplayShape() {
+        float w = DisplayShape.BASE_W;
+        check(DisplayShape.layoutHeight(16f / 9f) == 480f, "16:9: the layout as drawn for the A5000");
+        check(DisplayShape.layoutHeight(0f) == 480f, "an unknown aspect changes nothing");
+        check(DisplayShape.layoutHeight(16f / 9f * 0.98f) == 480f, "a 2% difference is left as it is");
+        check(DisplayShape.layoutHeight(2f) == 480f && Math.abs(DisplayShape.squeezeX(2f) - 0.888889f) < 1e-4f,
+                "a wider display: squeezed side to side");
+        float[] shapes = {4f / 3f, 3f / 2f, 5f / 3f, 11f / 9f};
+        for (float a : shapes) {
+            check(Math.abs(w / DisplayShape.layoutHeight(a) - a) < 1e-3f && DisplayShape.squeezeX(a) == 1f,
+                    "the layout has the display's own shape at " + a);
+        }
+        check(DisplayShape.layoutHeight(1f) == DisplayShape.layoutHeight(11f / 9f), "never higher than 11:9");
+
+        // a 3:2 picture: bars at the sides on 16:9, above and below on 4:3; a 4:3 one fills a 4:3 display
+        float[] p = DisplayShape.picture(16f / 9f, 1.5f);
+        check(p[1] == 0f && p[3] == 480f && Math.abs(p[0] - 66.7f) < 0.1f && Math.abs(p[2] - 787.3f) < 0.1f, "3:2 on 16:9");
+        p = DisplayShape.picture(4f / 3f, 1.5f);
+        check(p[0] == 0f && p[2] == w && Math.abs((p[2] - p[0]) / (p[3] - p[1]) - 1.5f) < 1e-3f
+                && Math.abs(p[1] - (640.5f - p[3])) < 0.1f, "3:2 on 4:3: whole width, centred, in shape");
+        p = DisplayShape.picture(4f / 3f, 4f / 3f);
+        check(Math.abs(p[0]) < 0.01f && Math.abs(p[1]) < 0.01f && Math.abs(p[3] - 640.5f) < 0.01f, "4:3 on 4:3 fills it");
+
+        check(DisplayShape.choose(1.5f, false, 4f / 3f) == 1.5f, "what the firmware reports wins");
+        check(DisplayShape.choose(0f, false, 4f / 3f) == 4f / 3f, "no report: the body's own LCD");
+        check(DisplayShape.choose(0f, true, 16f / 9f) == 4f / 3f, "no report from an EVF: 4:3");
 
         int[] codes = {1, 3, Integer.MIN_VALUE, 7, 2};
         float[] values = {1.5f, 4f / 3f, 5f / 3f, 11f / 9f, 16f / 9f};
@@ -1239,5 +1490,125 @@ public final class RollTests {
         check("EXP. COMP: NOT SET BY HAND IN M".equals(KeyMap.notInMode(EV, M, true)), "EV banner in M");
         check("APERTURE: SET ON THE LENS".equals(KeyMap.notInMode(F, A, false)), "manual lens banner");
         check("".equals(KeyMap.slotName(NONE)), "no name for none");
+    }
+
+    /**
+     * #293: the a6500's 638 (the AF/MF/AEL button, both lever positions in the vc122 key test) does the AEL
+     * row, like 532. The lever's 589, the lens's 530 and the mode dial's 572 do not. (SonyKeys.buttonRow, which
+     * maps these to the Settings row, needs Android and is not run here.)
+     */
+    private static void testAelScanCodes() {
+        check(KeyMap.SC_AEL == 532 && KeyMap.SC_AEL_AFMF == 638, "AEL scan codes");
+        check(KeyMap.isAelKey(532), "532 is AEL");
+        check(KeyMap.isAelKey(638), "638 is AEL (#293)");
+        // the other custom buttons, the dials and the keys every body has stay what they were
+        int[] others = {520, 622, 623, 659, 595, 528, 529, 634, 635, 525, 526, 232, 513, 514, 515, 516, 518, 655, 0};
+        for (int i = 0; i < others.length; i++) check(!KeyMap.isAelKey(others[i]), "not AEL: " + others[i]);
+        check(!KeyMap.isAelKey(589), "589 (AF/MF/AEL lever) does not do the AEL row");
+        check(!KeyMap.isAelKey(530) && !KeyMap.isAelKey(572), "lens attach and mode dial are not AEL");
+    }
+
+    /**
+     * #293 review B3/B6: the order of ShotWait.decide. A new photo on the card wins over a late camera error
+     * or a "canceled" status; before that photo, an error beats the status, the status beats the times.
+     */
+    private static void testShotWaitOrder() {
+        long t = ShotWait.SHUTTER_TIMEOUT_MS;
+        long g = ShotWait.SHUTTER_GRACE_MS;
+        // B3: the photo is on the card, then a late error / status 1 / status 2 comes: keep following it
+        check(ShotWait.decide(true, false, -1, true, t + 100) == ShotWait.FOLLOW, "photo seen beats a late camera error");
+        check(ShotWait.decide(false, true, 1, true, t + 100) == ShotWait.FOLLOW, "photo seen beats a late cancel");
+        check(ShotWait.decide(true, true, 2, true, g + 1) == ShotWait.FOLLOW, "photo seen beats error and status, any time");
+        check(ShotWait.ignoredLateFailure(true, false, -1, true), "the late error is logged as ignored");
+        check(ShotWait.ignoredLateFailure(false, true, 1, true), "the late cancel is logged as ignored");
+        check(!ShotWait.ignoredLateFailure(false, true, 0, true), "status 0 is nothing to log");
+        check(!ShotWait.ignoredLateFailure(true, true, 1, false), "no photo seen: a real failure, not ignored");
+        // no photo yet: error, then status, then the times
+        check(ShotWait.decide(true, true, 0, false, 100) == ShotWait.FAIL_ERROR, "camera error before the status");
+        check(ShotWait.decide(true, false, -1, false, g + 1) == ShotWait.FAIL_ERROR, "camera error before the timeout");
+        check(ShotWait.decide(false, true, 1, false, 100) == ShotWait.FAIL_SHUTTER, "status 1: Shutter canceled");
+        check(ShotWait.decide(false, true, 2, false, g + 1) == ShotWait.FAIL_SHUTTER, "status before the timeout");
+        check(ShotWait.decide(false, true, 0, false, 100) == ShotWait.FOLLOW, "status 0: follow the file");
+        check(ShotWait.decide(false, true, 0, false, g + 1) == ShotWait.FOLLOW, "status 0 late: still follow");
+        // no event, no photo: the times
+        check(ShotWait.decide(false, false, -1, false, 0) == ShotWait.WAIT, "wait at the press");
+        check(ShotWait.decide(false, false, -1, false, t) == ShotWait.WAIT, "wait up to 3.5 s");
+        check(ShotWait.decide(false, false, -1, false, t + 1) == ShotWait.LATE_SCAN, "look on the card after 3.5 s");
+        check(ShotWait.decide(false, false, -1, false, g) == ShotWait.LATE_SCAN, "look on the card up to 8 s");
+        check(ShotWait.decide(false, false, -1, false, g + 1) == ShotWait.FAIL_TIMEOUT, "Shutter timeout after 8 s");
+    }
+
+    /**
+     * #293 review B4: the shot failed at 8 s ("Shutter timeout") and the camera wrote DSC00499 at 9 s. The next
+     * press first adds it to the baseline, so it sees only its own DSC00500 and no "2 photos in one press".
+     */
+    private static void testLatePhotoAfterFailure(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 493; n <= 498; n++) writeRaw(new File(d100, "DSC00" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+        // the failed press left the baseline as it was; DSC00499 lands after M-Film stopped waiting
+        writeRaw(new File(d100, "DSC00499.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> late = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(late.size() == 1 && late.get(0).fileNo == 499, "the late photo is new against the old baseline");
+        DcimScanner.Snapshot fresh = ShotWait.absorbLatePhotos(base, late);
+        check(fresh.newest != null && fresh.newest.fileNo == 499, "the baseline now ends at DSC00499");
+        check(DcimScanner.findNewPhotosAfter(dcim, fresh).isEmpty(), "nothing new against the fresh baseline");
+        // the next press writes DSC00500
+        writeRaw(new File(d100, "DSC00500.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, fresh);
+        DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, fresh.newest, false);
+        check(f != null && f.fileNo == 500, "the next press takes DSC00500");
+        check(DcimScanner.countAbove(added, fresh.newest) == 1, "one press, one photo (no false drive-mode warning)");
+        // without the fix the next press would see two
+        check(DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcim, base), base.newest) == 2, "old baseline: 2 photos");
+        // null-safe: no baseline or nothing new leaves it as it was
+        check(ShotWait.absorbLatePhotos(null, late) == null, "no baseline stays none");
+        check(ShotWait.absorbLatePhotos(fresh, null) == fresh, "nothing new: same baseline");
+    }
+
+    /**
+     * Replays issue #293 (ILCE-6500 MFILM.LOG roll 002): frame 7's press got no shutter event in 3.5 s
+     * ("shot failed (3538 ms): Shutter timeout") but the camera wrote DSC00499. The next press then saw
+     * 499 + 500, took 500 and warned "one press made 2 photos". 499 was never a frame.
+     */
+    private static void testLateShutterPhotoKept(File root) throws Exception {
+        long t = ShotWait.SHUTTER_TIMEOUT_MS;
+        long g = ShotWait.SHUTTER_GRACE_MS;
+        check(t == 3500L && g > t && g < 15000L, "3.5 s, then the grace time, still under the 15 s file timeout");
+        // the shutter event came: as before, no late scan, follow the file, never a shutter timeout
+        check(!ShotWait.lateScan(true, false, g + 1), "event came: no late scan");
+        check(ShotWait.followFile(true, false), "event came: follow the file");
+        check(!ShotWait.shutterTimedOut(true, false, g + 1), "event came: no shutter timeout");
+        // no event yet
+        check(!ShotWait.lateScan(false, false, t), "no late scan before 3.5 s");
+        check(ShotWait.lateScan(false, false, t + 1), "late scan after 3.5 s");
+        check(!ShotWait.followFile(false, false), "no event, no photo: nothing to follow");
+        check(!ShotWait.shutterTimedOut(false, false, t + 38), "3538 ms is no longer a failure (#293)");
+        check(ShotWait.shutterTimedOut(false, false, g + 1), "no event and no photo by the grace time: Shutter timeout");
+        // no event but the photo is on the card
+        check(ShotWait.followFile(false, true), "photo on the card: follow it");
+        check(!ShotWait.lateScan(false, true, t + 500), "photo seen: stop the late scan");
+        check(!ShotWait.shutterTimedOut(false, true, g + 1), "photo seen: no shutter timeout, the 15 s file timeout rules");
+
+        // the card side: frames 1-6 = DSC00493-498, then the late press writes DSC00499
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        for (int n = 493; n <= 498; n++) writeRaw(new File(d100, "DSC00" + n + ".ARW"), new byte[4096]);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(DcimScanner.pickShotFile(added, base.newest, false) == null, "at 3.5 s the photo may not be on the card yet");
+        writeRaw(new File(d100, "DSC00499.ARW"), new byte[4096]);
+        added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f7 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f7 != null && f7.dirNo == 100 && f7.fileNo == 499, "the late scan finds DSC00499 for frame 7");
+        check(DcimScanner.countAbove(added, base.newest) == 1, "one press, one photo");
+        base = base.withAdded(100, 499);
+        // the next press: only DSC00500 is new, so no false "2 photos in one press"
+        writeRaw(new File(d100, "DSC00500.ARW"), new byte[4096]);
+        added = DcimScanner.findNewPhotosAfter(dcim, base);
+        DcimScanner.DcfNumber f8 = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f8 != null && f8.fileNo == 500, "frame 8 = DSC00500");
+        check(DcimScanner.countAbove(added, base.newest) == 1, "no false drive-mode warning (#293 had 2)");
     }
 }

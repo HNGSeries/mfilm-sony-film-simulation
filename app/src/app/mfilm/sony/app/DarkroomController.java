@@ -187,7 +187,9 @@ final class DarkroomController {
 
     private void scrollToCursor() {
         if (m.darkCursor < m.darkTop) m.darkTop = m.darkCursor;
-        if (m.darkCursor >= m.darkTop + ScenePainter.DARK_ROWS) m.darkTop = m.darkCursor - ScenePainter.DARK_ROWS + 1;
+        if (m.darkCursor >= m.darkTop + a.overlay.scenes.darkRows) {
+            m.darkTop = m.darkCursor - a.overlay.scenes.darkRows + 1;
+        }
         if (m.darkTop < 0) m.darkTop = 0;
     }
 
@@ -395,6 +397,7 @@ final class DarkroomController {
         opt.to4 = Settings.get(a.storeState, Settings.SCREEN) == Settings.SCREEN_12BIT;
         opt.viewW = a.overlay.getWidth();
         opt.viewH = a.overlay.getHeight();
+        opt.layoutH = a.overlay.H;
         a.logger.info("darkroom: develop roll " + d.roll.rollId() + " film=" + d.roll.filmKey + " raw=" + d.raw
                 + " prints=" + d.prints + (again ? " (all again)" : "") + " scale=1/" + opt.scale
                 + " grain=" + opt.grain + " stamp=" + opt.stamp
@@ -409,6 +412,11 @@ final class DarkroomController {
         t.start();
     }
 
+    /** The rear LCD gave way to the EVF or back: the print on screen is read again for its shape. */
+    void displayChanged() {
+        viewer.displayChanged();
+    }
+
     private static final class Options {
         int scale;
         boolean grain;
@@ -418,6 +426,7 @@ final class DarkroomController {
         boolean to4;
         int viewW;
         int viewH;
+        float layoutH;
     }
 
     /** Worker thread. Everything it shows goes through a.ui. */
@@ -617,7 +626,8 @@ final class DarkroomController {
         if (opt.viewW <= 0 || opt.viewH <= 0) return;
         float s = Math.min(340f / w, 227f / h);
         int dw = Math.round(w * s * opt.viewW / 854f);
-        int dh = Math.round(h * s * opt.viewH / 480f);
+        int dh = Math.round(h * s * opt.viewH / opt.layoutH);
+        final float lw = w * s, lh = h * s;
         final Bitmap b = Dither.picture(argb, w, h, dw, dh, red, opt.to4);
         if (b == null) return;
         a.ui.post(new Runnable() {
@@ -628,6 +638,8 @@ final class DarkroomController {
                 }
                 Bitmap old = m.devPreview;
                 m.devPreview = b;
+                m.devPreviewW = lw;
+                m.devPreviewH = lh;
                 if (old != null) old.recycle();
                 a.redraw();
             }

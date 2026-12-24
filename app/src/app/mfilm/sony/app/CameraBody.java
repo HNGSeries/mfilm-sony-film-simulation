@@ -3,6 +3,8 @@ package app.mfilm.sony.app;
 import java.lang.reflect.Method;
 import java.util.Locale;
 
+import app.mfilm.sony.roll.DisplayShape;
+
 /**
  * Which Sony body M-Film runs on, read from the firmware (com.sony.scalar.sysutil.ScalarProperties, the
  * same keys probe 0.1.0 logged on the A5000: model.name, version.platform), and which display shows the
@@ -12,7 +14,7 @@ import java.util.Locale;
  * SUPPORTED lists the bodies M-Film is made for: the A5000 and a6000 (tried on the camera), the other
  * APS-C bodies of the same family (a5100, a6300, a6500), the full-frame a7 bodies, the RX compacts and
  * NEX-5R/5T/6 that run PlayMemories Camera Apps, and the HX/WX zooms that shoot JPEG only. Each has its
- * own colour matrix (core CameraColor) and its screen is kept in shape by DisplayWatch. Any other model
+ * own colour matrix (core CameraColor) and its screens are laid out for its display (DisplayWatch). Any other model
  * still runs, with a warning once at start.
  */
 final class CameraBody {
@@ -29,6 +31,12 @@ final class CameraBody {
     static final String[] JPEG_ONLY = {
         "DSC-HX60", "DSC-HX60V", "DSC-HX90", "DSC-HX90V", "DSC-HX400", "DSC-HX400V", "DSC-WX500",
     };
+
+    /**
+     * Bodies whose rear LCD is 4:3 (Sony's specifications; DPReview for the a7 family's 640 x 480 RGBW panel).
+     * The others in SUPPORTED have the 16:9 one. Used where the firmware does not report the display's shape.
+     */
+    static final String[] LCD_4_3 = {"ILCE-7", "DSC-RX", "DSC-HX", "DSC-WX"};
 
     final String model;
     final String platform;
@@ -105,6 +113,15 @@ final class CameraBody {
             if (s.equals(m)) return true;
         }
         return false;
+    }
+
+    /** The rear LCD's physical width / height as known for this body: 4:3 or 16:9. */
+    float panelAspect() {
+        String m = model.trim().toUpperCase(Locale.US);
+        for (String s : LCD_4_3) {
+            if (m.startsWith(s)) return DisplayShape.FOUR_THIRDS;
+        }
+        return DisplayShape.WIDE;
     }
 
     /** True on the bodies in TESTED: Settings > About shows the version without "Beta". */

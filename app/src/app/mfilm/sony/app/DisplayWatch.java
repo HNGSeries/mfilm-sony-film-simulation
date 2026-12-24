@@ -7,7 +7,6 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.HashSet;
-import java.util.Locale;
 
 import app.mfilm.sony.roll.AppLogger;
 import app.mfilm.sony.roll.DisplayShape;
@@ -16,13 +15,13 @@ import app.mfilm.sony.roll.DisplayShape;
  * #285: which display shows the app (rear panel or the EVF the eye sensor switches to) and what shape it
  * has, read from Sony's com.sony.scalar.hardware.avio.DisplayManager by reflection: getActiveDevice,
  * getDeviceInfo(id).aspect/res_w/res_h, and setDisplayStatusListener for the switch (as ma1co's
- * OpenMemories-Framework does). The screens are laid out for the panel; on the finder, when its reported
- * aspect differs, the listener gets a squeeze (DisplayShape.fix) for M-Film's own screens. Every change is
- * written to MFILM.LOG. Where a call is missing nothing changes. stop() must be called before the app pauses.
+ * OpenMemories-Framework does). The listener gets the display's physical aspect, which M-Film's screens are then
+ * laid out for (DisplayShape). Every change is written to MFILM.LOG. Where the firmware does not say, the body's
+ * own LCD shape (CameraBody.panelAspect) is used. stop() must be called before the app pauses.
  */
 final class DisplayWatch {
     interface Listener {
-        void displayFix(float x, float y);
+        void displayAspect(float aspect);
     }
 
     private static final String DM = "com.sony.scalar.hardware.avio.DisplayManager";
@@ -31,14 +30,14 @@ final class DisplayWatch {
     };
     private static final String[] ASPECT_NAMES = {"3:2", "4:3", "5:3", "11:9", "16:9"};
     private static final float[] ASPECT_VALUES = {3f / 2f, 4f / 3f, 5f / 3f, 11f / 9f, 16f / 9f};
-    /** The shape the screens are drawn for: the A5000's rear panel, which stretches the 640x480 framebuffer. */
-    static final float LAYOUT_ASPECT = 16f / 9f;
     /** Without switch events the display is looked at on a key press, at most this often. */
     private static final long POLL_MS = 700L;
 
     private final AppLogger log;
     private final Handler ui;
     private final Listener listener;
+    /** The body's own LCD shape, for a firmware that does not report it. */
+    private final float bodyPanel;
     private Class<?> cls;
     private Method getActive;
     private Method getInfo;
@@ -54,8 +53,11 @@ final class DisplayWatch {
     /** Display lines written to MFILM.LOG (each once), so an eye sensor going back and forth cannot fill it. */
     private final HashSet<String> seen = new HashSet<String>();
     private static final int MAX_LINES = 40;
-    private float fixX = 1f;
-    private float fixY = 1f;
+    private float shownAspect;
+    /** #293: every switch between panel and finder gets one short numbered line, at most this many. */
+    private static final int MAX_SWITCH_LINES = 30;
+    private String lastDev;
+    private int switches;
 
     private final Runnable checkTask = new Runnable() {
         public void run() {
@@ -63,10 +65,11 @@ final class DisplayWatch {
         }
     };
 
-    DisplayWatch(AppLogger log, Handler ui, Listener listener) {
+    DisplayWatch(AppLogger log, Handler ui, float bodyPanel, Listener listener) {
         this.log = log;
         this.ui = ui;
         this.listener = listener;
+        this.bodyPanel = bodyPanel;
     }
 
     /** Takes Sony's display manager and looks at the display now. */
@@ -92,7 +95,7 @@ final class DisplayWatch {
         } catch (Throwable t) {
             unavailable = true;
             log.info("WARN display watch: unavailable: " + t);
-            setFix(1f, 1f);
+            setAspect(bodyPanel);
             return;
         }
         listening = false;
@@ -177,14 +180,12 @@ final class DisplayWatch {
         }
         int[] info = info(dev);
         int[] panel = info(idPanel);
-        float aspect = DisplayShape.aspectOf(info[0], aspectCodes, ASPECT_VALUES);
-        float panelAspect = DisplayShape.aspectOf(panel[0], aspectCodes, ASPECT_VALUES);
-        // M-Film's screens are laid out for the A5000's 16:9 panel. Any display of another shape (the a6000
-        // finder, the 4:3 rear panels of the a7 and RX100 bodies) gets them squeezed back into shape.
-        float[] f = DisplayShape.fix(aspect, LAYOUT_ASPECT);
+        float reported = DisplayShape.aspectOf(info[0], aspectCodes, ASPECT_VALUES);
+        float aspect = DisplayShape.choose(reported, idFinder != null && idFinder.equals(dev), bodyPanel);
         String line = "display: " + dev.replace("DEVICE_ID_", "") + " aspect=" + info[0] + " (" + name(info[0])
                 + ") res=" + info[1] + "x" + info[2] + ", panel aspect=" + panel[0] + " (" + name(panel[0])
-                + ") -> screens x" + fmt(f[0]) + " y" + fmt(f[1]);
+                + ") -> layout " + (int) DisplayShape.BASE_W + "x" + Math.round(DisplayShape.layoutHeight(aspect))
+                + (reported > 0f ? "" : " (aspect from the body list)");
         if (!line.equals(lastLine)) {
             lastLine = line;
             // each different line once: an eye sensor going back and forth adds nothing new
@@ -192,14 +193,24 @@ final class DisplayWatch {
                 log.info(line + " (" + why + ")" + (seen.size() == MAX_LINES ? " (no more display lines)" : ""));
             }
         }
-        setFix(f[0], f[1]);
+        // #293: the full line above is written once, so a switch back would not show; a short numbered line
+        // for every switch tells which display a touch or a shot was on
+        String shortDev = dev.replace("DEVICE_ID_", "");
+        if (lastDev != null && !shortDev.equals(lastDev)) {
+            switches++;
+            if (switches <= MAX_SWITCH_LINES) {
+                log.info("display: switch -> " + shortDev + " #" + switches + " (" + why + ")"
+                        + (switches == MAX_SWITCH_LINES ? " (no more switch lines)" : ""));
+            }
+        }
+        lastDev = shortDev;
+        setAspect(aspect);
     }
 
-    private void setFix(float x, float y) {
-        if (x == fixX && y == fixY) return;
-        fixX = x;
-        fixY = y;
-        listener.displayFix(fixX, fixY);
+    private void setAspect(float aspect) {
+        if (aspect == shownAspect) return;
+        shownAspect = aspect;
+        listener.displayAspect(aspect);
     }
 
     /** {aspect code, res_w, res_h} of a device, -1 where the firmware does not say. */
@@ -232,9 +243,5 @@ final class DisplayWatch {
             if (aspectCodes[i] == code && code != Integer.MIN_VALUE) return ASPECT_NAMES[i];
         }
         return "?";
-    }
-
-    private static String fmt(float v) {
-        return String.format(Locale.US, "%.3f", v);
     }
 }

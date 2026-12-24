@@ -23,6 +23,9 @@ final class ScenePainter {
     /** How long the darkroom shows a roll winding back before it is closed (the work itself is instant). */
     static final int DARK_REWIND_MS = 1100;
     static final int DARK_ROWS = 4;
+    static final float DARK_PITCH = 72f;
+    /** Rolls on screen at once: DARK_ROWS, more on a display higher than 16:9. */
+    int darkRows = DARK_ROWS;
 
     // levels a 12-bit screen shows exactly, so the safelight's dithered glow fades into the wall without an edge
     private static final int C_SAFE_BG = 0xFF110000;
@@ -66,6 +69,8 @@ final class ScenePainter {
         float p = v.progAlways(v.tScreen, BOOT_MS);
         if (p < 1f) v.dirtyFull = true;
         float ms = p * BOOT_MS;
+        float dy = v.down(0.5f);
+        v.shift(c, dy);
 
         // the mark: an aperture that opens
         float a = c01(ms / 420f);
@@ -129,6 +134,7 @@ final class ScenePainter {
             v.tracked(c, m.dBootLine, 427f, 404f, 2.5f, 1);
             v.gAlpha = 255;
         }
+        v.unshift(c, dy);
     }
 
     // ------------------------------------------------------------ REWIND
@@ -146,6 +152,8 @@ final class ScenePainter {
         float p = v.progAlways(v.tRewind, REWIND_MS);
         v.dirtyFull = true;
         float wind = rewindWind();
+        float dy = v.down(0.5f);
+        v.shift(c, dy);
         v.text(16f, MFilmOverlayView.C_AMBER, true);
         v.tracked(c, Lang.t("REWINDING"), 420f, 104f, 4f, 0, 406f);
         v.textCond(42f, MFilmOverlayView.C_TEXT);
@@ -178,6 +186,7 @@ final class ScenePainter {
         }
         v.text(18f, MFilmOverlayView.C_TEXT3, false);
         v.fit(c, Lang.t(p < 0.9f ? "Winding the film back into its cartridge" : "Rewound"), 420f, 416f, 406f, 0);
+        v.unshift(c, dy);
     }
 
     // ------------------------------------------------------------ DARKROOM: the rolls
@@ -191,7 +200,7 @@ final class ScenePainter {
             v.fit(c, Lang.t("Darkroom"), 24f, 92f, 560f, 0);
             v.text(18f, MFilmOverlayView.C_TEXT3, false);
             v.fit(c, m.dDarkSub, 24f, 122f, 800f, 0);
-            v.line(c, 0f, 434f, 854f, 434f, MFilmOverlayView.C_LINE, 1f);
+            v.hintLine(c, MFilmOverlayView.C_LINE);
             hint(keyUpDown, "Roll");
             hint(keyCtr, "Develop");
             hint(keyPlay, "Prints");
@@ -202,18 +211,20 @@ final class ScenePainter {
         if (!v.fgPart()) return;
         if (n == 0) {
             v.text(24f, MFilmOverlayView.C_TEXT2, true);
-            v.fit(c, Lang.t(m.darkRolls == null ? "Reading the rolls..." : "No finished rolls yet"), 427f, 252f, 800f, 1);
+            v.fit(c, Lang.t(m.darkRolls == null ? "Reading the rolls..." : "No finished rolls yet"), 427f, 252f + v.down(0.5f), 800f, 1);
             if (m.darkRolls != null) {
                 v.text(18f, MFilmOverlayView.C_TEXT3, false);
-                v.fit(c, Lang.t("Shoot a roll and rewind it, then develop it here."), 427f, 284f, 800f, 1);
+                v.fit(c, Lang.t("Shoot a roll and rewind it, then develop it here."), 427f, 284f + v.down(0.5f), 800f, 1);
             }
             return;
         }
         int cur = Math.max(0, Math.min(m.darkCursor, n - 1));
-        int top = Math.max(0, Math.min(m.darkTop, Math.max(0, n - DARK_ROWS)));
-        for (int i = 0; i < DARK_ROWS && top + i < n; i++) {
+        // the display may have changed since the list was last scrolled: the cursor's roll stays in view
+        int top = Math.max(cur - darkRows + 1, Math.min(m.darkTop, cur));
+        top = Math.max(0, Math.min(top, Math.max(0, n - darkRows)));
+        for (int i = 0; i < darkRows && top + i < n; i++) {
             MFilmOverlayView.DarkRoll d = m.darkRolls.get(top + i);
-            float y = 140f + i * 72f;
+            float y = 140f + i * DARK_PITCH;
             boolean sel = top + i == cur;
             v.roundRect(c, 24f, y, 830f, y + 64f, 12f, sel ? MFilmOverlayView.C_PANEL_HI : MFilmOverlayView.C_PANEL);
             if (sel) v.rectFill(c, 24f, y + 10f, 28f, y + 54f, MFilmOverlayView.C_AMBER);
@@ -232,7 +243,7 @@ final class ScenePainter {
         }
         // scroll marks
         if (top > 0) v.triangle(c, 842f, 150f, 10f, '▲', MFilmOverlayView.C_TEXT3);
-        if (top + DARK_ROWS < n) v.triangle(c, 842f, 418f, 10f, '▼', MFilmOverlayView.C_TEXT3);
+        if (top + darkRows < n) v.triangle(c, 842f, 418f + (darkRows - DARK_ROWS) * DARK_PITCH, 10f, '▼', MFilmOverlayView.C_TEXT3);
         if (m.rewinding) drawDarkRewind(c);
     }
 
@@ -254,17 +265,21 @@ final class ScenePainter {
     // ------------------------------------------------------------ DARKROOM: developing
 
     void drawDevelop(Canvas c) {
+        final float trayDy = v.down(0.35f), textDy = v.down(0.6f);
         if (v.bgPart()) {
             c.drawColor(C_SAFE_BG);
-            c.drawRect(GLOW_L, GLOW_T, GLOW_R, GLOW_B, safelight);
+            v.shift(c, trayDy);
+            c.drawRect(GLOW_L, GLOW_T - trayDy, GLOW_R, GLOW_B + v.ex - trayDy, safelight);
             v.roundRect(c, 245f, 66f, 609f, 314f, 8f, C_SAFE_TRAY);
             v.strokeRound(c, 245f, 66f, 609f, 314f, 8f, C_SAFE_LINE, 1.5f);
-            v.line(c, 0f, 434f, 854f, 434f, C_SAFE_LINE, 1f);
+            v.unshift(c, trayDy);
+            v.hintLine(c, C_SAFE_LINE);
         }
         if (!v.fgPart()) return;
         if (m.devRest != 0 && !m.devDone) {
             // the screen is resting to spare the battery: black, with only how far the roll has come
             c.drawColor(0xFF000000);
+            v.shift(c, v.down(0.5f));
             v.text(18f, 0xFF551408, true);
             v.centered(c, m.dDevFrame, 427f, 236f);
             v.roundRect(c, 327f, 252f, 527f, 256f, 2f, 0xFF220804);
@@ -272,14 +287,18 @@ final class ScenePainter {
             if (fr > 0f) v.roundRect(c, 327f, 252f, 327f + 200f * fr, 256f, 2f, 0xFF551408);
             v.text(15f, 0xFF3A0C06, false);
             v.fit(c, Lang.t("ENTER: screen off  \u00b7  any other key: screen on"), 427f, 292f, 800f, 1);
+            v.unshift(c, v.down(0.5f));
             return;
         }
+        v.shift(c, trayDy);
         v.text(15f, C_SAFE_RED, true);
         v.tracked(c, m.dDevTitle, 427f, 46f, 4f, 1);
         Bitmap b = m.devPreview;
         if (b != null && !b.isRecycled()) {
-            float sx = v.getWidth() / 854f, sy = v.getHeight() / 480f;
-            float w = b.getWidth() / sx, h = b.getHeight() / sy;
+            float sx = v.getWidth() / MFilmOverlayView.W, sy = v.getHeight() / v.H;
+            // the size it was made to have, also when the display has changed since
+            float w = m.devPreviewW > 0f ? m.devPreviewW : b.getWidth() / sx;
+            float h = m.devPreviewH > 0f ? m.devPreviewH : b.getHeight() / sy;
             float l = Math.round((427f - w / 2f) * sx) / sx;
             float t = Math.round((190f - h / 2f) * sy) / sy;
             dst.set(l, t, l + w, t + h);
@@ -300,6 +319,8 @@ final class ScenePainter {
                 628f, 118f, 22f, 206f);
         v.text(17f, MFilmOverlayView.C_TEXT, true);
         c.drawText("mfilm.app/darkrooms", 628f, 196f, v.tp);
+        v.unshift(c, trayDy);
+        v.shift(c, textDy);
 
         v.textCond(44f, MFilmOverlayView.C_TEXT);
         v.fit(c, m.dDevFrame, 427f, 366f, 800f, 1);
@@ -308,6 +329,7 @@ final class ScenePainter {
         v.roundRect(c, 227f, 408f, 627f, 416f, 4f, 0xFF3A0C08);
         float f = c01(m.devPermille / 1000f);
         if (f > 0f) v.roundRect(c, 227f, 408f, 227f + 400f * f, 416f, 4f, C_SAFE_RED);
+        v.unshift(c, textDy);
         if (m.devDone) {
             hint(keyCtr, "See the prints");
             hint(keyTrash, "Back");
@@ -413,6 +435,8 @@ final class ScenePainter {
         v.dirtyFull = true;
         float t = c01((p - 0.06f) / 0.84f);
         float wind = 1f - t * t * (3f - 2f * t);
+        float dy = v.down(0.5f);
+        v.shift(c, dy);
         v.roundRect(c, 150f, 136f, 704f, 396f, 16f, MFilmOverlayView.C_PANEL);
         v.strokeRound(c, 150f, 136f, 704f, 396f, 16f, MFilmOverlayView.C_LINE_STRONG, 1.5f);
         v.text(16f, MFilmOverlayView.C_AMBER, true);
@@ -443,13 +467,16 @@ final class ScenePainter {
         }
         v.text(18f, MFilmOverlayView.C_TEXT3, false);
         v.fit(c, Lang.t(p < 0.92f ? "Winding the film back into its cartridge" : "Rewound"), 427f, 380f, 520f, 1);
+        v.unshift(c, dy);
     }
 
     void drawLoad(Canvas c) {
         float p = v.progAlways(v.tLoad, LOAD_MS);
         v.dirtyFull = true;
         float ms = p * LOAD_MS;
-        v.rectFill(c, 0f, 47f, 854f, 480f, v.cBg);
+        v.rectFill(c, 0f, 47f, 854f, v.H, v.cBg);
+        float dy = v.down(0.5f);
+        v.shift(c, dy);
         v.text(16f, MFilmOverlayView.C_AMBER, true);
         v.tracked(c, Lang.t("LOADING"), 427f, 92f, 4f, 1, 700f);
         v.textCond(42f, MFilmOverlayView.C_TEXT);
@@ -508,11 +535,15 @@ final class ScenePainter {
         v.text(18f, MFilmOverlayView.C_TEXT3, false);
         v.fit(c, Lang.t(ms < 380f ? "Cartridge in" : (ms < 1000f ? "Drawing the leader across"
                 : (ready ? "Ready for frame 1" : "Winding on to the first frame"))), 427f, 446f, 800f, 1);
+        v.unshift(c, dy);
     }
 
     // ------------------------------------------------------------ ABOUT: the donation code and where to follow
 
-    /** Modules are 8 logical px: 6 x 8 on the 640 x 480 framebuffer, which the stretched LCD shows square. */
+    /**
+     * Modules are 8 logical px: 6 x 8 on the 640 x 480 framebuffer of a 16:9 LCD, 6 x 6 on a 4:3 one; both show
+     * them square. Their height is brought to whole rows on any other.
+     */
     private static final float QR_MODULE = 8f;
 
     void drawSupport(Canvas c) {
@@ -523,13 +554,14 @@ final class ScenePainter {
         int n = rows.length;
         float size = n * QR_MODULE;
         float quiet = 4f * QR_MODULE;
-        float l = 40f, t = Math.round((434f + 46f - size - 2f * quiet) / 2f);
+        float mh = v.snap(QR_MODULE);
+        float l = 40f, t = v.snap((v.H - (n + 8) * mh) / 2f);
         // plain rectangles on whole framebuffer pixels: a phone has to read every module
         Paint flat = v.fill;
         boolean aa = flat.isAntiAlias();
         flat.setAntiAlias(false);
         flat.setColor(0xFFFFFFFF);
-        c.drawRect(l, t, l + size + 2f * quiet, t + size + 2f * quiet, flat);
+        c.drawRect(l, t, l + size + 2f * quiet, t + (n + 8) * mh, flat);
         flat.setColor(0xFF000000);
         for (int y = 0; y < n; y++) {
             String row = rows[y];
@@ -541,8 +573,8 @@ final class ScenePainter {
                 }
                 int e = x;
                 while (e < n && row.charAt(e) == '1') e++;
-                c.drawRect(l + quiet + x * QR_MODULE, t + quiet + y * QR_MODULE,
-                        l + quiet + e * QR_MODULE, t + quiet + (y + 1) * QR_MODULE, flat);
+                c.drawRect(l + quiet + x * QR_MODULE, t + (y + 4) * mh,
+                        l + quiet + e * QR_MODULE, t + (y + 5) * mh, flat);
                 x = e;
             }
         }
@@ -550,6 +582,8 @@ final class ScenePainter {
 
         float tx = l + size + 2f * quiet + 36f;
         float maxW = 830f - tx;
+        float dy = v.down(0.5f);
+        v.shift(c, dy);
         v.text(15f, MFilmOverlayView.C_AMBER, true);
         v.tracked(c, Lang.t("SUPPORT M-FILM"), tx, 94f, 2.5f, 0, maxW);
         v.textCond(36f, MFilmOverlayView.C_TEXT);
@@ -579,7 +613,8 @@ final class ScenePainter {
         v.fit(c, Lang.t("Thank you!"), tx, 416f, maxW - 210f, 0);
         v.text(15f, MFilmOverlayView.C_TEXT3, false);
         v.fit(c, "M-Film " + m.versionText, 830f, 416f, 200f, 2);
-        v.line(c, 0f, 434f, 854f, 434f, MFilmOverlayView.C_LINE, 1f);
+        v.unshift(c, dy);
+        v.hintLine(c, MFilmOverlayView.C_LINE);
         hint(keyTrash, "Back");
         hintRow(c);
     }
@@ -590,10 +625,10 @@ final class ScenePainter {
         c.drawColor(0xFF000000);
         Bitmap b = m.printBmp;
         if (b != null && !b.isRecycled()) {
-            float sx = v.getWidth() / 854f, sy = v.getHeight() / 480f;
+            float sx = v.getWidth() / MFilmOverlayView.W, sy = v.getHeight() / v.H;
             float w = b.getWidth() / sx, h = b.getHeight() / sy;
             float l = Math.round((427f - w / 2f) * sx) / sx;
-            float t = Math.round((240f - h / 2f) * sy) / sy;
+            float t = Math.round((v.H / 2f - h / 2f) * sy) / sy;
             dst.set(l, t, l + w, t + h);
             pic.setFilterBitmap(false);
             pic.setColorFilter(null);
@@ -607,10 +642,12 @@ final class ScenePainter {
             }
         } else {
             v.text(22f, MFilmOverlayView.C_TEXT2, true);
-            v.fit(c, m.dPrintMsg, 427f, 236f, 800f, 1);
+            v.fit(c, m.dPrintMsg, 427f, v.H / 2f - 4f, 800f, 1);
         }
         if (!m.printInfo) return;
-        v.rectFill(c, 0f, 440f, 854f, 480f, MFilmOverlayView.C_HUD_BAR);
+        float dy = v.snap(v.ex);
+        v.shift(c, dy);
+        v.rectFill(c, 0f, 440f, 854f, 481f, MFilmOverlayView.C_HUD_BAR);
         v.text(18f, MFilmOverlayView.C_AMBER, true);
         c.drawText(m.dPrintLeft, 24f, 467f, v.tp);
         float x = 24f + v.tp.measureText(m.dPrintLeft) + 18f;
@@ -622,5 +659,6 @@ final class ScenePainter {
         c.drawText(m.dPrintRight, rx - rw, 467f, v.tp);
         v.triangle(c, rx - rw - 16f, 461f, 10f, '►', MFilmOverlayView.C_TEXT3);
         v.triangle(c, rx - rw - 30f, 461f, 10f, '◄', MFilmOverlayView.C_TEXT3);
+        v.unshift(c, dy);
     }
 }

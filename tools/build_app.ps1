@@ -12,8 +12,8 @@ param(
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
     [string]$Ndk = "D:\Claude\_tools\android-ndk-r16b",
     [switch]$NoNative,
-    [string]$Version = "0.1.0",
-    [int]$VersionCode = 120,
+    [string]$Version = "0.1.1-beta",
+    [int]$VersionCode = 127,
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
     # on a beta version and on cameras not yet tried with this version (all the same APK inside).
     # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.

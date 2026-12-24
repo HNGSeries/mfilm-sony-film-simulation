@@ -237,6 +237,9 @@ CAMERA CLOCK NOT SET - CHECK DATE/TIME
 JPEG ONLY! SET RAW+JPG
 ТОЛЬКО JPEG! ВКЛЮЧИТЕ RAW+JPG
 
+RAW ONLY - SET RAW+JPG
+ТОЛЬКО RAW! ВКЛЮЧИТЕ RAW+JPG
+
 ROLL LOG WRITE FAILED: {0}
 ЖУРНАЛ ПЛЁНКИ НЕ ЗАПИСАН: {0}
 
@@ -245,6 +248,9 @@ ROLL LOG ERROR: {0}
 
 JPEG ONLY!
 ТОЛЬКО JPEG!
+
+RAW ONLY!
+ТОЛЬКО RAW!
 
 END OF ROLL
 КОНЕЦ ПЛЁНКИ
