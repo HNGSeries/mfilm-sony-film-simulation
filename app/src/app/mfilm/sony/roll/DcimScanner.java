@@ -15,7 +15,8 @@ import java.util.Locale;
  * - sRGB filenames: DSC0nnnn.ARW / DSC0nnnn.JPG
  * - Adobe RGB filenames: _DSCnnnn.ARW / _DSCnnnn.JPG
  * - Set File Name in the camera's menu (a7 II, a6500 and others) replaces the letters DSC: A7M0nnnn / _A7Mnnnn.
- *   So a photo is any four of A-Z, 0-9, _ and then four digits (Sony #19).
+ *   So in a Sony folder (nnnMSDCF, or the date form nnnYMMDD) a photo is any four of A-Z, 0-9, _ and then four
+ *   digits (Sony #19). In other cameras' folders on the same card only DSC0 / _DSC count, as before.
  * - File stability is checked directly on card file sizes (independent of live view restart).
  */
 public final class DcimScanner {
@@ -155,7 +156,7 @@ public final class DcimScanner {
             String[] names = d.list();
             if (names == null) continue;
             for (int j = 0; j < names.length; j++) {
-                int fileNo = parsePhotoFileNo(names[j]);
+                int fileNo = parsePhotoFileNo(d.getName(), names[j]);
                 if (fileNo < 0) continue;
                 if (count == buf.length) {
                     long[] grown = new long[buf.length * 2];
@@ -403,7 +404,8 @@ public final class DcimScanner {
      */
     public static ProbeResult waitForStableFiles(File dcimRoot, int dirNo, int fileNo, String[] exts,
                                                  long stableMs, long maxWaitMs) {
-        ProbeResult probe = probeFiles(dcimRoot, dirNo, fileNo, exts);
+        ShotProbe shot = new ShotProbe(null);
+        ProbeResult probe = shot.probe(dcimRoot, dirNo, fileNo, exts, System.currentTimeMillis());
         if (stableMs <= 0) return probe;
         long start = System.currentTimeMillis();
         long stableSince = start;
@@ -419,7 +421,7 @@ public final class DcimScanner {
                 Thread.currentThread().interrupt();
                 return probe;
             }
-            probe = probeFiles(dcimRoot, dirNo, fileNo, exts);
+            probe = shot.probe(dcimRoot, dirNo, fileNo, exts, System.currentTimeMillis());
             if (probe.sizeSignature != lastSig) {
                 lastSig = probe.sizeSignature;
                 stableSince = System.currentTimeMillis();
@@ -445,7 +447,7 @@ public final class DcimScanner {
             String[] names = d.list();
             if (names == null) continue;
             for (int j = 0; j < names.length; j++) {
-                if (parsePhotoFileNo(names[j]) == fileNo) {
+                if (parsePhotoFileNo(d.getName(), names[j]) == fileNo) {
                     best = dirNo;
                     break;
                 }
@@ -473,10 +475,11 @@ public final class DcimScanner {
      * exist with non-zero length and returns a size signature for stability polling.
      */
     public static ProbeResult probeFiles(File dcimRoot, int dirNo, int fileNo, String[] expectedExts) {
-        File dir = findDir(dcimRoot, dirNo);
-        if (dir == null || fileNo < 0) {
-            return new ProbeResult(false, 0L, null, false, false);
-        }
+        return new ShotProbe(null).probe(dcimRoot, dirNo, fileNo, expectedExts, 0L);
+    }
+
+    /** probeFiles for names with one of these first four characters. */
+    private static ProbeResult probeNames(File dir, int fileNo, String[] expectedExts, String[] prefixes) {
         String num = String.format(Locale.US, "%04d", fileNo % 10000);
         int foundCount = 0;
         long sig = 17L;
@@ -485,8 +488,8 @@ public final class DcimScanner {
         for (int e = 0; e < expectedExts.length; e++) {
             String ext = expectedExts[e].toUpperCase(Locale.US);
             boolean extFound = false;
-            for (int p = 0; p < PREFIXES.length; p++) {
-                String fname = PREFIXES[p] + num + "." + ext;
+            for (int p = 0; p < prefixes.length; p++) {
+                String fname = prefixes[p] + num + "." + ext;
                 File f = new File(dir, fname);
                 if (!f.exists() || !f.isFile()) continue;
                 long len = f.length();
@@ -499,53 +502,62 @@ public final class DcimScanner {
             }
             if (extFound) foundCount++;
         }
-        if (arwName == null && jpgName == null) {
-            ProbeResult renamed = probeRenamed(dir, fileNo % 10000, expectedExts);
-            if (renamed != null) return renamed;
-        }
         String primary = arwName != null ? arwName : jpgName;
         return new ProbeResult(foundCount == expectedExts.length && expectedExts.length > 0,
                 sig, primary, arwName != null, jpgName != null);
     }
 
     /**
-     * probeFiles for names changed with Set File Name (Sony #19): lists the folder once and takes the files
-     * with this number whatever their first four characters are. Null when there is none.
+     * Follows one shot's files, also when Set File Name changed their first letters (Sony #19). The camera's own
+     * names are checked every time. Only when they are missing is the folder listed, at most every LIST_EVERY_MS,
+     * and once the letters are known the files are checked by name. A number that was on the card before the press
+     * (baseline) is never followed under changed letters: that file is an older photo. One owner, not thread-safe.
      */
-    private static ProbeResult probeRenamed(File dir, int fileNo, String[] expectedExts) {
-        String[] names = dir.list();
-        if (names == null) return null;
-        long[] lens = new long[expectedExts.length];
-        String arwName = null;
-        String jpgName = null;
-        boolean any = false;
-        for (int i = 0; i < names.length; i++) {
-            if (parsePhotoFileNo(names[i]) != fileNo) continue;
-            String up = names[i].toUpperCase(Locale.US);
-            for (int e = 0; e < expectedExts.length; e++) {
-                String ext = expectedExts[e].toUpperCase(Locale.US);
-                if (lens[e] > 0 || !up.endsWith("." + ext)) continue;
-                any = true;
-                lens[e] = new File(dir, names[i]).length();
-                if (lens[e] <= 0) continue;
-                if ("ARW".equals(ext)) arwName = names[i];
-                if ("JPG".equals(ext)) jpgName = names[i];
+    public static final class ShotProbe {
+        static final long LIST_EVERY_MS = 600L;
+
+        private final Snapshot baseline;
+        private String[] letters;
+        private boolean listed;
+        private long listedAt;
+        /** How often a folder was listed (for RollTests). */
+        int listings;
+
+        public ShotProbe(Snapshot baseline) {
+            this.baseline = baseline;
+        }
+
+        public ProbeResult probe(File dcimRoot, int dirNo, int fileNo, String[] expectedExts, long nowMs) {
+            File dir = findDir(dcimRoot, dirNo);
+            if (dir == null || fileNo < 0) return new ProbeResult(false, 0L, null, false, false);
+            ProbeResult own = probeNames(dir, fileNo, expectedExts, PREFIXES);
+            if (own.primaryFilename != null || !isSonyDir(dir.getName())
+                    || (baseline != null && baseline.contains(dirNo, fileNo))) {
+                return own;
             }
+            if (letters != null) {
+                ProbeResult renamed = probeNames(dir, fileNo, expectedExts, letters);
+                if (renamed.primaryFilename != null) return renamed;
+            }
+            if (listed && nowMs - listedAt < LIST_EVERY_MS) return own;
+            listed = true;
+            listedAt = nowMs;
+            listings++;
+            String[] names = dir.list();
+            if (names == null) return own;
+            for (int i = 0; i < names.length; i++) {
+                if (parsePhotoFileNo(dir.getName(), names[i]) == fileNo % 10000) {
+                    letters = new String[] {names[i].substring(0, 4)};
+                    return probeNames(dir, fileNo, expectedExts, letters);
+                }
+            }
+            return own;
         }
-        if (!any) return null;
-        long sig = 17L;
-        int found = 0;
-        for (int e = 0; e < lens.length; e++) {
-            sig = sig * 31L + lens[e];
-            if (lens[e] > 0) found++;
-        }
-        return new ProbeResult(found == expectedExts.length, sig, arwName != null ? arwName : jpgName,
-                arwName != null, jpgName != null);
     }
 
     /**
-     * One log line for "Photo file not seen": every DCIM folder with its file count, how many of them count as
-     * photos, and its last two names. Read-only.
+     * One log line for "Photo file not seen": the last DCIM folders with their file count, how many count as
+     * photos, the highest-numbered photo and up to two names that do not count. Read-only.
      */
     public static String describe(File dcimRoot) {
         String[] dirs = dcimRoot != null ? dcimRoot.list() : null;
@@ -558,11 +570,25 @@ public final class DcimScanner {
             if (names == null) continue;
             Arrays.sort(names);
             int photos = 0;
-            for (int j = 0; j < names.length; j++) {
-                if (parsePhotoFileNo(names[j]) >= 0) photos++;
+            int highest = -1;
+            String last = null;
+            String others = "";
+            int otherCount = 0;
+            for (int j = names.length - 1; j >= 0; j--) {
+                int no = parseDirNo(dirs[i]) < 0 ? -1 : parsePhotoFileNo(dirs[i], names[j]);
+                if (no >= 0) {
+                    photos++;
+                    if (no > highest) {
+                        highest = no;
+                        last = names[j];
+                    }
+                } else if (otherCount++ < 2) {
+                    others += " " + names[j];
+                }
             }
             sb.append(": ").append(names.length).append(" files, ").append(photos).append(" photos");
-            for (int j = Math.max(0, names.length - 2); j < names.length; j++) sb.append(' ').append(names[j]);
+            if (last != null) sb.append(", last ").append(last);
+            if (otherCount > 0) sb.append(", not photos:").append(others);
         }
         return sb.toString();
     }
@@ -622,7 +648,19 @@ public final class DcimScanner {
         }
     }
 
-    static int parsePhotoFileNo(String name) {
+    /** A folder a Sony camera makes: 100MSDCF, or 10061224 with Folder Name set to the date form. */
+    static boolean isSonyDir(String name) {
+        if (parseDirNo(name) < 100) return false;
+        String tail = name.substring(3).toUpperCase(Locale.US);
+        if ("MSDCF".equals(tail)) return true;
+        for (int i = 0; i < tail.length(); i++) {
+            if (tail.charAt(i) < '0' || tail.charAt(i) > '9') return false;
+        }
+        return true;
+    }
+
+    /** The file number of a photo in this folder, or -1. Changed first letters count only in a Sony folder. */
+    static int parsePhotoFileNo(String dirName, String name) {
         if (name == null || name.length() != 12) return -1;
         String up = name.toUpperCase(Locale.US);
         if (!up.endsWith(".ARW") && !up.endsWith(".JPG")) return -1;
@@ -637,6 +675,6 @@ public final class DcimScanner {
                 no = no * 10 + (c - '0');
             }
         }
-        return no;
+        return up.startsWith("DSC0") || up.startsWith("_DSC") || isSonyDir(dirName) ? no : -1;
     }
 }

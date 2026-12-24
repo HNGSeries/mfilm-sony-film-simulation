@@ -70,6 +70,12 @@ public final class RollTests {
             run("Sony #19: files renamed with the camera's Set File Name are photos too", new TestBody() {
                 public void run() throws Exception { testCustomFileNames(sub(tmpRoot, "t8c")); }
             });
+            run("Sony #19 review: another camera's folders on the card do not hide the new photo", new TestBody() {
+                public void run() throws Exception { testForeignFolders(sub(tmpRoot, "t8d")); }
+            });
+            run("Sony #19 review: never an older photo with the same number, and few folder listings", new TestBody() {
+                public void run() throws Exception { testShotProbe(sub(tmpRoot, "t8e")); }
+            });
             run("R4: DcimScanner Snapshot diff on empty card, jumped numbers & multiple folders", new TestBody() {
                 public void run() throws Exception { testDcimSnapshotEmptyJumpMultiFolder(sub(tmpRoot, "t8b")); }
             });
@@ -701,15 +707,79 @@ public final class RollTests {
 
         // the log line for a photo that wasn't seen
         writeRaw(new File(d100, "notes.txt"), new byte[8]);
-        check("DCIM has 1 entries; 100MSDCF: 5 files, 4 photos _A7M0043.ARW notes.txt".equals(DcimScanner.describe(dcim)),
+        check("DCIM has 1 entries; 100MSDCF: 5 files, 4 photos, last _A7M0043.ARW, not photos: notes.txt"
+                .equals(DcimScanner.describe(dcim)),
                 "describe: " + DcimScanner.describe(dcim));
         check("DCIM cannot be listed".equals(DcimScanner.describe(new File(root, "none"))), "describe without DCIM");
 
         // not camera photos
-        check(DcimScanner.parsePhotoFileNo("IMG-0042.JPG") == -1, "a name with '-' is not a DCF photo");
-        check(DcimScanner.parsePhotoFileNo("A7M0004X.ARW") == -1, "four digits are needed");
-        check(DcimScanner.parsePhotoFileNo("A7M0+042.ARW") == -1, "a sign is not a digit");
-        check(DcimScanner.parsePhotoFileNo("A7M00042.MP4") == -1, "a movie is not a photo");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "IMG-0042.JPG") == -1, "a name with '-' is not a DCF photo");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "A7M0004X.ARW") == -1, "four digits are needed");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "A7M0+042.ARW") == -1, "a sign is not a digit");
+        check(DcimScanner.parsePhotoFileNo("100MSDCF", "A7M00042.MP4") == -1, "a movie is not a photo");
+    }
+
+    /** Coco review 1: IMG_0500 or DJI_0001 in another folder must not become the newest photo on the card. */
+    private static void testForeignFolders(File root) throws Exception {
+        String[][] cards = {{"101CANON", "IMG_0500.JPG"}, {"100CANON", "IMG_0500.JPG"}, {"999MEDIA", "DJI_0001.JPG"}};
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+        for (int k = 0; k < cards.length; k++) {
+            for (int own = 0; own < 2; own++) {
+                String what = cards[k][0] + (own == 0 ? " + DSC" : " + A7M");
+                String letters = own == 0 ? "DSC0" : "A7M0";
+                File dcim = sub(sub(root, "c" + k + own), "DCIM");
+                File sony = sub(dcim, "100MSDCF");
+                writeRaw(new File(sub(dcim, cards[k][0]), cards[k][1]), new byte[1024]);
+                writeRaw(new File(sony, letters + "0042.ARW"), new byte[4096]);
+                writeRaw(new File(sony, letters + "0042.JPG"), new byte[1024]);
+                DcimScanner.Snapshot before = DcimScanner.takeSnapshot(dcim);
+                check(before.newest != null && before.newest.dirNo == 100 && before.newest.fileNo == 42,
+                        what + ": the newest photo is the Sony one");
+                writeRaw(new File(sony, letters + "0043.ARW"), new byte[4096]);
+                writeRaw(new File(sony, letters + "0043.JPG"), new byte[1024]);
+                List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, before);
+                DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, before.newest, false);
+                check(f != null && f.dirNo == 100 && f.fileNo == 43, what + ": the shot is found at once");
+                check(DcimScanner.countAbove(added, before.newest) == 1, what + ": one press, one photo");
+                DcimScanner.InterruptedShotResult r = DcimScanner.checkInterruptedShot(dcim, new long[0], true, null,
+                        before.newest.dirNo, before.newest.fileNo, both, 0L, 0L);
+                check(r.action == DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME
+                        && (letters + "0043.ARW").equals(r.filename), what + ": an interrupted shot is recovered");
+            }
+        }
+        check(DcimScanner.isSonyDir("10061224"), "date form folder is Sony's");
+        check(!DcimScanner.isSonyDir("100CANON") && !DcimScanner.isSonyDir("MISC"), "other folders are not");
+        check(DcimScanner.parsePhotoFileNo("100CANON", "DSC00042.JPG") == 42, "DSC names count anywhere, as before");
+    }
+
+    /** Coco review 2 and 3: the shot watcher's probe. */
+    private static void testShotProbe(File root) throws Exception {
+        File dcim = sub(root, "DCIM");
+        File d100 = sub(dcim, "100MSDCF");
+        String[] both = DcimScanner.expectedExtensions("rawjpeg");
+
+        // an old A7M00043 is on the card, the camera (letters set back to DSC) names 100/43 for the new shot
+        writeRaw(new File(d100, "A7M00043.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "A7M00043.JPG"), new byte[1024]);
+        DcimScanner.ShotProbe old = new DcimScanner.ShotProbe(DcimScanner.takeSnapshot(dcim));
+        check(old.probe(dcim, 100, 43, both, 0L).primaryFilename == null, "the old A7M00043 is not this shot");
+        writeRaw(new File(d100, "DSC00043.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC00043.JPG"), new byte[1024]);
+        check("DSC00043.ARW".equals(old.probe(dcim, 100, 43, both, 150L).primaryFilename), "the new DSC00043 is");
+
+        // one probe every 150 ms, as in watchRealShot
+        DcimScanner.ShotProbe shot = new DcimScanner.ShotProbe(DcimScanner.takeSnapshot(dcim));
+        for (long t = 0; t < 1200; t += 150) {
+            check(shot.probe(dcim, 100, 44, both, t).primaryFilename == null, "nothing at " + t);
+        }
+        check(shot.listings == 2, "8 polls list the folder twice, not 8 times: " + shot.listings);
+        writeRaw(new File(d100, "A7M00044.ARW"), new byte[2048]);
+        writeRaw(new File(d100, "A7M00044.JPG"), new byte[1024]);
+        DcimScanner.ProbeResult p = shot.probe(dcim, 100, 44, both, 1200L);
+        check(p.allExpectedPresent && "A7M00044.ARW".equals(p.primaryFilename), "found at the next listing");
+        writeRaw(new File(d100, "A7M00044.ARW"), new byte[4096]);
+        check(shot.probe(dcim, 100, 44, both, 1350L).sizeSignature != p.sizeSignature, "growth is seen by name");
+        check(shot.listings == 3, "no listing once the letters are known: " + shot.listings);
     }
 
     /** Sony #15 / #11: RAW only is switched to RAW+JPG while M-Film holds the camera, else the RAW ONLY alert. */

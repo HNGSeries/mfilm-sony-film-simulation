@@ -2166,6 +2166,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         boolean resolvedHasArw = false;
         boolean lateFileSeen = false;
         boolean lateFailureLogged = false;
+        DcimScanner.ShotProbe shotProbe = new DcimScanner.ShotProbe(preShotBaseline);
 
         while (!paused) {
             long now = SystemClock.uptimeMillis();
@@ -2307,7 +2308,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
             // Poll card file sizes directly (never relies on PreviewStartListener).
             if (follow && targetFile >= 0 && targetDir >= 100) {
-                DcimScanner.ProbeResult probe = DcimScanner.probeFiles(dcimDir, targetDir, targetFile, expectedExts);
+                DcimScanner.ProbeResult probe = shotProbe.probe(dcimDir, targetDir, targetFile, expectedExts, now);
                 if (probe.primaryFilename != null) {
                     resolvedName = probe.primaryFilename;
                     resolvedHasArw = probe.hasArw;
@@ -2344,7 +2345,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                             jpegOnly || !resolvedHasArw, el, null, when, photosThisPress(preShotBaseline));
                 } else {
                     // Sony #19: the names on the card say why (this is the watcher thread, not the UI thread)
-                    logger.info("WARN photo not seen: camera said " + targetDir + "/" + targetFile + "; "
+                    logger.info("WARN photo not seen: target " + targetDir + "/" + targetFile + "; "
                             + DcimScanner.describe(dcimDir));
                     completeShotRecord(seq, null, -1, -1, null, jpegOnly, el, "Photo file not seen in 15 s", null);
                 }
