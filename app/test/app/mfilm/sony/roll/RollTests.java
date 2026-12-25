@@ -134,6 +134,16 @@ public final class RollTests {
             run("#293 review B4: a photo written after a failed press joins the baseline before the next press", new TestBody() {
                 public void run() throws Exception { testLatePhotoAfterFailure(sub(tmpRoot, "t19")); }
             });
+            run("Sony #11: a card not readable yet is no baseline (no false burst warning, no old photo as frame)",
+                    new TestBody() {
+                public void run() throws Exception { testCardNotReadyBaseline(sub(tmpRoot, "t20")); }
+            });
+            run("Sony #11: a card that is really empty still shoots and still sees a burst", new TestBody() {
+                public void run() throws Exception { testReallyEmptyCard(sub(tmpRoot, "t21")); }
+            });
+            run("Sony #11: a real burst is still seen after the card became ready (#285 kept)", new TestBody() {
+                public void run() throws Exception { testBurstAfterCardReady(sub(tmpRoot, "t22")); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -1610,5 +1620,129 @@ public final class RollTests {
         DcimScanner.DcfNumber f8 = DcimScanner.pickShotFile(added, base.newest, false);
         check(f8 != null && f8.fileNo == 500, "frame 8 = DSC00500");
         check(DcimScanner.countAbove(added, base.newest) == 1, "no false drive-mode warning (#293 had 2)");
+    }
+
+    /** Eight older photos DSC03356-3363 in 100MSDCF, as on the #11 card before frame 1 (DSC03364). */
+    private static File cardWithOldPhotos(File card) throws IOException {
+        sub(card, "MFILM");
+        File d100 = sub(sub(card, "DCIM"), "100MSDCF");
+        for (int n = 3356; n <= 3363; n++) {
+            writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+            writeRaw(new File(d100, "DSC0" + n + ".JPG"), new byte[1024]);
+        }
+        return d100;
+    }
+
+    /**
+     * Replays Sony #11 (ILCE-5100 fw 3.10, MFILM.LOG of 0.1.1 Beta): "Cannot create directory /mnt/sdcard/MFILM"
+     * for the first minute, the baseline taken then was empty (after=-), and the first press in single drive
+     * logged "one press made 9 photos": all 9 photos on the card. The next presses (after=100/3364) were fine.
+     */
+    private static void testCardNotReadyBaseline(File root) throws Exception {
+        File card = sub(root, "sdcard");          // the bare mount point: nothing visible yet
+        File dcim = new File(card, "DCIM");
+        String[] exts = {"ARW", "JPG"};
+
+        // the card is not there yet: never "no photos"
+        DcimScanner.Snapshot early = DcimScanner.takeSnapshot(dcim, false);
+        check(!early.ready && early == DcimScanner.Snapshot.NOT_READY, "not mounted: NOT_READY");
+        check(!DcimScanner.takeSnapshot(dcim, true).ready,
+                "Android says mounted but the mount point is bare (no MFILM, no DCIM): NOT_READY");
+        check(!DcimScanner.takeSnapshot(null, true).ready, "no DCIM path: NOT_READY");
+
+        // the card shows up with its old photos; the press writes DSC03364
+        File d100 = cardWithOldPhotos(card);
+        check(DcimScanner.takeSnapshot(dcim, false).ready,
+                "photos that can be read prove the card readable whatever Android says");
+
+        // Q3, before the photo is written: the old empty baseline took an OLD photo as the frame
+        List<DcimScanner.DcfNumber> beforeWrite = DcimScanner.findNewPhotosAfter(dcim, DcimScanner.Snapshot.EMPTY);
+        DcimScanner.DcfNumber wrong = DcimScanner.pickShotFile(beforeWrite, null, false);
+        check(wrong != null && wrong.fileNo == 3363, "without the fix: the fallback picks old DSC03363 as the frame");
+        DcimScanner.InterruptedShotResult oldInterrupted = DcimScanner.checkInterruptedShot(dcim, new long[0], true,
+                DcimScanner.Snapshot.EMPTY, -1, -1, exts, 0L, 0L);
+        check(oldInterrupted.action != DcimScanner.InterruptedShotResult.ACTION_RECORD_FRAME,
+                "8 old photos against an empty baseline are ambiguous, not recorded");
+        // with the fix an unknown photo list finds nothing new, so no old photo can be a frame
+        check(DcimScanner.findNewPhotosAfter(dcim, early).isEmpty(), "NOT_READY baseline: nothing is new");
+        check(DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcim, early), early.newest, true) == null,
+                "NOT_READY baseline: no frame, also at the 15 s timeout");
+        DcimScanner.InterruptedShotResult ir = DcimScanner.checkInterruptedShot(dcim, new long[0], true,
+                early, -1, -1, exts, 0L, 0L);
+        check(ir.action == DcimScanner.InterruptedShotResult.ACTION_WARN_MISSING,
+                "NOT_READY baseline after an interrupted shot: warn, never record an old photo");
+        check(early.withAdded(100, 3364) == early && !early.withAdded(100, 3364).ready,
+                "adding a frame never makes an unknown photo list known");
+        check(!ShotWait.absorbLatePhotos(early, beforeWrite).ready, "late photos do not make it known either");
+
+        writeRaw(new File(d100, "DSC03364.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC03364.JPG"), new byte[1024]);
+        // the bug as logged: the empty baseline counts all 9 photos as this press's
+        List<DcimScanner.DcfNumber> vsEmpty = DcimScanner.findNewPhotosAfter(dcim, DcimScanner.Snapshot.EMPTY);
+        check(DcimScanner.countAbove(vsEmpty, null) == 9, "without the fix: 9 PHOTOS IN ONE PRESS (as in the log)");
+        check(DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcim, early), early.newest) == 0,
+                "NOT_READY baseline: no burst count at all");
+
+        // the fix: the shutter waited for a baseline taken once the card was readable (after=100/3363)
+        new File(d100, "DSC03364.ARW").delete();
+        new File(d100, "DSC03364.JPG").delete();
+        DcimScanner.Snapshot ready = DcimScanner.takeSnapshot(dcim, true);
+        check(ready.ready && ready.size() == 8 && ready.newest.fileNo == 3363, "ready baseline: 8 photos, newest 3363");
+        writeRaw(new File(d100, "DSC03364.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC03364.JPG"), new byte[1024]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, ready);
+        DcimScanner.DcfNumber f1 = DcimScanner.pickShotFile(added, ready.newest, false);
+        check(f1 != null && f1.dirNo == 100 && f1.fileNo == 3364, "frame 1 = DSC03364");
+        check(DcimScanner.countAbove(added, ready.newest) == 1, "one press, one photo: no drive-mode warning");
+    }
+
+    /** A new or formatted card has no photos: it must shoot (no PREPARING CARD loop) and still see a burst. */
+    private static void testReallyEmptyCard(File root) throws Exception {
+        // formatted on a PC: no DCIM yet, but M-Film has already written MFILM at launch
+        File card = sub(root, "sdcard");
+        sub(card, "MFILM");
+        File dcim = new File(card, "DCIM");
+        DcimScanner.Snapshot none = DcimScanner.takeSnapshot(dcim, true);
+        check(none.ready && none.size() == 0 && none.newest == null, "mounted card without DCIM: EMPTY, ready");
+        check(!DcimScanner.takeSnapshot(dcim, false).ready, "the same while Android says not mounted: NOT_READY");
+        // formatted in the camera: DCIM/100MSDCF exist and are empty
+        File d100 = sub(sub(card, "DCIM"), "100MSDCF");
+        DcimScanner.Snapshot empty = DcimScanner.takeSnapshot(dcim, true);
+        check(empty.ready && empty.size() == 0, "empty DCIM: EMPTY, ready");
+        check(DcimScanner.takeSnapshot(new File(sub(root, "other"), "DCIM"), true).ready == false,
+                "a bare card root is not taken for an empty card");
+        // one press, one photo
+        writeRaw(new File(d100, "DSC00001.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, empty);
+        DcimScanner.DcfNumber f1 = DcimScanner.pickShotFile(added, empty.newest, false);
+        check(f1 != null && f1.fileNo == 1, "frame 1 = DSC00001 on an empty card");
+        check(DcimScanner.countAbove(added, empty.newest) == 1, "empty card, one photo: no warning");
+        // a real burst on an empty card is still seen
+        writeRaw(new File(d100, "DSC00002.ARW"), new byte[4096]);
+        writeRaw(new File(d100, "DSC00003.ARW"), new byte[4096]);
+        added = DcimScanner.findNewPhotosAfter(dcim, empty);
+        check(DcimScanner.countAbove(added, empty.newest) == 3, "empty card, burst of 3: warned");
+        check(DcimScanner.pickShotFile(added, empty.newest, false).fileNo == 3, "the burst's highest file as before");
+    }
+
+    /** #285 after #11: the card was not ready, then a ready baseline; a real burst of 3 is still counted. */
+    private static void testBurstAfterCardReady(File root) throws Exception {
+        File card = sub(root, "sdcard");
+        File dcim = new File(card, "DCIM");
+        check(!DcimScanner.takeSnapshot(dcim, false).ready, "not ready first");
+        File d100 = cardWithOldPhotos(card);
+        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim, true);
+        check(base.ready && base.newest.fileNo == 3363, "ready baseline once the card is readable");
+        for (int n = 3364; n <= 3366; n++) writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
+        check(DcimScanner.countAbove(added, base.newest) == 3, "drive mode continuous: 3 photos in one press");
+        DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, base.newest, false);
+        check(f != null && f.fileNo == 3366, "frame = the highest new file, as #285");
+        // the burst settle merges the card; the next single press counts 1
+        DcimScanner.Snapshot merged = DcimScanner.takeSnapshot(dcim, true).withAdded(100, f.fileNo);
+        writeRaw(new File(d100, "DSC03367.ARW"), new byte[4096]);
+        added = DcimScanner.findNewPhotosAfter(dcim, merged);
+        check(DcimScanner.countAbove(added, merged.newest) == 1, "after the burst settles: one press, one photo");
+        check(DcimScanner.pickShotFile(added, merged.newest, false).fileNo == 3367, "next frame = DSC03367");
     }
 }

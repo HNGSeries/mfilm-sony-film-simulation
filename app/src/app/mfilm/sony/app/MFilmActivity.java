@@ -102,6 +102,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private long startBannerMs;
     private volatile DcimScanner.Snapshot dcimBaseline;
     private volatile boolean baselineScanRunning;
+    /** Sony #11: uptime since the card could not be read for the baseline, or -1. The baseline is retried until then. */
+    private volatile long cardWaitSince = -1L;
+    private static final long BASELINE_RETRY_MS = 2000L;
+    private final Runnable baselineRetryTask = new Runnable() {
+        public void run() {
+            if (!paused && dcimBaseline == null) refreshDcimBaselineAsync();
+        }
+    };
     /** #293 B4: the last press failed, so the next press first adds any photo the camera wrote late to the baseline. */
     private boolean lastShotFailed;
     private int demoCounter = 1;
@@ -470,6 +478,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.loading = false;
         ui.removeCallbacks(clearShelfNoteTask);
         uiModel.shelfNote = null;
+        ui.removeCallbacks(baselineRetryTask);   // onResume takes a fresh baseline
+        cardWaitSince = -1L;
         ui.removeCallbacks(endBootTask);
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
             uiModel.screen = bootTarget;
@@ -529,6 +539,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         ui.removeCallbacks(rewindDoneTask);
         ui.removeCallbacks(loadDoneTask);
         ui.removeCallbacks(clearShelfNoteTask);
+        ui.removeCallbacks(baselineRetryTask);
         if (dark != null) dark.onPause();
         if (sounds != null) sounds.release();
         if (panel != null) panel.on();
@@ -549,13 +560,62 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         Thread t = new Thread(new Runnable() {
             public void run() {
                 try {
-                    dcimBaseline = DcimScanner.takeSnapshot(dir);
+                    applyBaselineScan(dir, DcimScanner.takeSnapshot(dir, storageMounted()));
                 } finally {
                     baselineScanRunning = false;
                 }
             }
         }, "mfilm-dcim-scan");
         t.start();
+    }
+
+    /**
+     * Any thread. Sony #11 (a5100): the card could not be read for the first minute, the baseline came out empty,
+     * and the first press counted all 9 photos on the card as its own ("9 PHOTOS IN ONE PRESS" in single drive).
+     * A card that cannot be read now leaves no baseline, so the shutter says PREPARING CARD (N4), and the scan is
+     * retried every BASELINE_RETRY_MS until the card can be read. A card that was read and has no photos is EMPTY
+     * and shoots as before.
+     */
+    private void applyBaselineScan(File dir, DcimScanner.Snapshot snap) {
+        if (snap.ready) {
+            dcimBaseline = snap;
+            long since = cardWaitSince;
+            if (since >= 0) {
+                cardWaitSince = -1L;
+                logger.info("card ready for the photo list after " + (SystemClock.uptimeMillis() - since) + " ms: "
+                        + snap.size() + " photos, newest "
+                        + (snap.newest != null ? snap.newest.dirNo + "/" + snap.newest.fileNo : "none"));
+            }
+            return;
+        }
+        dcimBaseline = null;
+        if (cardWaitSince < 0) {
+            cardWaitSince = SystemClock.uptimeMillis();
+            logger.info("WARN card not ready for the photo list (storage=" + storageState() + ", "
+                    + DcimScanner.describe(dir) + "): shutter waits, checking again every " + BASELINE_RETRY_MS + " ms");
+        }
+        ui.removeCallbacks(baselineRetryTask);
+        ui.postDelayed(baselineRetryTask, BASELINE_RETRY_MS);
+    }
+
+    /** Environment's card state for the log, or why it cannot be read. */
+    private static String storageState() {
+        try {
+            return String.valueOf(Environment.getExternalStorageState());
+        } catch (RuntimeException e) {
+            return "unknown (" + e.getClass().getSimpleName() + ")";
+        }
+    }
+
+    /** False only when Android says the card is not mounted; an unknown state counts as mounted (as before #11). */
+    private static boolean storageMounted() {
+        String s;
+        try {
+            s = Environment.getExternalStorageState();
+        } catch (RuntimeException e) {
+            return true;
+        }
+        return s == null || Environment.MEDIA_MOUNTED.equals(s) || Environment.MEDIA_MOUNTED_READ_ONLY.equals(s);
     }
 
     /**
@@ -609,7 +669,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (gen != burstSettleGen) return;   // paused meanwhile: onResume takes a fresh baseline
         burstSettling = false;
         if (paused) return;
-        if (snap.size() == 0 && dcimBaseline != null && dcimBaseline.size() > 0) {
+        if (!snap.ready) {
+            // Sony #11: an unreadable card is not "no photos"; the baseline from before the burst stays
+            logger.info("WARN dcim scan after burst: card not readable (storage=" + storageState() + "); baseline kept");
+        } else if (snap.size() == 0 && dcimBaseline != null && dcimBaseline.size() > 0) {
             logger.info("WARN dcim scan after burst read no photos; baseline kept");
         } else {
             DcimScanner.Snapshot merged = snap;
@@ -686,7 +749,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     exif = readExifFor(dir, res.dirNo, res.filename);
                 }
                 final String exifTime = exif;
-                dcimBaseline = DcimScanner.takeSnapshot(dir);
+                applyBaselineScan(dir, DcimScanner.takeSnapshot(dir, storageMounted()));
                 ui.post(new Runnable() {
                     public void run() {
                         applyReconcile(checkSeq, rollNo, res, exifTime, jpgOnly);
@@ -2006,8 +2069,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
         }
         // N4: never shoot without a pre-shot DCIM baseline (it decides which file is the new frame).
+        // Sony #11: a card that could not be read leaves none (applyBaselineScan), so this waits for the card.
         final DcimScanner.Snapshot preShotBaseline = dcimBaseline;
-        if (preShotBaseline == null && !demo) {
+        if ((preShotBaseline == null || !preShotBaseline.ready) && !demo) {
+            dcimBaseline = null;
             showBanner(Lang.t("PREPARING CARD - TRY AGAIN"), MFilmOverlayView.BANNER_INFO, 2000);
             refreshDcimBaselineAsync();
             return;
@@ -2130,7 +2195,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
      */
     private DcimScanner.DcfNumber findFallbackNewPhoto(DcimScanner.Snapshot preShotBaseline,
                                                        int lastDirNo, int lastFileNo, boolean allowBelow) {
-        if (preShotBaseline != null) {
+        if (preShotBaseline != null && preShotBaseline.ready) {
             return DcimScanner.pickShotFile(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline),
                     preShotBaseline.newest, allowBelow);
         }
@@ -2400,7 +2465,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     /** Worker thread: new files above the newest file before the press (more than 1 = one press, several photos). */
     private int photosThisPress(DcimScanner.Snapshot preShotBaseline) {
-        if (preShotBaseline == null) return 1;
+        if (preShotBaseline == null || !preShotBaseline.ready) return 1;
         long t0 = SystemClock.uptimeMillis();
         int n = DcimScanner.countAbove(DcimScanner.findNewPhotosAfter(dcimDir, preShotBaseline), preShotBaseline.newest);
         lastPressScanMs = SystemClock.uptimeMillis() - t0;

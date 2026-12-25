@@ -47,14 +47,28 @@ public final class DcimScanner {
      * so baseline lookups run off the UI thread and stay well within the A5000 24 MB heap.
      */
     public static final class Snapshot {
-        public static final Snapshot EMPTY = new Snapshot(new long[0], null);
+        /** The card was read and has no photos (a new or formatted card). */
+        public static final Snapshot EMPTY = new Snapshot(new long[0], null, true);
+        /**
+         * The card could not be read yet (not mounted, or a folder could not be listed). It is NOT "no photos":
+         * used as a baseline it made every old photo look new (Sony #11, a5100: "9 PHOTOS IN ONE PRESS" for one
+         * photo), so it is never a baseline.
+         */
+        public static final Snapshot NOT_READY = new Snapshot(new long[0], null, false);
 
         private final long[] keys;
         public final DcfNumber newest;
+        /** False only for NOT_READY: the photo list is unknown. */
+        public final boolean ready;
 
         Snapshot(long[] sortedUniqueKeys, DcfNumber newest) {
+            this(sortedUniqueKeys, newest, true);
+        }
+
+        private Snapshot(long[] sortedUniqueKeys, DcfNumber newest, boolean ready) {
             this.keys = sortedUniqueKeys;
             this.newest = newest;
+            this.ready = ready;
         }
 
         public int size() {
@@ -68,7 +82,7 @@ public final class DcimScanner {
 
         /** Returns a new Snapshot including (dirNo, fileNo) without touching the SD card. */
         public Snapshot withAdded(int dirNo, int fileNo) {
-            if (dirNo < 100 || fileNo < 0) return this;
+            if (dirNo < 100 || fileNo < 0 || !ready) return this;
             long k = DcfNumber.pack(dirNo, fileNo);
             int pos = Arrays.binarySearch(keys, k);
             if (pos >= 0) return this;
@@ -141,11 +155,24 @@ public final class DcimScanner {
         return fallback;
     }
 
-    /** Takes a strictly read-only Snapshot of every DCF photo currently under DCIM. */
+    /** Takes a strictly read-only Snapshot of every DCF photo currently under DCIM (the card counts as mounted). */
     public static Snapshot takeSnapshot(File dcimRoot) {
-        if (dcimRoot == null || !dcimRoot.isDirectory()) return Snapshot.EMPTY;
+        return takeSnapshot(dcimRoot, true);
+    }
+
+    /**
+     * Read-only Snapshot of every DCF photo under DCIM, or NOT_READY when the photo list is unknown: DCIM or a
+     * DCF folder could not be listed, or the card is not mounted (storageMounted false) and no photo was seen.
+     * An unmounted card's mount point looks like a card without DCIM, so "no photos" counts as EMPTY only while
+     * the card is mounted (Sony #11). A photo that can be read proves the card readable whatever storageMounted says.
+     */
+    public static Snapshot takeSnapshot(File dcimRoot, boolean storageMounted) {
+        if (dcimRoot == null) return Snapshot.NOT_READY;
+        if (!dcimRoot.isDirectory()) {
+            return storageMounted && cardRootVisible(dcimRoot.getParentFile()) ? Snapshot.EMPTY : Snapshot.NOT_READY;
+        }
         File[] dirs = dcimRoot.listFiles();
-        if (dirs == null) return Snapshot.EMPTY;
+        if (dirs == null) return Snapshot.NOT_READY;
         long[] buf = new long[64];
         int count = 0;
         for (int i = 0; i < dirs.length; i++) {
@@ -154,7 +181,7 @@ public final class DcimScanner {
             int dirNo = parseDirNo(d.getName());
             if (dirNo < 100) continue;
             String[] names = d.list();
-            if (names == null) continue;
+            if (names == null) return Snapshot.NOT_READY;   // its photos are unknown, not absent
             for (int j = 0; j < names.length; j++) {
                 int fileNo = parsePhotoFileNo(d.getName(), names[j]);
                 if (fileNo < 0) continue;
@@ -166,7 +193,7 @@ public final class DcimScanner {
                 buf[count++] = DcfNumber.pack(dirNo, fileNo);
             }
         }
-        if (count == 0) return Snapshot.EMPTY;
+        if (count == 0) return storageMounted ? Snapshot.EMPTY : Snapshot.NOT_READY;
         Arrays.sort(buf, 0, count);
         int uniq = 1;
         for (int i = 1; i < count; i++) {
@@ -182,12 +209,26 @@ public final class DcimScanner {
     }
 
     /**
+     * A card without DCIM is a real (new or formatted) card only when something is on it: M-Film writes MFILM
+     * at launch, so a mounted card that M-Film can use is never bare. A bare mount point is a card that is not
+     * there yet (Sony #11: MFILM could not be created for the first minute and DCIM showed no photos).
+     */
+    static boolean cardRootVisible(File cardRoot) {
+        if (cardRoot == null) return false;
+        if (new File(cardRoot, "MFILM").isDirectory()) return true;
+        String[] top = cardRoot.list();
+        return top != null && top.length > 0;
+    }
+
+    /**
      * Returns all DCF photo numbers present under DCIM that were NOT in baseline, sorted ascending.
      * Handles empty/formatted cards, jumped camera counters, and new DCF folders (e.g. 101MSDCF).
      */
     public static List<DcfNumber> findNewPhotosAfter(File dcimRoot, Snapshot baseline) {
-        Snapshot now = takeSnapshot(dcimRoot);
         List<DcfNumber> added = new ArrayList<DcfNumber>();
+        // Sony #11: against an unknown photo list every old photo would look new (and could become the frame)
+        if (baseline != null && !baseline.ready) return added;
+        Snapshot now = takeSnapshot(dcimRoot);
         for (int i = 0; i < now.keys.length; i++) {
             long k = now.keys[i];
             int dirNo = (int) (k / 10000L);
@@ -363,7 +404,7 @@ public final class DcimScanner {
                     -1, -1, null, false, "SHOT INTERRUPTED - CHECK LAST FRAME");
         }
         List<DcfNumber> rawCandidates;
-        if (preShotBaseline != null) {
+        if (preShotBaseline != null && preShotBaseline.ready) {
             rawCandidates = findNewPhotosAfter(dcimRoot, preShotBaseline);
         } else if (afterDir >= 100 && afterFile >= 0) {
             rawCandidates = findPhotosNewerThan(dcimRoot, afterDir, afterFile);
