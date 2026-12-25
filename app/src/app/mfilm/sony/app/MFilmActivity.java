@@ -104,6 +104,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private volatile boolean baselineScanRunning;
     /** Sony #11: uptime since the card could not be read for the baseline, or -1. The baseline is retried until then. */
     private volatile long cardWaitSince = -1L;
+    /** Sony #11: the lenient wait line was logged for this wait. */
+    private volatile boolean cardWaitLenientLogged;
+    /**
+     * Sony #11: a lenient baseline was taken (the card never passed the strict rules within
+     * DcimScanner.CARD_WAIT_LENIENT_MS), so every later baseline scan in this process is lenient too: no 90 s
+     * wait again at each resume, and the burst settle does not keep a stale baseline over a folder it cannot list.
+     */
+    private volatile boolean lenientCard;
     private static final long BASELINE_RETRY_MS = 2000L;
     private final Runnable baselineRetryTask = new Runnable() {
         public void run() {
@@ -560,7 +568,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         Thread t = new Thread(new Runnable() {
             public void run() {
                 try {
-                    applyBaselineScan(dir, DcimScanner.takeSnapshot(dir, storageMounted()));
+                    scanBaseline(dir);
                 } finally {
                     baselineScanRunning = false;
                 }
@@ -574,28 +582,56 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
      * and the first press counted all 9 photos on the card as its own ("9 PHOTOS IN ONE PRESS" in single drive).
      * A card that cannot be read now leaves no baseline, so the shutter says PREPARING CARD (N4), and the scan is
      * retried every BASELINE_RETRY_MS until the card can be read. A card that was read and has no photos is EMPTY
-     * and shoots as before.
+     * and shoots as before. After DcimScanner.CARD_WAIT_LENIENT_MS of waiting the scan is lenient (Coco review),
+     * so a card that never passes the strict rules shoots; a bare mount point still waits.
      */
-    private void applyBaselineScan(File dir, DcimScanner.Snapshot snap) {
+    private void scanBaseline(File dir) {
+        long since = cardWaitSince;
+        long waited = lenientCard ? Long.MAX_VALUE : (since >= 0 ? SystemClock.uptimeMillis() - since : -1L);
+        applyBaselineScan(dir, DcimScanner.takeBaseline(dir, storageMounted(), waited), waited);
+    }
+
+    private void applyBaselineScan(File dir, DcimScanner.Snapshot snap, long waitedMs) {
+        boolean lenient = waitedMs >= DcimScanner.CARD_WAIT_LENIENT_MS;
         if (snap.ready) {
             dcimBaseline = snap;
             long since = cardWaitSince;
             if (since >= 0) {
                 cardWaitSince = -1L;
-                logger.info("card ready for the photo list after " + (SystemClock.uptimeMillis() - since) + " ms: "
-                        + snap.size() + " photos, newest "
-                        + (snap.newest != null ? snap.newest.dirNo + "/" + snap.newest.fileNo : "none"));
+                String photos = snap.size() + " photos, newest "
+                        + (snap.newest != null ? snap.newest.dirNo + "/" + snap.newest.fileNo : "none");
+                long ms = SystemClock.uptimeMillis() - since;
+                if (lenient) {
+                    lenientCard = true;
+                    logger.info("WARN card taken as readable by the lenient rules after " + ms + " ms: " + photos
+                            + " (storage=" + storageState() + ", folders left out: "
+                            + (snap.skippedDirs.length == 0 ? "none" : join(snap.skippedDirs)) + ")");
+                } else {
+                    logger.info("card ready for the photo list after " + ms + " ms: " + photos);
+                }
             }
             return;
         }
         dcimBaseline = null;
         if (cardWaitSince < 0) {
             cardWaitSince = SystemClock.uptimeMillis();
+            cardWaitLenientLogged = false;
             logger.info("WARN card not ready for the photo list (storage=" + storageState() + ", "
-                    + DcimScanner.describe(dir) + "): shutter waits, checking again every " + BASELINE_RETRY_MS + " ms");
+                    + DcimScanner.describeCard(dir) + "): shutter waits, checking again every " + BASELINE_RETRY_MS
+                    + " ms, lenient after " + DcimScanner.CARD_WAIT_LENIENT_MS + " ms");
+        } else if (lenient && !cardWaitLenientLogged) {
+            cardWaitLenientLogged = true;
+            logger.info("WARN card still not ready by the lenient rules (storage=" + storageState() + ", "
+                    + DcimScanner.describeCard(dir) + "): shutter keeps waiting");
         }
         ui.removeCallbacks(baselineRetryTask);
         ui.postDelayed(baselineRetryTask, BASELINE_RETRY_MS);
+    }
+
+    private static String join(String[] parts) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) sb.append(i == 0 ? "" : " ").append(parts[i]);
+        return sb.toString();
     }
 
     /** Environment's card state for the log, or why it cannot be read. */
@@ -638,7 +674,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 DcimScanner.Snapshot snap = DcimScanner.Snapshot.EMPTY;
                 boolean timedOut = false;
                 while (!paused && gen == burstSettleGen) {
-                    snap = DcimScanner.takeSnapshot(dir);
+                    snap = DcimScanner.takeBaseline(dir, true, lenientCard ? Long.MAX_VALUE : -1L);
                     long sig = DcimScanner.settleSignature(dir, snap, exts);   // a growing file counts as a change
                     long now = SystemClock.uptimeMillis();
                     if (watch.update(sig, now)) {
@@ -749,7 +785,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     exif = readExifFor(dir, res.dirNo, res.filename);
                 }
                 final String exifTime = exif;
-                applyBaselineScan(dir, DcimScanner.takeSnapshot(dir, storageMounted()));
+                scanBaseline(dir);
                 ui.post(new Runnable() {
                     public void run() {
                         applyReconcile(checkSeq, rollNo, res, exifTime, jpgOnly);
@@ -2072,7 +2108,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         // Sony #11: a card that could not be read leaves none (applyBaselineScan), so this waits for the card.
         final DcimScanner.Snapshot preShotBaseline = dcimBaseline;
         if ((preShotBaseline == null || !preShotBaseline.ready) && !demo) {
-            dcimBaseline = null;
             showBanner(Lang.t("PREPARING CARD - TRY AGAIN"), MFilmOverlayView.BANNER_INFO, 2000);
             refreshDcimBaselineAsync();
             return;

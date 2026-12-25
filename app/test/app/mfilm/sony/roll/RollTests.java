@@ -144,6 +144,10 @@ public final class RollTests {
             run("Sony #11: a real burst is still seen after the card became ready (#285 kept)", new TestBody() {
                 public void run() throws Exception { testBurstAfterCardReady(sub(tmpRoot, "t22")); }
             });
+            run("Sony #11 review: the card wait has a ceiling (lenient after 90 s; a bare mount point still waits)",
+                    new TestBody() {
+                public void run() throws Exception { testCardWaitCeiling(sub(tmpRoot, "t23")); }
+            });
 
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
@@ -720,7 +724,7 @@ public final class RollTests {
         check("DCIM has 1 entries; 100MSDCF: 5 files, 4 photos, last _A7M0043.ARW, not photos: notes.txt"
                 .equals(DcimScanner.describe(dcim)),
                 "describe: " + DcimScanner.describe(dcim));
-        check("DCIM cannot be listed".equals(DcimScanner.describe(new File(root, "none"))), "describe without DCIM");
+        check("no DCIM folder".equals(DcimScanner.describe(new File(root, "none"))), "describe without DCIM");
 
         // not camera photos
         check(DcimScanner.parsePhotoFileNo("100MSDCF", "IMG-0042.JPG") == -1, "a name with '-' is not a DCF photo");
@@ -1644,15 +1648,15 @@ public final class RollTests {
         String[] exts = {"ARW", "JPG"};
 
         // the card is not there yet: never "no photos"
-        DcimScanner.Snapshot early = DcimScanner.takeSnapshot(dcim, false);
+        DcimScanner.Snapshot early = DcimScanner.takeBaseline(dcim, false, 0L);
         check(!early.ready && early == DcimScanner.Snapshot.NOT_READY, "not mounted: NOT_READY");
-        check(!DcimScanner.takeSnapshot(dcim, true).ready,
+        check(!DcimScanner.takeBaseline(dcim, true, 0L).ready,
                 "Android says mounted but the mount point is bare (no MFILM, no DCIM): NOT_READY");
-        check(!DcimScanner.takeSnapshot(null, true).ready, "no DCIM path: NOT_READY");
+        check(!DcimScanner.takeBaseline(null, true, 0L).ready, "no DCIM path: NOT_READY");
 
         // the card shows up with its old photos; the press writes DSC03364
         File d100 = cardWithOldPhotos(card);
-        check(DcimScanner.takeSnapshot(dcim, false).ready,
+        check(DcimScanner.takeBaseline(dcim, false, 0L).ready,
                 "photos that can be read prove the card readable whatever Android says");
 
         // Q3, before the photo is written: the old empty baseline took an OLD photo as the frame
@@ -1686,7 +1690,7 @@ public final class RollTests {
         // the fix: the shutter waited for a baseline taken once the card was readable (after=100/3363)
         new File(d100, "DSC03364.ARW").delete();
         new File(d100, "DSC03364.JPG").delete();
-        DcimScanner.Snapshot ready = DcimScanner.takeSnapshot(dcim, true);
+        DcimScanner.Snapshot ready = DcimScanner.takeBaseline(dcim, true, 0L);
         check(ready.ready && ready.size() == 8 && ready.newest.fileNo == 3363, "ready baseline: 8 photos, newest 3363");
         writeRaw(new File(d100, "DSC03364.ARW"), new byte[4096]);
         writeRaw(new File(d100, "DSC03364.JPG"), new byte[1024]);
@@ -1702,14 +1706,14 @@ public final class RollTests {
         File card = sub(root, "sdcard");
         sub(card, "MFILM");
         File dcim = new File(card, "DCIM");
-        DcimScanner.Snapshot none = DcimScanner.takeSnapshot(dcim, true);
+        DcimScanner.Snapshot none = DcimScanner.takeBaseline(dcim, true, 0L);
         check(none.ready && none.size() == 0 && none.newest == null, "mounted card without DCIM: EMPTY, ready");
-        check(!DcimScanner.takeSnapshot(dcim, false).ready, "the same while Android says not mounted: NOT_READY");
+        check(!DcimScanner.takeBaseline(dcim, false, 0L).ready, "the same while Android says not mounted: NOT_READY");
         // formatted in the camera: DCIM/100MSDCF exist and are empty
         File d100 = sub(sub(card, "DCIM"), "100MSDCF");
-        DcimScanner.Snapshot empty = DcimScanner.takeSnapshot(dcim, true);
+        DcimScanner.Snapshot empty = DcimScanner.takeBaseline(dcim, true, 0L);
         check(empty.ready && empty.size() == 0, "empty DCIM: EMPTY, ready");
-        check(DcimScanner.takeSnapshot(new File(sub(root, "other"), "DCIM"), true).ready == false,
+        check(DcimScanner.takeBaseline(new File(sub(root, "other"), "DCIM"), true, 0L).ready == false,
                 "a bare card root is not taken for an empty card");
         // one press, one photo
         writeRaw(new File(d100, "DSC00001.ARW"), new byte[4096]);
@@ -1729,9 +1733,9 @@ public final class RollTests {
     private static void testBurstAfterCardReady(File root) throws Exception {
         File card = sub(root, "sdcard");
         File dcim = new File(card, "DCIM");
-        check(!DcimScanner.takeSnapshot(dcim, false).ready, "not ready first");
+        check(!DcimScanner.takeBaseline(dcim, false, 0L).ready, "not ready first");
         File d100 = cardWithOldPhotos(card);
-        DcimScanner.Snapshot base = DcimScanner.takeSnapshot(dcim, true);
+        DcimScanner.Snapshot base = DcimScanner.takeBaseline(dcim, true, 0L);
         check(base.ready && base.newest.fileNo == 3363, "ready baseline once the card is readable");
         for (int n = 3364; n <= 3366; n++) writeRaw(new File(d100, "DSC0" + n + ".ARW"), new byte[4096]);
         List<DcimScanner.DcfNumber> added = DcimScanner.findNewPhotosAfter(dcim, base);
@@ -1739,10 +1743,124 @@ public final class RollTests {
         DcimScanner.DcfNumber f = DcimScanner.pickShotFile(added, base.newest, false);
         check(f != null && f.fileNo == 3366, "frame = the highest new file, as #285");
         // the burst settle merges the card; the next single press counts 1
-        DcimScanner.Snapshot merged = DcimScanner.takeSnapshot(dcim, true).withAdded(100, f.fileNo);
+        DcimScanner.Snapshot merged = DcimScanner.takeBaseline(dcim, true, 0L).withAdded(100, f.fileNo);
         writeRaw(new File(d100, "DSC03367.ARW"), new byte[4096]);
         added = DcimScanner.findNewPhotosAfter(dcim, merged);
         check(DcimScanner.countAbove(added, merged.newest) == 1, "after the burst settles: one press, one photo");
         check(DcimScanner.pickShotFile(added, merged.newest, false).fileNo == 3367, "next frame = DSC03367");
+    }
+
+    /** A DCIM whose named DCF folders cannot be listed (list() == null), as on a broken or foreign folder. */
+    private static final class LockedDcim extends File {
+        private final String[] locked;
+        private final boolean dcimLocked;
+
+        LockedDcim(File dcim, boolean dcimLocked, String... locked) {
+            super(dcim.getPath());
+            this.dcimLocked = dcimLocked;
+            this.locked = locked;
+        }
+
+        public String[] list() {
+            return dcimLocked ? null : super.list();
+        }
+
+        public File[] listFiles() {
+            if (dcimLocked) return null;
+            File[] real = super.listFiles();
+            if (real == null) return null;
+            for (int i = 0; i < real.length; i++) {
+                for (int j = 0; j < locked.length; j++) {
+                    if (real[i].getName().equals(locked[j])) real[i] = new LockedDir(real[i]);
+                }
+            }
+            return real;
+        }
+    }
+
+    private static final class LockedDir extends File {
+        LockedDir(File f) {
+            super(f.getPath());
+        }
+
+        public String[] list() {
+            return null;
+        }
+    }
+
+    /**
+     * Coco review of Sony #11: the retry must not hold the shutter forever. (a) Android never says "mounted" on
+     * a new card, (b) a foreign DCF folder (100CANON) cannot be listed: both shoot after CARD_WAIT_LENIENT_MS.
+     * A bare mount point or a DCIM that cannot be listed still waits. A folder left out stays out of "new".
+     */
+    private static void testCardWaitCeiling(File root) throws Exception {
+        long limit = DcimScanner.CARD_WAIT_LENIENT_MS;
+        check(limit == 90000L, "ceiling 90 s");
+
+        // (a) a new card with film loaded (MFILM written), Android state not mounted / mounted_ro
+        File cardA = sub(root, "a");
+        sub(cardA, "MFILM");
+        File dcimA = new File(cardA, "DCIM");
+        check(!DcimScanner.takeBaseline(dcimA, false, 0L).ready, "(a) strict: not mounted, no photos: waits");
+        check(!DcimScanner.takeBaseline(dcimA, false, limit - 1).ready, "(a) still waits just before 90 s");
+        DcimScanner.Snapshot a = DcimScanner.takeBaseline(dcimA, false, limit);
+        check(a.ready && a.size() == 0, "(a) at 90 s: EMPTY, the first photo can be taken");
+        File a100 = sub(sub(cardA, "DCIM"), "100MSDCF");
+        check(DcimScanner.takeBaseline(dcimA, false, limit).ready, "(a) empty DCIM at 90 s: ready");
+        writeRaw(new File(a100, "DSC00001.ARW"), new byte[4096]);
+        List<DcimScanner.DcfNumber> addedA = DcimScanner.findNewPhotosAfter(dcimA, a);
+        check(DcimScanner.countAbove(addedA, a.newest) == 1
+                && DcimScanner.pickShotFile(addedA, a.newest, false).fileNo == 1, "(a) frame 1 = DSC00001");
+
+        // (b) a shared card: 100MSDCF with 8 old photos and a 100CANON that cannot be listed
+        File cardB = sub(root, "b");
+        File b100 = cardWithOldPhotos(cardB);
+        File canon = sub(new File(cardB, "DCIM"), "100CANON");
+        writeRaw(new File(canon, "DSC05000.JPG"), new byte[1024]);   // numbered above the Sony photos
+        File dcimB = new LockedDcim(new File(cardB, "DCIM"), false, "100CANON");
+        check(!DcimScanner.takeBaseline(dcimB, true, 0L).ready, "(b) strict: a folder that cannot be listed: waits");
+        check(!DcimScanner.takeBaseline(dcimB, true, limit - 1).ready, "(b) still waits just before 90 s");
+        DcimScanner.Snapshot b = DcimScanner.takeBaseline(dcimB, true, limit);
+        check(b.ready && b.size() == 8 && b.newest.fileNo == 3363, "(b) at 90 s: the 8 Sony photos, newest 3363");
+        check(b.skippedDirs.length == 1 && "100CANON".equals(b.skippedDirs[0]), "(b) 100CANON named as left out");
+        check(DcimScanner.takeSnapshot(dcimB).size() == 8, "(b) the card-now scan still reads the Sony folder");
+        String[] bad = DcimScanner.unreadableDcfDirs(dcimB);
+        check(bad.length == 1 && "100CANON".equals(bad[0]), "(b) unreadable folders for the log");
+        writeRaw(new File(b100, "DSC03364.ARW"), new byte[4096]);
+        writeRaw(new File(b100, "DSC03364.JPG"), new byte[1024]);
+        List<DcimScanner.DcfNumber> addedB = DcimScanner.findNewPhotosAfter(dcimB, b);
+        DcimScanner.DcfNumber fb = DcimScanner.pickShotFile(addedB, b.newest, false);
+        check(DcimScanner.countAbove(addedB, b.newest) == 1 && fb != null && fb.fileNo == 3364,
+                "(b) one press, one photo, frame DSC03364");
+        // 100CANON can be listed later: its old DSC05000 is not this press's and never the frame
+        File plainB = new File(cardB, "DCIM");
+        check(DcimScanner.takeSnapshot(plainB).size() == 10, "(b) DSC05000 in 100CANON counts as a photo once readable");
+        List<DcimScanner.DcfNumber> later = DcimScanner.findNewPhotosAfter(plainB, b);
+        check(later.size() == 1 && later.get(0).fileNo == 3364, "(b) a folder left out never counts as new");
+        DcimScanner.Snapshot afterShot = b.withAdded(100, 3364);
+        check(afterShot.skippedDirs.length == 1, "(b) the left-out folder stays left out after a frame");
+        check(DcimScanner.findNewPhotosAfter(plainB, afterShot).isEmpty(), "(b) nothing new after the frame");
+        DcimScanner.Snapshot again = DcimScanner.takeBaseline(plainB, true, 0L);
+        check(again.ready && again.size() == 10 && again.skippedDirs.length == 0,
+                "(b) readable again: a strict baseline has all 10 photos");
+
+        // still NOT_READY after 90 s: a bare mount point, and a DCIM that cannot be listed
+        File bare = sub(root, "bare");
+        File dcimBare = new File(bare, "DCIM");
+        check(!DcimScanner.takeBaseline(dcimBare, true, limit).ready, "bare mount point at 90 s: waits");
+        check(!DcimScanner.takeBaseline(dcimBare, false, Long.MAX_VALUE).ready, "bare mount point, lenient: waits");
+        check(!DcimScanner.takeBaseline(new LockedDcim(plainB, true), true, Long.MAX_VALUE).ready,
+                "DCIM that cannot be listed: waits even lenient");
+
+        // the log line tells the cases apart
+        check("card root has 0 entries, MFILM missing, DCIM missing".equals(DcimScanner.describeCard(dcimBare)),
+                "describeCard bare: " + DcimScanner.describeCard(dcimBare));
+        String lockedLine = DcimScanner.describeCard(dcimB);
+        check(lockedLine.startsWith("card root has 2 entries, MFILM exists, DCIM exists (DCIM has 2 entries")
+                && lockedLine.endsWith("DCF folders that cannot be listed: 100CANON"), "describeCard locked: " + lockedLine);
+        String listFail = DcimScanner.describeCard(new LockedDcim(plainB, true));
+        check(listFail.contains("DCIM exists (DCIM cannot be listed)")
+                && listFail.endsWith("DCF folders that cannot be listed: none"), "describeCard DCIM list fails: " + listFail);
+        check("no DCIM path".equals(DcimScanner.describeCard(null)), "describeCard null");
     }
 }
