@@ -98,7 +98,7 @@ public class RenderTest {
     /** What MFilmActivity.fitDisplay does when a display of this shape shows the app. */
     static void shape(MFilmOverlayView v, MFilmOverlayView.UiModel m, float aspect) {
         v.setDisplayAspect(aspect);
-        float[] p = DisplayShape.picture(aspect, 3f / 2f);
+        float[] p = DisplayShape.panelPicture(aspect, 3f / 2f);
         m.lvL = p[0];
         m.lvT = p[1];
         m.lvR = p[2];

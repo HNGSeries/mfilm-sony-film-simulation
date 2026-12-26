@@ -27,8 +27,12 @@ public final class AppLogger {
         loadExistingTail();
     }
 
+    /** False until the log already on the card was read (Sony #11: the card can be missing at launch). */
+    private boolean tailLoaded;
+
     private void loadExistingTail() {
-        if (mfilmDir == null || !mfilmDir.isDirectory()) return;
+        if (tailLoaded || mfilmDir == null || !mfilmDir.isDirectory()) return;
+        tailLoaded = true;
         AtomicCardIo.recoverAtomic(mfilmDir, LOG_FILE, AtomicCardIo.NON_EMPTY);
         File f = new File(mfilmDir, LOG_FILE);
         if (!f.exists()) return;
@@ -36,8 +40,12 @@ public final class AppLogger {
             String text = new String(AtomicCardIo.readFile(f), "UTF-8");
             String[] existing = text.split("\r?\n");
             int start = Math.max(0, existing.length - (MAX_LINES / 2));
-            for (int i = start; i < existing.length; i++) {
-                if (existing[i].length() > 0) lines.add(existing[i]);
+            synchronized (this) {
+                int at = 0;     // before what this session has logged meanwhile
+                for (int i = start; i < existing.length; i++) {
+                    if (existing[i].length() > 0) lines.add(at++, existing[i]);
+                }
+                while (lines.size() > MAX_LINES) lines.removeFirst();
             }
         } catch (IOException ignored) {
             // start fresh if old log cannot be read
@@ -61,6 +69,7 @@ public final class AppLogger {
     public void flushAtomic() {
         if (mfilmDir == null) return;
         synchronized (writeLock) {
+            loadExistingTail();     // a card that showed up late: its old log is kept
             writeCard(snapshot());
         }
     }

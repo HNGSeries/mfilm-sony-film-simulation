@@ -49,6 +49,12 @@ public final class RollStore {
         /** Starred films ({@link Favorites}), "fav=" in STATE.TXT. */
         public final List<String> favorites = new ArrayList<String>();
         public String lastStateWarning = null;
+        /**
+         * Sony #11: the card could not be read when this was loaded (a5100: for the first minute), so it says
+         * nothing about the card: no open roll, no favorites, no settings. It is never written to STATE.TXT and
+         * no roll is started from it; the app loads again once the card can be read.
+         */
+        public boolean provisional = false;
 
         public int pref(String name, int def) {
             return parseInt(prefs.get(name), def);
@@ -59,6 +65,15 @@ public final class RollStore {
         }
         public final List<String> recoveryNotes = new ArrayList<String>();
         public final List<String> recoveryWarnings = new ArrayList<String>();
+    }
+
+    /**
+     * Carries over what the user changed while the card could not be read: settings (a provisional state starts
+     * with none, so every one in it was set by hand).
+     */
+    public static void carryOver(State provisional, State loaded) {
+        if (provisional == null || !provisional.provisional || loaded == null || loaded.provisional) return;
+        loaded.prefs.putAll(provisional.prefs);
     }
 
     private final File mfilmDir;
@@ -76,7 +91,16 @@ public final class RollStore {
      * Safe to call on every app launch, including right after a battery pull.
      */
     public State loadAndRecover() {
+        return loadAndRecover(true);
+    }
+
+    /** As above; storageMounted is what Android says about the card (it decides only when there is no MFILM). */
+    public State loadAndRecover(boolean storageMounted) {
         State st = new State();
+        if (!DcimScanner.cardStateReadable(mfilmDir, storageMounted)) {
+            st.provisional = true;
+            return st;
+        }
         if (mfilmDir == null || !mfilmDir.isDirectory()) {
             return st;
         }
@@ -175,6 +199,7 @@ public final class RollStore {
         if (st.activeRoll != null && !st.activeRoll.isRewound()) {
             throw new IllegalStateException("Active roll already open: " + st.activeRoll.rollId());
         }
+        if (st.provisional) throw new IOException("card not read yet");
         if (FilmCatalog.byKey(filmKey) == null) {
             throw new IllegalArgumentException("Unknown film key: " + filmKey);
         }
@@ -293,6 +318,7 @@ public final class RollStore {
     }
 
     public void saveState(State st) throws IOException {
+        if (st.provisional) throw new IOException("card not read yet, STATE.TXT left as it is");
         StringBuilder sb = new StringBuilder();
         sb.append("version=").append(STATE_VERSION).append('\n');
         sb.append("activeRoll=").append(st.activeRoll != null ? st.activeRoll.rollNumber : -1).append('\n');

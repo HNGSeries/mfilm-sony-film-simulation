@@ -279,7 +279,9 @@ MSG = {
     'search': 'Looking for the camera… Plug in the USB cable and turn the camera on.',
     'none': 'No camera yet. Check that it is on and that USB Connection is set to MTP.',
     'many': 'More than one camera is connected. Unplug all but one.',
-    'mode': 'The camera is in a USB mode that can\'t be used. Set USB Connection to MTP or Mass Storage.',
+    # Mass Storage needs the macOS storage driver out of the way, which only root can do (see _patch_mac_detach)
+    'mode': 'The camera is in a USB mode that can\'t be used. Set USB Connection to MTP%s.'
+            % ('' if sys.platform == 'darwin' else ' or Mass Storage'),
     'switch': 'Camera found. Switching it to app install mode…',
     'noapps': 'This camera can\'t install apps (it isn\'t a PlayMemories camera).',
     'ask': 'M-Film isn\'t made for this camera yet.',
@@ -288,6 +290,9 @@ MSG = {
     'install': 'Installing… Don\'t unplug the camera.',
     'done': 'Done! M-Film is installed. Unplug the camera and find it in MENU › Application List.',
     'fail': 'The install didn\'t finish. Unplug the camera, plug it back in and press "Try again".',
+    'busy': 'A camera is connected, but the Mac won\'t let the installer use it (Access denied). Quit Photos, '
+            'Image Capture, Preview and any other camera app, check that USB Connection is set to MTP, then unplug '
+            'the camera and plug it back in.',
 }
 
 
@@ -295,25 +300,174 @@ def _say(kind, text=None, percent=None):
     _log_queue.put(('status', (kind, text or MSG.get(kind, kind), percent)))
 
 
-def _free_camera_on_mac():
-    """macOS's photo import service grabs MTP cameras; it restarts by itself later."""
+_noted = {}
+
+
+def _note(key, text):
+    """Print a log line only when it differs from the last one with this key (the scan repeats every 2 s)."""
+    if _noted.get(key) != text:
+        _noted[key] = text
+        if text:
+            print(text)
+
+
+def _describe(e):
+    """One log line for an exception: type, message, errno, where it was raised, and what it was raised from.
+
+    PMCA-RE turns a failed USB read/write into GenericUsbException() with no message (the empty "Scan error:"
+    in issue #16), so the libusb error it came from (__context__) is the useful part."""
+    parts = []
+    seen = set()
+    while e is not None and id(e) not in seen and len(parts) < 4:
+        seen.add(id(e))
+        text = str(e).strip()
+        part = type(e).__name__ + (': %s' % text if text else ' (no message)')
+        en = getattr(e, 'errno', None)
+        if en is not None and '[Errno' not in text:
+            part += ' [errno %s]' % en
+        tb = traceback.extract_tb(e.__traceback__) if e.__traceback__ else None
+        if tb:
+            f = tb[-1]
+            part += ' at %s:%d %s()' % (os.path.basename(f.filename), f.lineno, f.name)
+        parts.append(part)
+        e = e.__cause__ or e.__context__
+    return ' <- '.join(parts)
+
+
+def _access_denied(e):
+    """True if this exception, or one it was raised from, is a USB 'Access denied' (errno 13, LIBUSB_ERROR_ACCESS)."""
+    import errno
+    seen = set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if getattr(e, 'errno', None) == errno.EACCES or getattr(e, 'backend_error_code', None) == -3 \
+                or 'Access denied' in str(e):
+            return True
+        e = e.__cause__ or e.__context__
+    return False
+
+
+def _milestone(n):
+    """True for 1, 2, 5, 10, 20, 50, 100, ..."""
+    while n >= 10 and n % 10 == 0:
+        n //= 10
+    return n in (1, 2, 5)
+
+
+class _MacCameraGuard(object):
+    """Keeps macOS's camera services off the camera while the installer works (issues #16, #17).
+
+    ptpcamerad (Photos and Image Capture's import service) opens every MTP camera, and then nothing else can.
+    launchd starts it again within about 0.1 s of being stopped, and System Integrity Protection does not let
+    launchctl turn it off, so stopping it once before a scan is not enough: the new one has the camera back
+    before the scan gets there. This stops it over and over, every PERIOD seconds, from the first scan until the
+    install ends; the camera reconnects in the middle, when it switches to app install mode. Nothing is changed
+    on the Mac: the service is back as soon as this stops."""
+    NAMES = ('ptpcamerad', 'PTPCamera', 'mscamerad-xpc')
+    PERIOD = .05
+
+    def __init__(self):
+        self.stopped = 0
+        self._end = threading.Event()
+        self._thread = None
+
+    def __enter__(self):
+        if sys.platform == 'darwin':
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._end.set()
+        if self._thread:
+            self._thread.join(6)
+            print('macOS camera service: stopped %d time%s in all' % (self.stopped, '' if self.stopped == 1 else 's'))
+
+    def _loop(self):
+        while not self._end.is_set():
+            text = None
+            try:
+                text = self.sweep()
+            except Exception as e:
+                text = 'could not stop it: %s' % _describe(e)
+            _note('guard', text and 'macOS camera service: %s' % text)  # logged when the text changes
+            self._end.wait(1 if text else self.PERIOD)
+
+    def sweep(self):
+        """Stop whichever of NAMES runs now. Returns what went wrong, or None."""
+        # KILL, not TERM: a service that tidies up first keeps the camera for longer.
+        # pkill exit 0: it signalled at least one process. Exit 1: none matched, but also when kill() was refused
+        # (EPERM), which only shows on stderr. Anything else: pkill itself failed.
+        p = subprocess.run(['/usr/bin/pkill', '-KILL', '-x', '|'.join(self.NAMES)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.PIPE, text=True, timeout=5)
+        lines = (p.stderr or '').strip().splitlines()
+        err = lines[0].strip() if lines else ''
+        if p.returncode == 0:
+            self.stopped += 1
+            if _milestone(self.stopped):
+                print('macOS camera service: stopped (it can hold the camera), %d time%s this run'
+                      % (self.stopped, '' if self.stopped == 1 else 's'))
+            return None
+        if p.returncode == 1:
+            return ('could not stop it: %s' % err) if err else None
+        return 'could not stop it (pkill exit %s%s)' % (p.returncode, ': ' + err if err else '')
+
+
+_detach_patched = False
+
+
+def _patch_mac_detach():
+    """macOS: let a failed "detach kernel driver" pass, as on macOS before libusb could detach at all.
+
+    PMCA-RE's libusb backend calls detach_kernel_driver(0) whenever something on the Mac has the camera's
+    interface open (ptpcamerad, Photos, a mass-storage driver). libusb 1.0.27 only allows that as root or with the
+    com.apple.vm.device-access entitlement (darwin_usb.c darwin_detach_kernel_driver), and this app is neither, so
+    it always fails with Errno 13 and PMCA-RE only lets NotImplementedError pass. Without the detach the next
+    step simply claims the interface: it works if nothing holds it, and fails with the same Access denied if
+    something does. As root the detach works and nothing here changes."""
+    global _detach_patched
+    if sys.platform != 'darwin' or _detach_patched:
+        return
+    _detach_patched = True
+    try:
+        import usb.core
+        from pmca.usb.driver.generic import libusb as pmca_libusb
+    except Exception as e:
+        print('USB setup: %s' % _describe(e))
+        return
+    original = pmca_libusb.UsbBackend.reset
+
+    def reset(self):
+        try:
+            original(self)
+        except usb.core.USBError as e:
+            if not _access_denied(e):
+                raise
+            _note('detach', 'macOS would not hand over the camera (%s); trying without' % _describe(e))
+
+    pmca_libusb.UsbBackend.reset = reset
+
+
+def _mac_info():
     if sys.platform != 'darwin':
         return
-    for name in ('ptpcamerad', 'PTPCamera'):
-        try:
-            subprocess.call(['pkill', '-x', name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
+    import platform
+    try:
+        uid = os.geteuid()
+        print('macOS %s, %s, user id %d%s' % (platform.mac_ver()[0], platform.machine(), uid,
+                                              ' (root)' if uid == 0 else ''))
+    except Exception as e:
+        print('macOS info: %s' % _describe(e))
 
 
 def _driver():
     # Windows: built-in MTP / mass-storage drivers only (no libusb driver needed).
     # macOS: libusb (bundled).
+    _patch_mac_detach()
     return importDriver('native' if sys.platform == 'win32' else None)
 
 
 def _scan(driver):
-    _free_camera_on_mac()
     return list(listDevices(driver, True))
 
 
@@ -339,16 +493,26 @@ def run(apk, stop, allow_other=None):
     allow_other: an Event the window sets when the person presses "Install anyway" for a camera that is not in
     CAMERAS. None (command line) means install anyway."""
     print('Installing %s (%s, versionCode %s) from %s' % (apk.label, apk.package, apk.code, apk.source))
-    with _driver() as driver:
-        last = None
+    _mac_info()
+    with _MacCameraGuard(), _driver() as driver:
+        denied_since = None  # the camera is there but macOS has had it since then
         while not stop.is_set():
+            denied = False
             try:
                 devices = _scan(driver)
+                _note('scan', None)
             except Exception as e:
-                if str(e) != last:
-                    print('Scan error: %s' % e)
-                    last = str(e)
+                _note('scan', 'Scan error: %s' % _describe(e))
+                denied = sys.platform == 'darwin' and _access_denied(e)  # the 'busy' text is about the Mac
                 devices = []
+            if denied:
+                # the guard is winning it back: try again at once, and ask for help only if that takes long
+                denied_since = denied_since or time.monotonic()
+                if time.monotonic() - denied_since > 8:
+                    _say('busy')
+                stop.wait(.1)
+                continue
+            denied_since = None
             if not devices:
                 _say('none')
                 stop.wait(2)
@@ -364,7 +528,7 @@ def run(apk, stop, allow_other=None):
                     model = SonyExtCmdCamera(device).getCameraInfo().modelName
                 except Exception as e:
                     model = None
-                    print('Could not read the camera model: %s' % e)
+                    print('Could not read the camera model: %s' % _describe(e))
                 if model is not None:
                     print('Camera model: %s' % model)
                     kind, note = camera_note(model, apk)
@@ -391,7 +555,8 @@ def run(apk, stop, allow_other=None):
                         return False
                     try:
                         found = _scan(driver)
-                    except Exception:
+                    except Exception as e:
+                        _note('scan', 'Scan error while switching: %s' % _describe(e))
                         continue
                     if len(found) == 1 and isinstance(found[0], SonyAppInstallDevice):
                         device = found[0]
@@ -494,9 +659,65 @@ def selftest(report_path):
     step('camera list', lambda: '%s; ILCE-6000 -> %s; ILCE-7M2 -> %s' % (
         supported_line(), camera_note('ILCE-6000', apk)[0], camera_note('ILCE-7M2', apk)[0]))
 
+    def errors():
+        # issue #16: a libusb Access denied hidden inside PMCA-RE's empty GenericUsbException must still be seen
+        import usb.core
+        from pmca.usb.driver.generic import GenericUsbException
+        try:
+            try:
+                raise usb.core.USBError('Access denied (insufficient permissions)', -3, 13)
+            except usb.core.USBError:
+                raise GenericUsbException()
+        except Exception as e:
+            line = _describe(e)
+            if not (_access_denied(e) and 'GenericUsbException (no message)' in line and '[Errno 13]' in line):
+                raise Exception('not recognised: %s' % line)
+        if _access_denied(Exception('Communication error 1: x')):
+            raise Exception('false Access denied')
+        return 'Access denied seen through PMCA-RE\'s empty exception'
+    step('USB error reporting', errors)
+
+    def guard():
+        # stops the real services for a moment (nothing else uses them on a test machine)
+        if sys.platform != 'darwin':
+            return 'not a Mac, nothing to do'
+        # a stand-in with a service's name must be gone at once, and so must the one started after it
+        import shutil
+        import tempfile
+        if not os.environ.get('CI'):
+            return 'skipped, needs a compiler'
+        folder = tempfile.mkdtemp()
+        try:
+            fake = os.path.join(folder, 'PTPCamera')
+            with open(fake + '.c', 'w') as f:
+                f.write('#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n')
+            subprocess.run(['/usr/bin/cc', '-o', fake, fake + '.c'], check=True, capture_output=True, timeout=60)
+            alone = subprocess.Popen([fake])
+            try:
+                alone.wait(timeout=1)
+                raise Exception('the stand-in ended by itself with %s' % alone.returncode)
+            except subprocess.TimeoutExpired:
+                pass
+            with _MacCameraGuard() as g:
+                for p in (alone, None):
+                    code = (p or subprocess.Popen([fake])).wait(timeout=5)
+                    if code != -9:
+                        raise Exception('the stand-in ended with %s' % code)
+            return 'stopped %d times' % g.stopped
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    step('macOS camera service guard', guard)
+
     def usb():
         with _driver() as d:
-            return '%d Sony camera(s) connected' % len(_scan(d))
+            n = len(_scan(d))
+        extra = ''
+        if sys.platform == 'darwin':
+            from pmca.usb.driver.generic import libusb as pmca_libusb
+            if '_patch_mac_detach' not in pmca_libusb.UsbBackend.reset.__qualname__:
+                raise Exception('macOS detach fix not in place')
+            extra = ', macOS detach fix in place'
+        return '%d Sony camera(s) connected%s' % (n, extra)
     step('USB drivers', usb)
 
     def window():
@@ -598,7 +819,7 @@ def gui():
             apk_label.config(text='Will install %s  (%s)' % (a.label, where), fg=DIM)
 
     def set_status(kind, text, percent):
-        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED}.get(kind, AMBER)
+        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED, 'busy': RED}.get(kind, AMBER)
         if kind == 'ask':
             anyway.pack(side='left', padx=(0, 8), after=retry)
         else:

@@ -48,4 +48,28 @@
 - Mac: ปิดแอป Photos / Image Capture ก่อน
 - ติดตั้งไม่สำเร็จ: ถอดสาย เสียบใหม่ กด **"Try again"** ถ้ายังไม่ได้ กด **"Copy log"** แล้วส่งมา
 
+## Mac: ขึ้น "Access denied" / "the Mac won't let the installer use it"
+
+ใน log มี `[Errno 13] Access denied (insufficient permissions)` แปลว่า Mac เห็นกล้องแล้ว แต่มีโปรแกรมอื่นจับกล้องไว้ และ macOS ไม่ยอมให้โปรแกรมทั่วไปแย่งกล้องมาถ้าไม่มีสิทธิ์จาก Apple ตัวติดตั้งคอยหยุดบริการกล้องของ macOS (`ptpcamerad`) ให้เองตลอดที่ทำงาน ถ้าข้อความนี้ค้างเกินไม่กี่วินาที มักเป็นเพราะแอปอื่น ลองตามลำดับ:
+
+1. กล้อง: USB Connection เป็น **MTP** (Mass Storage ใช้กับ Mac ไม่ได้)
+2. ปิด Photos, Image Capture, Preview, Lightroom, Capture One, Android File Transfer, OpenMTP และแอปกล้อง/มือถืออื่นทั้งหมด ใน Image Capture เลือกกล้อง แล้วตั้ง "Connecting this camera opens" เป็น **No application**
+3. ถอดสายกล้อง ปิดโปรแกรม เปิดโปรแกรมใหม่ แล้วเสียบกล้อง
+4. Mac ชิป Apple: ถ้าขึ้น "Allow accessory to connect?" กด **Allow**
+5. ยังขึ้น "Access denied": เปิดด้วยสิทธิ์ผู้ดูแลระบบหนึ่งครั้ง
+
+   **อ่านก่อน** `sudo` ให้โปรแกรมมีสิทธิ์ผู้ดูแลระบบ (root) เต็มทั้งเครื่อง ไม่ใช่แค่ USB จนกว่าจะปิดหน้าต่าง ทำแบบนี้เฉพาะกับไฟล์ที่เพิ่งแตกจาก zip ที่ดาวน์โหลดจากหน้า releases ทางการเท่านั้น [github.com/HNGSeries/mfilm-sony-film-simulation/releases](https://github.com/HNGSeries/mfilm-sony-film-simulation/releases) ห้ามใช้กับไฟล์ที่มีคนส่งมาหรือได้มาจากที่อื่น
+
+   1. เปิด Terminal (Applications › Utilities › Terminal)
+   2. พิมพ์ `cd ` (มีเว้นวรรคต่อท้าย) ลากโฟลเดอร์ที่มี `M-Film Sony Installer.app` มาวางในหน้าต่าง Terminal แล้วกด Return
+   3. พิมพ์คำสั่งนี้แล้วกด Return
+
+      ```
+      sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
+      ```
+
+   4. ใส่รหัส Mac (พิมพ์แล้วไม่ขึ้นตัวอักษร เป็นเรื่องปกติ) แล้วกด Return หน้าต่างเดิมจะเปิดขึ้น
+
+   กล้องอาจหลุดแล้วต่อใหม่เองหนึ่งครั้ง เป็นเรื่องปกติ อย่าถอดสาย ปิดหน้าต่างได้เมื่อขึ้น **"Done!"** สิทธิ์ผู้ดูแลระบบจะหมดไปพร้อมกัน
+
 เบื้องหลังโปรแกรมใช้ Sony-PMCA-RE ของ ma1co (MIT) ตัวเดียวกับ `pmca-console` ที่ใช้อยู่

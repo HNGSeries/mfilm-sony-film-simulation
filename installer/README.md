@@ -25,8 +25,9 @@ app file older than versionCode 110 (a5000 only) is refused on the a5100 to a650
 add it to both lists.
 
 USB: Windows uses its built-in MTP and mass-storage drivers (no libusb, no driver install). macOS uses libusb
-(built for macOS 11 and bundled); before each look it stops `ptpcamerad`, the photo-import service that
-otherwise holds an MTP camera (macOS starts it again later).
+(built for macOS 11 and bundled); while it looks for the camera and installs, it keeps stopping `ptpcamerad`,
+the photo-import service that otherwise holds an MTP camera. macOS starts that service again within about 0.1 s,
+so stopping it once is not enough; when the installer is done it is left alone.
 
 Which APK: the one built in, unless an `mfilm-*.apk` with a higher versionCode sits next to the program
 (next to the `.app` on macOS), or the person picks one with "Choose APK…". So one build keeps working for

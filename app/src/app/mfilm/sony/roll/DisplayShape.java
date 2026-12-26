@@ -51,6 +51,38 @@ public final class DisplayShape {
         return new float[] {0f, h / 2f - half, w, h / 2f + half};
     }
 
+    /**
+     * As picture(), for a rear LCD where the firmware does not say: when the picture leaves a bar above and
+     * below, Sony puts it at the top with one bar below it (Sony #19, a7 II).
+     */
+    public static float[] panelPicture(float aspect, float img) {
+        float[] p = picture(aspect, img);
+        return new float[] {p[0], 0f, p[2], p[3] - p[1]};
+    }
+
+    /** The framebuffer every camera gives the app; the firmware's live view rectangle is in its pixels. */
+    static final float FB_W = 640f;
+    static final float FB_H = 480f;
+    /** How far the reported rectangle's shape may be from the photo's before it is not believed. */
+    static final float RECT_TOLERANCE = 0.06f;
+
+    /**
+     * The layout's {left, top, right, bottom} for the live view rectangle the firmware reports ({left, top,
+     * right, bottom} in the 640x480 framebuffer), or null when there is none or it cannot be the picture: off
+     * the display, or not of the photo's shape on a display of this aspect.
+     */
+    public static float[] reportedPicture(int[] rect, float aspect, float img) {
+        if (rect == null || rect.length != 4) return null;
+        float w = rect[2] - rect[0], h = rect[3] - rect[1];
+        if (rect[0] < 0 || rect[1] < 0 || rect[2] > FB_W || rect[3] > FB_H) return null;
+        if (w < FB_W / 2f || h < FB_H / 2f) return null;
+        float a = aspect > 0f ? aspect : WIDE;
+        float shape = (w / FB_W) * a / (h / FB_H);      // its physical width / height
+        if (Math.abs(shape / img - 1f) > RECT_TOLERANCE) return null;
+        float sx = BASE_W / FB_W, sy = layoutHeight(aspect) / FB_H;
+        return new float[] {rect[0] * sx, rect[1] * sy, rect[2] * sx, rect[3] * sy};
+    }
+
     /** The physical aspect of a DisplayManager aspect code, from the codes the firmware itself names; 0 if none. */
     public static float aspectOf(int code, int[] codes, float[] values) {
         if (codes == null || values == null) return 0f;

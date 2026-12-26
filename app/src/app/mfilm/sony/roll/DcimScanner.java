@@ -47,14 +47,44 @@ public final class DcimScanner {
      * so baseline lookups run off the UI thread and stay well within the A5000 24 MB heap.
      */
     public static final class Snapshot {
-        public static final Snapshot EMPTY = new Snapshot(new long[0], null);
+        /** The card was read and has no photos (a new or formatted card). */
+        public static final Snapshot EMPTY = new Snapshot(new long[0], null, true, new String[0]);
+        /**
+         * The card could not be read yet (not mounted, or a folder could not be listed). It is NOT "no photos":
+         * used as a baseline it made every old photo look new (Sony #11, a5100: "9 PHOTOS IN ONE PRESS" for one
+         * photo), so it is never a baseline.
+         */
+        public static final Snapshot NOT_READY = new Snapshot(new long[0], null, false, new String[0]);
+
+        private static final String[] NONE = new String[0];
 
         private final long[] keys;
         public final DcfNumber newest;
+        /** False only for NOT_READY: the photo list is unknown. */
+        public final boolean ready;
+        /**
+         * DCF folders a lenient baseline could not list (e.g. 100CANON from a shared card), sorted. Their photos
+         * are unknown, so findNewPhotosAfter never counts a photo in them as new. Empty for every other Snapshot.
+         */
+        public final String[] skippedDirs;
+        /** True when only the lenient rules passed (bestBaseline). */
+        public final boolean lenient;
 
         Snapshot(long[] sortedUniqueKeys, DcfNumber newest) {
+            this(sortedUniqueKeys, newest, true, NONE);
+        }
+
+        private Snapshot(long[] sortedUniqueKeys, DcfNumber newest, boolean ready, String[] skippedDirs) {
+            this(sortedUniqueKeys, newest, ready, skippedDirs, false);
+        }
+
+        private Snapshot(long[] sortedUniqueKeys, DcfNumber newest, boolean ready, String[] skippedDirs,
+                         boolean lenient) {
             this.keys = sortedUniqueKeys;
             this.newest = newest;
+            this.ready = ready;
+            this.skippedDirs = skippedDirs;
+            this.lenient = lenient;
         }
 
         public int size() {
@@ -68,7 +98,7 @@ public final class DcimScanner {
 
         /** Returns a new Snapshot including (dirNo, fileNo) without touching the SD card. */
         public Snapshot withAdded(int dirNo, int fileNo) {
-            if (dirNo < 100 || fileNo < 0) return this;
+            if (dirNo < 100 || fileNo < 0 || !ready) return this;
             long k = DcfNumber.pack(dirNo, fileNo);
             int pos = Arrays.binarySearch(keys, k);
             if (pos >= 0) return this;
@@ -78,7 +108,7 @@ public final class DcimScanner {
             next[ins] = k;
             System.arraycopy(keys, ins, next, ins + 1, keys.length - ins);
             DcfNumber nextNewest = (newest == null || k > newest.packed()) ? new DcfNumber(dirNo, fileNo) : newest;
-            return new Snapshot(next, nextNewest);
+            return new Snapshot(next, nextNewest, true, skippedDirs, lenient);
         }
     }
 
@@ -141,11 +171,107 @@ public final class DcimScanner {
         return fallback;
     }
 
-    /** Takes a strictly read-only Snapshot of every DCF photo currently under DCIM. */
+    /**
+     * Sony #11: how long the shutter waits for a strict baseline before it takes a lenient one. The #11 card
+     * became readable after about 56-90 s; a card that never passes the strict rules (a folder from another
+     * camera that cannot be listed, or a camera whose Android card state is never "mounted") shoots after this.
+     */
+    public static final long CARD_WAIT_LENIENT_MS = 90000L;
+
+    /**
+     * Takes a strictly read-only Snapshot of every DCF photo currently under DCIM, for "what is on the card
+     * now" (never a baseline): no DCIM is no photos, and a folder that cannot be listed is left out, as before #11.
+     */
     public static Snapshot takeSnapshot(File dcimRoot) {
+        return scanNow(dcimRoot, null);
+    }
+
+    /**
+     * Read-only baseline (the photos on the card before a press), or NOT_READY when the photo list is unknown.
+     * Strict rules (waitedMs below CARD_WAIT_LENIENT_MS): NOT_READY when DCIM or a DCF folder cannot be listed,
+     * when there is no DCIM and the card root is bare, or when Android says the card is not mounted
+     * (storageMounted false) and no photo was seen. An unmounted card's mount point looks like a card without
+     * DCIM (Sony #11). A photo that can be read proves the card readable whatever storageMounted says.
+     * Lenient rules (waited CARD_WAIT_LENIENT_MS or more): storageMounted is ignored and a DCF folder that cannot
+     * be listed is left out (named in skippedDirs); a bare card root or a DCIM that cannot be listed stays NOT_READY.
+     */
+    public static Snapshot takeBaseline(File dcimRoot, boolean storageMounted, long waitedMs) {
+        boolean lenient = waitedMs >= CARD_WAIT_LENIENT_MS;
+        boolean mounted = storageMounted || lenient;
+        if (dcimRoot == null) return Snapshot.NOT_READY;
+        if (!dcimRoot.isDirectory()) {
+            return mounted && cardRootVisible(dcimRoot.getParentFile()) ? Snapshot.EMPTY : Snapshot.NOT_READY;
+        }
+        Snapshot s = scanDirs(dcimRoot, null, lenient ? 1 : 2);
+        if (s == null) return Snapshot.NOT_READY;
+        if (s.size() == 0 && !mounted) return Snapshot.NOT_READY;
+        return s;
+    }
+
+    /**
+     * The baseline to use after waiting waitedMs: the strict one whenever the card passes the strict rules (so a
+     * card that is simply ready at last is never called lenient), the lenient one only when it does not.
+     */
+    public static Snapshot bestBaseline(File dcimRoot, boolean storageMounted, long waitedMs) {
+        Snapshot strict = takeBaseline(dcimRoot, storageMounted, -1L);
+        if (strict.ready || waitedMs < CARD_WAIT_LENIENT_MS) return strict;
+        Snapshot lenient = takeBaseline(dcimRoot, storageMounted, waitedMs);
+        return lenient.ready ? new Snapshot(lenient.keys, lenient.newest, true, lenient.skippedDirs, true) : lenient;
+    }
+
+    /**
+     * A lenient baseline left out a folder a Sony camera makes: the next photos may go there and would not be
+     * counted, so the strict scan has to be tried again soon.
+     */
+    public static boolean leavesOutSonyDir(Snapshot s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.skippedDirs.length; i++) {
+            if (isSonyDir(s.skippedDirs[i])) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether what M-Film keeps on the card (rolls, settings) can be read now: MFILM can be listed, or the card
+     * is mounted, has something on it and has no MFILM yet (a new card). A bare mount point is a card that is
+     * not there yet (Sony #11: "Cannot create directory /mnt/sdcard/MFILM" for the first minute).
+     */
+    public static boolean cardStateReadable(File mfilmDir, boolean storageMounted) {
+        if (mfilmDir == null) return false;
+        if (mfilmDir.isDirectory()) return mfilmDir.list() != null;
+        return storageMounted && cardRootVisible(mfilmDir.getParentFile());
+    }
+
+    /** DCF folders under DCIM that exist but cannot be listed, sorted (for the log). Read-only. */
+    public static String[] unreadableDcfDirs(File dcimRoot) {
+        File[] dirs = dcimRoot != null ? dcimRoot.listFiles() : null;
+        if (dirs == null) return new String[0];
+        List<String> out = new ArrayList<String>();
+        for (int i = 0; i < dirs.length; i++) {
+            File d = dirs[i];
+            if (d.isDirectory() && parseDirNo(d.getName()) >= 100 && d.list() == null) out.add(d.getName());
+        }
+        String[] a = out.toArray(new String[out.size()]);
+        Arrays.sort(a);
+        return a;
+    }
+
+    /** "What is on the card now", leaving out the folders the baseline could not list (their photos are unknown). */
+    private static Snapshot scanNow(File dcimRoot, String[] skip) {
         if (dcimRoot == null || !dcimRoot.isDirectory()) return Snapshot.EMPTY;
+        Snapshot s = scanDirs(dcimRoot, skip, 0);
+        return s != null ? s : Snapshot.EMPTY;
+    }
+
+    /**
+     * Every DCF photo under an existing DCIM, or null when DCIM cannot be listed. A DCF folder that cannot be
+     * listed: unreadable 0 leaves it out, 1 leaves it out and names it in skippedDirs, 2 returns null.
+     * Folders named in skip are left out.
+     */
+    private static Snapshot scanDirs(File dcimRoot, String[] skip, int unreadable) {
         File[] dirs = dcimRoot.listFiles();
-        if (dirs == null) return Snapshot.EMPTY;
+        if (dirs == null) return null;
+        List<String> skipped = null;
         long[] buf = new long[64];
         int count = 0;
         for (int i = 0; i < dirs.length; i++) {
@@ -153,8 +279,16 @@ public final class DcimScanner {
             if (!d.isDirectory()) continue;
             int dirNo = parseDirNo(d.getName());
             if (dirNo < 100) continue;
+            if (skip != null && Arrays.binarySearch(skip, d.getName()) >= 0) continue;
             String[] names = d.list();
-            if (names == null) continue;
+            if (names == null) {   // its photos are unknown, not absent
+                if (unreadable == 2) return null;
+                if (unreadable == 1) {
+                    if (skipped == null) skipped = new ArrayList<String>();
+                    skipped.add(d.getName());
+                }
+                continue;
+            }
             for (int j = 0; j < names.length; j++) {
                 int fileNo = parsePhotoFileNo(d.getName(), names[j]);
                 if (fileNo < 0) continue;
@@ -166,7 +300,14 @@ public final class DcimScanner {
                 buf[count++] = DcfNumber.pack(dirNo, fileNo);
             }
         }
-        if (count == 0) return Snapshot.EMPTY;
+        String[] skippedDirs = Snapshot.NONE;
+        if (skipped != null) {
+            skippedDirs = skipped.toArray(new String[skipped.size()]);
+            Arrays.sort(skippedDirs);
+        }
+        if (count == 0) {
+            return skippedDirs.length == 0 ? Snapshot.EMPTY : new Snapshot(new long[0], null, true, skippedDirs);
+        }
         Arrays.sort(buf, 0, count);
         int uniq = 1;
         for (int i = 1; i < count; i++) {
@@ -178,7 +319,19 @@ public final class DcimScanner {
         System.arraycopy(buf, 0, keys, 0, uniq);
         long last = keys[uniq - 1];
         DcfNumber newest = new DcfNumber((int) (last / 10000L), (int) (last % 10000L));
-        return new Snapshot(keys, newest);
+        return new Snapshot(keys, newest, true, skippedDirs);
+    }
+
+    /**
+     * A card without DCIM is a real (new or formatted) card only when something is on it: M-Film writes MFILM
+     * at launch, so a mounted card that M-Film can use is never bare. A bare mount point is a card that is not
+     * there yet (Sony #11: MFILM could not be created for the first minute and DCIM showed no photos).
+     */
+    static boolean cardRootVisible(File cardRoot) {
+        if (cardRoot == null) return false;
+        if (new File(cardRoot, "MFILM").isDirectory()) return true;
+        String[] top = cardRoot.list();
+        return top != null && top.length > 0;
     }
 
     /**
@@ -186,8 +339,11 @@ public final class DcimScanner {
      * Handles empty/formatted cards, jumped camera counters, and new DCF folders (e.g. 101MSDCF).
      */
     public static List<DcfNumber> findNewPhotosAfter(File dcimRoot, Snapshot baseline) {
-        Snapshot now = takeSnapshot(dcimRoot);
         List<DcfNumber> added = new ArrayList<DcfNumber>();
+        // Sony #11: against an unknown photo list every old photo would look new (and could become the frame)
+        if (baseline != null && !baseline.ready) return added;
+        // a folder the baseline could not list may hold old photos: none of them is new
+        Snapshot now = scanNow(dcimRoot, baseline != null ? baseline.skippedDirs : null);
         for (int i = 0; i < now.keys.length; i++) {
             long k = now.keys[i];
             int dirNo = (int) (k / 10000L);
@@ -363,7 +519,7 @@ public final class DcimScanner {
                     -1, -1, null, false, "SHOT INTERRUPTED - CHECK LAST FRAME");
         }
         List<DcfNumber> rawCandidates;
-        if (preShotBaseline != null) {
+        if (preShotBaseline != null && preShotBaseline.ready) {
             rawCandidates = findNewPhotosAfter(dcimRoot, preShotBaseline);
         } else if (afterDir >= 100 && afterFile >= 0) {
             rawCandidates = findPhotosNewerThan(dcimRoot, afterDir, afterFile);
@@ -560,14 +716,19 @@ public final class DcimScanner {
      * photos, the highest-numbered photo and up to two names that do not count. Read-only.
      */
     public static String describe(File dcimRoot) {
-        String[] dirs = dcimRoot != null ? dcimRoot.list() : null;
+        if (dcimRoot == null || !dcimRoot.isDirectory()) return "no DCIM folder";
+        String[] dirs = dcimRoot.list();
         if (dirs == null) return "DCIM cannot be listed";
         Arrays.sort(dirs);
         StringBuilder sb = new StringBuilder("DCIM has " + dirs.length + " entries");
         for (int i = Math.max(0, dirs.length - 6); i < dirs.length; i++) {
-            String[] names = new File(dcimRoot, dirs[i]).list();
+            File sub = new File(dcimRoot, dirs[i]);
+            String[] names = sub.list();
             sb.append("; ").append(dirs[i]);
-            if (names == null) continue;
+            if (names == null) {
+                if (sub.isDirectory()) sb.append(": cannot be listed");
+                continue;
+            }
             Arrays.sort(names);
             int photos = 0;
             int highest = -1;
@@ -590,6 +751,31 @@ public final class DcimScanner {
             if (last != null) sb.append(", last ").append(last);
             if (otherCount > 0) sb.append(", not photos:").append(others);
         }
+        return sb.toString();
+    }
+
+    /**
+     * Sony #11: one log line for a card that is not ready for the photo list, so a new log tells which rule
+     * held the shutter: whether the card root can be listed (and how many entries), whether MFILM and DCIM
+     * exist, what DCIM holds, and every DCF folder that cannot be listed. Read-only.
+     */
+    public static String describeCard(File dcimRoot) {
+        if (dcimRoot == null) return "no DCIM path";
+        File root = dcimRoot.getParentFile();
+        String[] top = root != null ? root.list() : null;
+        StringBuilder sb = new StringBuilder("card root ");
+        sb.append(top == null ? "cannot be listed" : "has " + top.length + " entries");
+        sb.append(", MFILM ").append(root != null && new File(root, "MFILM").isDirectory() ? "exists" : "missing");
+        sb.append(", DCIM ");
+        if (!dcimRoot.isDirectory()) {
+            sb.append(dcimRoot.exists() ? "is not a folder" : "missing");
+            return sb.toString();
+        }
+        sb.append("exists (").append(describe(dcimRoot)).append(")");
+        String[] bad = unreadableDcfDirs(dcimRoot);
+        sb.append(", DCF folders that cannot be listed: ");
+        if (bad.length == 0) sb.append("none");
+        for (int i = 0; i < bad.length; i++) sb.append(i == 0 ? "" : " ").append(bad[i]);
         return sb.toString();
     }
 

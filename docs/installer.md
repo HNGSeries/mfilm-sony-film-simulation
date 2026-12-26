@@ -51,4 +51,39 @@ Or press **"Choose APK…"**. The line under the title says which version it wil
 - Mac: quit Photos and Image Capture first.
 - If the install doesn't finish: unplug, plug back in, press **"Try again"**. Still stuck? Press **"Copy log"** and send it to us.
 
+## Mac: "Access denied" / "the Mac won't let the installer use it"
+
+The log says `[Errno 13] Access denied (insufficient permissions)`: the Mac sees the camera, but another
+program has it open, and macOS only lets a normal program take a camera away from another one with Apple's
+permission. The installer keeps stopping macOS's own camera service (`ptpcamerad`) while it works, so if this
+stays for more than a few seconds it is most likely another app. Try these in order:
+
+1. On the camera: USB Connection **MTP** (Mass Storage does not work on a Mac).
+2. Quit Photos, Image Capture, Preview, Lightroom, Capture One, Android File Transfer, OpenMTP and any other
+   camera or phone app. In Image Capture, pick the camera and set "Connecting this camera opens" to
+   **No application**.
+3. Unplug the camera, close the installer, open the installer, plug the camera in.
+4. Apple chip Macs: if the Mac asks "Allow accessory to connect?", press **Allow**.
+5. Still "Access denied": run it once with administrator rights.
+
+   **Read this first.** `sudo` runs the installer with full administrator (root) rights over the whole Mac,
+   not only USB, until you close it. Only do this with the copy you just unzipped from the zip you downloaded
+   from the official releases page,
+   [github.com/HNGSeries/mfilm-sony-film-simulation/releases](https://github.com/HNGSeries/mfilm-sony-film-simulation/releases).
+   Never with a file someone sent you or got from anywhere else.
+
+   1. Open Terminal (Applications › Utilities › Terminal).
+   2. Type `cd ` (with a space after it), drag the folder that holds `M-Film Sony Installer.app` into the
+      Terminal window, and press Return.
+   3. Type this and press Return:
+
+      ```
+      sudo "./M-Film Sony Installer.app/Contents/MacOS/M-Film Sony Installer"
+      ```
+
+   4. Type your Mac password (nothing shows while you type) and press Return. The same window opens.
+
+   The camera may disconnect and connect again by itself once: that is normal, don't unplug it. Close the
+   window when it says **"Done!"**; the administrator rights end with it.
+
 Under the hood it uses Sony-PMCA-RE by ma1co (MIT), the same tool as `pmca-console`.
