@@ -347,9 +347,6 @@ def _access_denied(e):
     return False
 
 
-_stopped = {}  # how often pkill stopped each macOS camera service this run
-
-
 def _milestone(n):
     """True for 1, 2, 5, 10, 20, 50, 100, ..."""
     while n >= 10 and n % 10 == 0:
@@ -357,36 +354,63 @@ def _milestone(n):
     return n in (1, 2, 5)
 
 
-def _free_camera_on_mac():
-    """macOS's photo import service (ptpcamerad) grabs MTP cameras; launchd can start it again at any time."""
-    if sys.platform != 'darwin':
-        return
-    for name in ('ptpcamerad', 'PTPCamera'):
-        key = 'free-' + name
-        try:
-            # pkill exit 0: it signalled at least one process. Exit 1: none matched, but also when kill() was
-            # refused (EPERM), which only shows on stderr. Anything else: pkill itself failed.
-            p = subprocess.run(['pkill', '-x', name], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                               text=True, timeout=5)
-            lines = (p.stderr or '').strip().splitlines()
-            err = lines[0].strip() if lines else ''
-            if p.returncode == 0:
-                # the count is in the line, so a service that launchd keeps starting again shows up in the log
-                # (at the 1st, 2nd, 5th, 10th, 20th... stop) instead of looking like one stop
-                n = _stopped[name] = _stopped.get(name, 0) + 1
-                if _milestone(n):
-                    print('macOS camera service: stopped %s (it can hold the camera), %d time%s this run'
-                          % (name, n, '' if n == 1 else 's'))
-                _noted.pop(key, None)
-                continue
-            if p.returncode == 1:
-                text = err and 'could not stop %s: %s' % (name, err)
-            else:
-                text = 'could not stop %s (pkill exit %s%s)' % (name, p.returncode, ': ' + err if err else '')
-        except Exception as e:
-            text = 'could not stop %s: %s' % (name, _describe(e))
-        # a failure is logged when its text changes (the scan repeats every 2 s)
-        _note(key, text and 'macOS camera service: %s' % text)
+class _MacCameraGuard(object):
+    """Keeps macOS's camera services off the camera while the installer works (issues #16, #17).
+
+    ptpcamerad (Photos and Image Capture's import service) opens every MTP camera, and then nothing else can.
+    launchd starts it again within about 0.1 s of being stopped, and System Integrity Protection does not let
+    launchctl turn it off, so stopping it once before a scan is not enough: the new one has the camera back
+    before the scan gets there. This stops it over and over, every PERIOD seconds, from the first scan until the
+    install ends; the camera reconnects in the middle, when it switches to app install mode. Nothing is changed
+    on the Mac: the service is back as soon as this stops."""
+    NAMES = ('ptpcamerad', 'PTPCamera', 'mscamerad-xpc')
+    PERIOD = .05
+
+    def __init__(self):
+        self.stopped = 0
+        self._end = threading.Event()
+        self._thread = None
+
+    def __enter__(self):
+        if sys.platform == 'darwin':
+            self._thread = threading.Thread(target=self._loop, daemon=True)
+            self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._end.set()
+        if self._thread:
+            self._thread.join(6)
+            print('macOS camera service: stopped %d time%s in all' % (self.stopped, '' if self.stopped == 1 else 's'))
+
+    def _loop(self):
+        while not self._end.is_set():
+            text = None
+            try:
+                text = self.sweep()
+            except Exception as e:
+                text = 'could not stop it: %s' % _describe(e)
+            _note('guard', text and 'macOS camera service: %s' % text)  # logged when the text changes
+            self._end.wait(1 if text else self.PERIOD)
+
+    def sweep(self):
+        """Stop whichever of NAMES runs now. Returns what went wrong, or None."""
+        # KILL, not TERM: a service that tidies up first keeps the camera for longer.
+        # pkill exit 0: it signalled at least one process. Exit 1: none matched, but also when kill() was refused
+        # (EPERM), which only shows on stderr. Anything else: pkill itself failed.
+        p = subprocess.run(['/usr/bin/pkill', '-KILL', '-x', '|'.join(self.NAMES)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.PIPE, text=True, timeout=5)
+        lines = (p.stderr or '').strip().splitlines()
+        err = lines[0].strip() if lines else ''
+        if p.returncode == 0:
+            self.stopped += 1
+            if _milestone(self.stopped):
+                print('macOS camera service: stopped (it can hold the camera), %d time%s this run'
+                      % (self.stopped, '' if self.stopped == 1 else 's'))
+            return None
+        if p.returncode == 1:
+            return ('could not stop it: %s' % err) if err else None
+        return 'could not stop it (pkill exit %s%s)' % (p.returncode, ': ' + err if err else '')
 
 
 _detach_patched = False
@@ -444,7 +468,6 @@ def _driver():
 
 
 def _scan(driver):
-    _free_camera_on_mac()
     return list(listDevices(driver, True))
 
 
@@ -471,7 +494,8 @@ def run(apk, stop, allow_other=None):
     CAMERAS. None (command line) means install anyway."""
     print('Installing %s (%s, versionCode %s) from %s' % (apk.label, apk.package, apk.code, apk.source))
     _mac_info()
-    with _driver() as driver:
+    with _MacCameraGuard(), _driver() as driver:
+        denied_since = None  # the camera is there but macOS has had it since then
         while not stop.is_set():
             denied = False
             try:
@@ -481,8 +505,16 @@ def run(apk, stop, allow_other=None):
                 _note('scan', 'Scan error: %s' % _describe(e))
                 denied = sys.platform == 'darwin' and _access_denied(e)  # the 'busy' text is about the Mac
                 devices = []
+            if denied:
+                # the guard is winning it back: try again at once, and ask for help only if that takes long
+                denied_since = denied_since or time.monotonic()
+                if time.monotonic() - denied_since > 8:
+                    _say('busy')
+                stop.wait(.1)
+                continue
+            denied_since = None
             if not devices:
-                _say('busy' if denied else 'none')
+                _say('none')
                 stop.wait(2)
                 continue
             if len(devices) > 1:
@@ -644,6 +676,37 @@ def selftest(report_path):
             raise Exception('false Access denied')
         return 'Access denied seen through PMCA-RE\'s empty exception'
     step('USB error reporting', errors)
+
+    def guard():
+        # stops the real services for a moment (nothing else uses them on a test machine)
+        if sys.platform != 'darwin':
+            return 'not a Mac, nothing to do'
+        # a stand-in with a service's name must be gone at once, and so must the one started after it
+        import shutil
+        import tempfile
+        if not os.environ.get('CI'):
+            return 'skipped, needs a compiler'
+        folder = tempfile.mkdtemp()
+        try:
+            fake = os.path.join(folder, 'PTPCamera')
+            with open(fake + '.c', 'w') as f:
+                f.write('#include <unistd.h>\nint main(void) { sleep(30); return 0; }\n')
+            subprocess.run(['/usr/bin/cc', '-o', fake, fake + '.c'], check=True, capture_output=True, timeout=60)
+            alone = subprocess.Popen([fake])
+            try:
+                alone.wait(timeout=1)
+                raise Exception('the stand-in ended by itself with %s' % alone.returncode)
+            except subprocess.TimeoutExpired:
+                pass
+            with _MacCameraGuard() as g:
+                for p in (alone, None):
+                    code = (p or subprocess.Popen([fake])).wait(timeout=5)
+                    if code != -9:
+                        raise Exception('the stand-in ended with %s' % code)
+            return 'stopped %d times' % g.stopped
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    step('macOS camera service guard', guard)
 
     def usb():
         with _driver() as d:

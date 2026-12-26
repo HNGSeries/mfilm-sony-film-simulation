@@ -50,7 +50,7 @@
 
 ## Mac: ขึ้น "Access denied" / "the Mac won't let the installer use it"
 
-ใน log มี `[Errno 13] Access denied (insufficient permissions)` แปลว่า Mac เห็นกล้องแล้ว แต่มีโปรแกรมอื่นจับกล้องไว้ และ macOS ไม่ยอมให้โปรแกรมทั่วไปแย่งกล้องมาถ้าไม่มีสิทธิ์จาก Apple ลองตามลำดับ:
+ใน log มี `[Errno 13] Access denied (insufficient permissions)` แปลว่า Mac เห็นกล้องแล้ว แต่มีโปรแกรมอื่นจับกล้องไว้ และ macOS ไม่ยอมให้โปรแกรมทั่วไปแย่งกล้องมาถ้าไม่มีสิทธิ์จาก Apple ตัวติดตั้งคอยหยุดบริการกล้องของ macOS (`ptpcamerad`) ให้เองตลอดที่ทำงาน ถ้าข้อความนี้ค้างเกินไม่กี่วินาที มักเป็นเพราะแอปอื่น ลองตามลำดับ:
 
 1. กล้อง: USB Connection เป็น **MTP** (Mass Storage ใช้กับ Mac ไม่ได้)
 2. ปิด Photos, Image Capture, Preview, Lightroom, Capture One, Android File Transfer, OpenMTP และแอปกล้อง/มือถืออื่นทั้งหมด ใน Image Capture เลือกกล้อง แล้วตั้ง "Connecting this camera opens" เป็น **No application**

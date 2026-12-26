@@ -55,7 +55,8 @@ Or press **"Choose APK…"**. The line under the title says which version it wil
 
 The log says `[Errno 13] Access denied (insufficient permissions)`: the Mac sees the camera, but another
 program has it open, and macOS only lets a normal program take a camera away from another one with Apple's
-permission. Try these in order:
+permission. The installer keeps stopping macOS's own camera service (`ptpcamerad`) while it works, so if this
+stays for more than a few seconds it is most likely another app. Try these in order:
 
 1. On the camera: USB Connection **MTP** (Mass Storage does not work on a Mac).
 2. Quit Photos, Image Capture, Preview, Lightroom, Capture One, Android File Transfer, OpenMTP and any other
