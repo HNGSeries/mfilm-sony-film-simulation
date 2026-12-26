@@ -22,6 +22,9 @@ import app.mfilm.sony.roll.DisplayShape;
 final class DisplayWatch {
     interface Listener {
         void displayAspect(float aspect);
+
+        /** {left, top, right, bottom} of live view in framebuffer pixels, or null when the firmware does not say. */
+        void videoRect(int[] rect);
     }
 
     private static final String DM = "com.sony.scalar.hardware.avio.DisplayManager";
@@ -44,6 +47,10 @@ final class DisplayWatch {
     private String idPanel;
     private String idFinder;
     private int[] aspectCodes;
+    /** getDisplayedVideoRect(): where live view lies on the display (BetterManual places its grid with it). */
+    private Method getVideoRect;
+    private int[] shownRect;
+    private boolean finder;
     private Object manager;
     private boolean listening;
     private boolean unavailable;
@@ -80,6 +87,11 @@ final class DisplayWatch {
                 cls = Class.forName(DM);
                 getActive = cls.getMethod("getActiveDevice");
                 getInfo = cls.getMethod("getDeviceInfo", String.class);
+                try {
+                    getVideoRect = cls.getMethod("getDisplayedVideoRect");
+                } catch (Throwable t) {
+                    log.info("display: no getDisplayedVideoRect: " + t);
+                }
                 idPanel = constant("DEVICE_ID_PANEL");
                 idFinder = constant("DEVICE_ID_FINDER");
                 aspectCodes = new int[ASPECT_FIELDS.length];
@@ -169,6 +181,32 @@ final class DisplayWatch {
         check("key");
     }
 
+    /** Live view has started: only now does the firmware know where it is. */
+    void liveViewStarted() {
+        ui.removeCallbacks(checkTask);
+        ui.post(checkTask);
+    }
+
+    /** True while the app is seen in the electronic viewfinder. */
+    boolean onFinder() {
+        return finder;
+    }
+
+    private int[] videoRect() {
+        if (getVideoRect == null) return null;
+        try {
+            Object r = getVideoRect.invoke(manager);
+            if (r == null) return null;
+            Class<?> k = r.getClass();
+            return new int[] {k.getField("pxLeft").getInt(r), k.getField("pxTop").getInt(r),
+                k.getField("pxRight").getInt(r), k.getField("pxBottom").getInt(r)};
+        } catch (Throwable t) {
+            log.info("WARN display: getDisplayedVideoRect: " + t);
+            getVideoRect = null;     // once is enough
+            return null;
+        }
+    }
+
     private void check(String why) {
         if (manager == null) return;
         String dev;
@@ -204,7 +242,17 @@ final class DisplayWatch {
             }
         }
         lastDev = shortDev;
+        finder = idFinder != null && idFinder.equals(dev);
+        int[] rect = videoRect();
+        boolean moved = !java.util.Arrays.equals(rect, shownRect);
+        if (moved) {
+            shownRect = rect;
+            String r = "display: " + shortDev + " live view rect="
+                    + (rect == null ? "none" : rect[0] + "," + rect[1] + "-" + rect[2] + "," + rect[3]);
+            if (seen.size() < MAX_LINES && seen.add(r)) log.info(r + " (" + why + ")");
+        }
         setAspect(aspect);
+        if (moved) listener.videoRect(rect);
     }
 
     private void setAspect(float aspect) {

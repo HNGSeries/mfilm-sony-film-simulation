@@ -67,16 +67,24 @@ public final class DcimScanner {
          * are unknown, so findNewPhotosAfter never counts a photo in them as new. Empty for every other Snapshot.
          */
         public final String[] skippedDirs;
+        /** True when only the lenient rules passed (bestBaseline). */
+        public final boolean lenient;
 
         Snapshot(long[] sortedUniqueKeys, DcfNumber newest) {
             this(sortedUniqueKeys, newest, true, NONE);
         }
 
         private Snapshot(long[] sortedUniqueKeys, DcfNumber newest, boolean ready, String[] skippedDirs) {
+            this(sortedUniqueKeys, newest, ready, skippedDirs, false);
+        }
+
+        private Snapshot(long[] sortedUniqueKeys, DcfNumber newest, boolean ready, String[] skippedDirs,
+                         boolean lenient) {
             this.keys = sortedUniqueKeys;
             this.newest = newest;
             this.ready = ready;
             this.skippedDirs = skippedDirs;
+            this.lenient = lenient;
         }
 
         public int size() {
@@ -100,7 +108,7 @@ public final class DcimScanner {
             next[ins] = k;
             System.arraycopy(keys, ins, next, ins + 1, keys.length - ins);
             DcfNumber nextNewest = (newest == null || k > newest.packed()) ? new DcfNumber(dirNo, fileNo) : newest;
-            return new Snapshot(next, nextNewest, true, skippedDirs);
+            return new Snapshot(next, nextNewest, true, skippedDirs, lenient);
         }
     }
 
@@ -198,6 +206,40 @@ public final class DcimScanner {
         if (s == null) return Snapshot.NOT_READY;
         if (s.size() == 0 && !mounted) return Snapshot.NOT_READY;
         return s;
+    }
+
+    /**
+     * The baseline to use after waiting waitedMs: the strict one whenever the card passes the strict rules (so a
+     * card that is simply ready at last is never called lenient), the lenient one only when it does not.
+     */
+    public static Snapshot bestBaseline(File dcimRoot, boolean storageMounted, long waitedMs) {
+        Snapshot strict = takeBaseline(dcimRoot, storageMounted, -1L);
+        if (strict.ready || waitedMs < CARD_WAIT_LENIENT_MS) return strict;
+        Snapshot lenient = takeBaseline(dcimRoot, storageMounted, waitedMs);
+        return lenient.ready ? new Snapshot(lenient.keys, lenient.newest, true, lenient.skippedDirs, true) : lenient;
+    }
+
+    /**
+     * A lenient baseline left out a folder a Sony camera makes: the next photos may go there and would not be
+     * counted, so the strict scan has to be tried again soon.
+     */
+    public static boolean leavesOutSonyDir(Snapshot s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.skippedDirs.length; i++) {
+            if (isSonyDir(s.skippedDirs[i])) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether what M-Film keeps on the card (rolls, settings) can be read now: MFILM can be listed, or the card
+     * is mounted, has something on it and has no MFILM yet (a new card). A bare mount point is a card that is
+     * not there yet (Sony #11: "Cannot create directory /mnt/sdcard/MFILM" for the first minute).
+     */
+    public static boolean cardStateReadable(File mfilmDir, boolean storageMounted) {
+        if (mfilmDir == null) return false;
+        if (mfilmDir.isDirectory()) return mfilmDir.list() != null;
+        return storageMounted && cardRootVisible(mfilmDir.getParentFile());
     }
 
     /** DCF folders under DCIM that exist but cannot be listed, sorted (for the log). Read-only. */

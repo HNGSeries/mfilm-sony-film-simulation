@@ -63,8 +63,13 @@ The signing key is a local key created on first build in `%USERPROFILE%\.mfilm-s
 - Screens are 854 units wide and as high as the display's shape asks for (`DisplayShape.layoutHeight`): 480 on a 16:9 LCD
   (NEX, a5000, a6000 class), 640 on a 4:3 one (a7, RX, HX/WX, every EVF), 569 on 3:2. DisplayWatch follows the camera's
   own report (`DisplayManager`), `CameraBody.panelAspect` is used until it speaks. Preview a shape with
-  `mvn -o test -Dtest='RenderTest#render' -Daspect=1.3333` in `tools/ui-preview`. The 4:3 LCD layout has not been seen
-  on a real camera yet; the place of the live view on it (centred, bars above and below) is an assumption.
+  `mvn -o test -Dtest='RenderTest#render' -Daspect=1.3333` in `tools/ui-preview`. The place of the live view
+  comes from the firmware (`DisplayManager.getDisplayedVideoRect`, checked against the picture's shape; the log has
+  `live view:` lines). Without a believable answer it is worked out: at the top of a 4:3 rear LCD, as an a7 II user saw
+  it (#19), centred in a finder (an assumption). The firmware's answer has not been seen from a real camera yet.
+- The card can be mounted seconds after the app opens (#11, a5100). Until it is readable the state is
+  `RollStore.State.provisional`: nothing is saved from it, no roll can be loaded and no picture taken with M-Film; then
+  `MFilmActivity.loadCardStateLate` reads STATE.TXT and resumes the open roll.
 - White level uses the camera tag (15360 on the a5000); LibRaw uses 16383. To be decided with real shots.
 - Bayer handling assumes an RGGB pattern with an even crop origin.
 

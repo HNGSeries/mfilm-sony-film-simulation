@@ -149,6 +149,20 @@ public final class RollTests {
                 public void run() throws Exception { testCardWaitCeiling(sub(tmpRoot, "t23")); }
             });
 
+            run("Sony #11: card not readable at launch: STATE.TXT kept, open roll and favorites loaded when it is",
+                    new TestBody() {
+                public void run() throws Exception { testCardStateLoadedLate(sub(tmpRoot, "t24")); }
+            });
+            run("Sony #11 review: strict baseline first, a left-out Sony folder is looked at again", new TestBody() {
+                public void run() throws Exception { testBestBaseline(sub(tmpRoot, "t25")); }
+            });
+            run("Sony #11: the log on a card that shows up late is kept", new TestBody() {
+                public void run() throws Exception { testLateCardKeepsLog(sub(tmpRoot, "t26")); }
+            });
+            run("Sony #19: live view's place from the firmware, or at the top of a 4:3 LCD", new TestBody() {
+                public void run() { testReportedPicture(); }
+            });
+
             if (args.length >= 1) {
                 final File fixtureDir = new File(args[0]);
                 run("Generate Darkrooms integration fixtures (RAW+JPG and JPEG-only)", new TestBody() {
@@ -1862,5 +1876,135 @@ public final class RollTests {
         check(listFail.contains("DCIM exists (DCIM cannot be listed)")
                 && listFail.endsWith("DCF folders that cannot be listed: none"), "describeCard DCIM list fails: " + listFail);
         check("no DCIM path".equals(DcimScanner.describeCard(null)), "describeCard null");
+    }
+
+    /** Sony #11, a5100: the app opened before the card was there; roll 001 was open on it. */
+    private static void testCardStateLoadedLate(File root) throws Exception {
+        File real = sub(root, "real");
+        File mfilm = sub(real, "MFILM");
+        RollStore before = new RollStore(mfilm);
+        RollStore.State b = before.loadAndRecover();
+        check(!b.provisional, "a readable card is no provisional state");
+        before.startNewRoll(b, "portra400", 36, "2026-12-25 10:00:00");
+        before.recordFrame(b, "DSC03356.ARW", 100, 3356, "f/4.0", false, "2026-12-25 10:01:00");
+        Favorites.toggle(b.favorites, "hp5");
+        b.setPref("hud", 3);
+        b.setPref("flashFire", 0);
+        before.saveState(b);
+        byte[] state = AtomicCardIo.readFile(new File(mfilm, "STATE.TXT"));
+
+        // launch: the mount point is bare
+        File mount = new File(root, "sdcard");
+        check(mount.mkdirs(), "mount point");
+        File at = new File(mount, "MFILM");
+        RollStore store = new RollStore(at);
+        RollStore.State early = store.loadAndRecover(true);
+        check(early.provisional && early.activeRoll == null, "bare mount point: provisional");
+        check(store.loadAndRecover(false).provisional, "not mounted: provisional");
+        boolean refused = false;
+        try {
+            store.saveState(early);
+        } catch (IOException e) {
+            refused = true;
+        }
+        check(refused && !at.exists(), "a provisional state is never written");
+        refused = false;
+        try {
+            store.startNewRoll(early, "gold200", 36, null);
+        } catch (IOException e) {
+            refused = true;
+        }
+        check(refused && !at.exists() && early.activeRoll == null, "no roll is started from it");
+        early.setPref("hud", 1);     // the user changed the viewfinder meanwhile
+
+        // the card is there now
+        check(mount.delete() && real.renameTo(mount), "card mounted");
+        refused = false;
+        try {
+            store.saveState(early);
+        } catch (IOException e) {
+            refused = true;
+        }
+        check(refused && java.util.Arrays.equals(state, AtomicCardIo.readFile(new File(at, "STATE.TXT"))),
+                "STATE.TXT still as it was");
+        RollStore.State late = store.loadAndRecover(true);
+        RollStore.carryOver(early, late);
+        check(!late.provisional && late.activeRoll != null && late.activeRoll.rollNumber == 1
+                && late.activeRoll.shotCount() == 1, "roll 001 is open again with its frame");
+        check(late.favorites.size() == 1 && "hp5".equals(late.favorites.get(0)), "favorites are back");
+        check(late.pref("hud", -1) == 1 && late.pref("flashFire", -1) == 0, "settings: the card's, and the change made meanwhile");
+        store.saveState(late);
+        refused = false;
+        try {
+            store.startNewRoll(late, "gold200", 36, null);
+        } catch (IllegalStateException e) {
+            refused = true;
+        }
+        check(refused, "no second open roll");
+
+        // a new card: something on it, no MFILM yet
+        File fresh = sub(root, "fresh");
+        sub(fresh, "DCIM");
+        check(!new RollStore(new File(fresh, "MFILM")).loadAndRecover(true).provisional, "new card: loaded, nothing on it");
+        check(new RollStore(new File(fresh, "MFILM")).loadAndRecover(false).provisional, "the same while not mounted: waits");
+    }
+
+    private static void testBestBaseline(File root) throws Exception {
+        long limit = DcimScanner.CARD_WAIT_LENIENT_MS;
+        File card = sub(root, "card");
+        File d100 = cardWithOldPhotos(card);
+        File dcim = new File(card, "DCIM");
+        DcimScanner.Snapshot ok = DcimScanner.bestBaseline(dcim, true, limit + 5000L);
+        check(ok.ready && !ok.lenient && ok.size() == 8, "ready at last after 95 s: strict, not called lenient");
+        check(!DcimScanner.bestBaseline(new LockedDcim(dcim, false, "100MSDCF"), true, 0L).ready, "before 90 s: waits");
+
+        DcimScanner.Snapshot sony = DcimScanner.bestBaseline(new LockedDcim(dcim, false, "100MSDCF"), true, limit);
+        check(sony.ready && sony.lenient && DcimScanner.leavesOutSonyDir(sony), "a Sony folder left out: look again");
+        check(sony.withAdded(101, 1).lenient, "still lenient after a frame");
+        sub(dcim, "100CANON");
+        DcimScanner.Snapshot canon = DcimScanner.bestBaseline(new LockedDcim(dcim, false, "100CANON"), true, limit);
+        check(canon.ready && canon.lenient && !DcimScanner.leavesOutSonyDir(canon), "another camera's folder: no need to");
+        check(!DcimScanner.leavesOutSonyDir(null) && !DcimScanner.leavesOutSonyDir(ok), "nothing left out");
+        check(d100.isDirectory(), "read-only");
+    }
+
+    private static void testLateCardKeepsLog(File root) throws Exception {
+        File real = sub(root, "real");
+        File dir = sub(real, "MFILM");
+        AppLogger old = new AppLogger(dir);
+        old.info("yesterday");
+        old.flushAtomic();
+        File mount = new File(root, "sdcard");
+        AppLogger log = new AppLogger(new File(mount, "MFILM"));
+        log.info("launch without a card");
+        check(real.renameTo(mount), "card mounted");
+        log.info("card readable");
+        log.flushAtomic();
+        log.flushAtomic();
+        String text = new String(AtomicCardIo.readFile(new File(new File(mount, "MFILM"), "MFILM.LOG")), "UTF-8");
+        int a = text.indexOf("yesterday"), b = text.indexOf("launch without"), c = text.indexOf("card readable");
+        check(a >= 0 && a < b && b < c && text.indexOf("yesterday", a + 1) < 0, "old lines first, once: " + text);
+    }
+
+    private static void testReportedPicture() {
+        float w = DisplayShape.BASE_W, wide = 16f / 9f, four = 4f / 3f;
+        // a 3:2 picture at the top of a 4:3 LCD: 640 x 427 of 640 x 480
+        float[] p = DisplayShape.reportedPicture(new int[] {0, 0, 640, 427}, four, 1.5f);
+        check(p != null && p[0] == 0f && p[1] == 0f && p[2] == w && Math.abs(p[3] - 569.8f) < 0.5f, "top of a 4:3 LCD");
+        float[] c = DisplayShape.reportedPicture(new int[] {0, 27, 640, 453}, four, 1.5f);
+        check(c != null && Math.abs(c[1] - 36f) < 0.5f, "centred, if that is what the camera says");
+        float[] s = DisplayShape.reportedPicture(new int[] {50, 0, 590, 480}, wide, 1.5f);
+        float[] calc = DisplayShape.picture(wide, 1.5f);
+        check(s != null && Math.abs(s[0] - calc[0]) < 1f && Math.abs(s[2] - calc[2]) < 1f, "3:2 on 16:9 as worked out");
+        // not believed
+        check(DisplayShape.reportedPicture(null, four, 1.5f) == null, "nothing reported");
+        check(DisplayShape.reportedPicture(new int[] {0, 0, 0, 0}, four, 1.5f) == null, "empty");
+        check(DisplayShape.reportedPicture(new int[] {0, 0, 640, 480}, four, 1.5f) == null, "the whole 4:3 display is not 3:2");
+        check(DisplayShape.reportedPicture(new int[] {0, 0, 854, 480}, wide, 1.5f) == null, "off the framebuffer");
+        // no report
+        float[] q = DisplayShape.panelPicture(four, 1.5f);
+        check(q[0] == 0f && q[1] == 0f && q[2] == w && Math.abs(q[3] - w / 1.5f) < 0.1f, "4:3 LCD: at the top");
+        float[] r = DisplayShape.panelPicture(wide, 1.5f);
+        check(r[0] == calc[0] && r[1] == calc[1] && r[2] == calc[2] && r[3] == calc[3], "16:9 LCD: unchanged");
     }
 }

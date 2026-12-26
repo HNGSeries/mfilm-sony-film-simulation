@@ -54,7 +54,7 @@ import app.mfilm.sony.roll.ShotWait;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.2-beta";
+    static final String VERSION = "0.1.3-beta";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long FILE_TIMEOUT_MS = 15000L;
@@ -115,7 +115,19 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private static final long BASELINE_RETRY_MS = 2000L;
     private final Runnable baselineRetryTask = new Runnable() {
         public void run() {
-            if (!paused && dcimBaseline == null) refreshDcimBaselineAsync();
+            if (paused) return;
+            if (dcimBaseline == null || DcimScanner.leavesOutSonyDir(dcimBaseline)) {
+                if (saving || burstSettling) ui.postDelayed(this, BASELINE_RETRY_MS);
+                else refreshDcimBaselineAsync();
+            }
+        }
+    };
+    /** Sony #11: what the card holds (rolls, settings) could not be read at launch; tried again this often. */
+    private static final long CARD_STATE_RETRY_MS = 1000L;
+    private long cardStateSince;
+    private final Runnable cardStateTask = new Runnable() {
+        public void run() {
+            loadCardStateLate();
         }
     };
     /** #293 B4: the last press failed, so the next press first adds any photo the camera wrote late to the baseline. */
@@ -294,7 +306,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         logger.info("ui engine: " + (javaUi ? "java (MFILM/JAVAUI.TXT)" : NativeUi.STATE));
 
         rollStore = new RollStore(mfilmDir);
-        storeState = rollStore.loadAndRecover();
+        storeState = rollStore.loadAndRecover(storageMounted());
+        if (storeState.provisional) {
+            cardStateSince = SystemClock.uptimeMillis();
+            logger.info("WARN card not readable at launch (storage=" + storageState()
+                    + "): rolls and settings are loaded when it is");
+        }
         uiModel.storeState = storeState;
         // the language: Settings > Language, or (Auto) the one the camera is set to
         Locale camLocale = cameraLocale();
@@ -317,6 +334,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             public void displayAspect(float aspect) {
                 fitDisplay(aspect);
             }
+
+            public void videoRect(int[] rect) {
+                shownVideo = rect;
+                placeLiveView();
+            }
         });
         for (int i = 0; i < storeState.recoveryNotes.size(); i++) {
             logger.info("recovery: " + storeState.recoveryNotes.get(i));
@@ -332,6 +354,32 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         uiModel.focusSlot = ExposureModel.defaultSlot(uiModel.expMode, false);
 
         refreshSystemTelemetry();
+        startOnCardState();
+        if (!body.supported() && !"?".equals(body.model)
+                && (startBanner == null || startBannerKind == MFilmOverlayView.BANNER_INFO)) {
+            // still runs: the shooting side uses the same firmware calls on every body; colour may be off
+            startBanner = Lang.f("UNTESTED CAMERA {0}", body.model.toUpperCase(Locale.US));
+            startBannerKind = MFilmOverlayView.BANNER_WARN;
+            startBannerMs = 5000;
+        }
+        if (Settings.on(storeState, Settings.BOOT)) {
+            // the mark plays over the camera opening behind it; the view says when it has finished
+            uiModel.screen = MFilmOverlayView.SCREEN_BOOT;
+            overlay.bootDone = endBootTask;
+            ui.postDelayed(endBootTask, ScenePainter.BOOT_MS + 3000L);   // in case no frame is ever drawn
+        } else {
+            uiModel.screen = bootTarget;
+            showStartBanner();
+        }
+
+        camera = new SonyCameraController(surfaceView, logger, this);
+        logger.info("heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB batt=" + uiModel.batteryPct + "%");
+        logger.flushAtomic();
+        redraw();
+    }
+
+    /** Where the app starts, and the banner it starts with, from what the card holds. */
+    private void startOnCardState() {
         // Settings > Start screen: straight to the viewfinder (or the shelf when no film is loaded), or Home
         boolean startHome = Settings.get(storeState, Settings.START) != 0;
         if (storeState.activeRoll != null) {
@@ -357,27 +405,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 startBannerMs = 8000;
             }
         }
-        if (!body.supported() && !"?".equals(body.model)
-                && (startBanner == null || startBannerKind == MFilmOverlayView.BANNER_INFO)) {
-            // still runs: the shooting side uses the same firmware calls on every body; colour may be off
-            startBanner = Lang.f("UNTESTED CAMERA {0}", body.model.toUpperCase(Locale.US));
-            startBannerKind = MFilmOverlayView.BANNER_WARN;
-            startBannerMs = 5000;
-        }
-        if (Settings.on(storeState, Settings.BOOT)) {
-            // the mark plays over the camera opening behind it; the view says when it has finished
-            uiModel.screen = MFilmOverlayView.SCREEN_BOOT;
-            overlay.bootDone = endBootTask;
-            ui.postDelayed(endBootTask, ScenePainter.BOOT_MS + 3000L);   // in case no frame is ever drawn
-        } else {
-            uiModel.screen = bootTarget;
-            showStartBanner();
-        }
-
-        camera = new SonyCameraController(surfaceView, logger, this);
-        logger.info("heap=" + uiModel.heapText + " card=" + uiModel.cardFreeMb + "MB batt=" + uiModel.batteryPct + "%");
-        logger.flushAtomic();
-        redraw();
     }
 
     /** The language the camera's own menus are set to, as its Android reports it. */
@@ -448,6 +475,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
         }
         refreshSystemTelemetry();
+        if (storeState != null && storeState.provisional) {
+            ui.removeCallbacks(cardStateTask);
+            ui.postDelayed(cardStateTask, CARD_STATE_RETRY_MS);
+        }
 
         boolean pending = interruptedSaving || (storeState != null && storeState.interruptedSaving);
         if (pending && storeState != null && storeState.activeRoll != null) {
@@ -487,6 +518,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         ui.removeCallbacks(clearShelfNoteTask);
         uiModel.shelfNote = null;
         ui.removeCallbacks(baselineRetryTask);   // onResume takes a fresh baseline
+        ui.removeCallbacks(cardStateTask);       // onResume starts it again
         cardWaitSince = -1L;
         ui.removeCallbacks(endBootTask);
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
@@ -548,6 +580,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         ui.removeCallbacks(loadDoneTask);
         ui.removeCallbacks(clearShelfNoteTask);
         ui.removeCallbacks(baselineRetryTask);
+        ui.removeCallbacks(cardStateTask);
         if (dark != null) dark.onPause();
         if (sounds != null) sounds.release();
         if (panel != null) panel.on();
@@ -588,20 +621,23 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private void scanBaseline(File dir) {
         long since = cardWaitSince;
         long waited = lenientCard ? Long.MAX_VALUE : (since >= 0 ? SystemClock.uptimeMillis() - since : -1L);
-        applyBaselineScan(dir, DcimScanner.takeBaseline(dir, storageMounted(), waited), waited);
+        applyBaselineScan(dir, DcimScanner.bestBaseline(dir, storageMounted(), waited), waited);
     }
 
     private void applyBaselineScan(File dir, DcimScanner.Snapshot snap, long waitedMs) {
         boolean lenient = waitedMs >= DcimScanner.CARD_WAIT_LENIENT_MS;
         if (snap.ready) {
             dcimBaseline = snap;
+            ui.removeCallbacks(baselineRetryTask);
+            // a Sony folder was left out: the next photos may go there, so look again until it can be listed
+            if (DcimScanner.leavesOutSonyDir(snap)) ui.postDelayed(baselineRetryTask, BASELINE_RETRY_MS);
             long since = cardWaitSince;
             if (since >= 0) {
                 cardWaitSince = -1L;
                 String photos = snap.size() + " photos, newest "
                         + (snap.newest != null ? snap.newest.dirNo + "/" + snap.newest.fileNo : "none");
                 long ms = SystemClock.uptimeMillis() - since;
-                if (lenient) {
+                if (snap.lenient) {
                     lenientCard = true;
                     logger.info("WARN card taken as readable by the lenient rules after " + ms + " ms: " + photos
                             + " (storage=" + storageState() + ", folders left out: "
@@ -626,6 +662,61 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
         ui.removeCallbacks(baselineRetryTask);
         ui.postDelayed(baselineRetryTask, BASELINE_RETRY_MS);
+    }
+
+    /**
+     * UI thread. Sony #11 (a5100): the card could not be read when the app opened, so the open roll, the
+     * favorites and the settings were not loaded, and a new roll was started while the old one stayed open on
+     * the card. They are loaded here as soon as the card can be read. Until then nothing is written to STATE.TXT.
+     */
+    private void loadCardStateLate() {
+        ui.removeCallbacks(cardStateTask);
+        if (paused || storeState == null || !storeState.provisional) return;
+        RollStore.State st = rollStore.loadAndRecover(storageMounted());
+        if (st.provisional) {
+            ui.postDelayed(cardStateTask, CARD_STATE_RETRY_MS);
+            return;
+        }
+        RollStore.carryOver(storeState, st);
+        storeState = st;
+        uiModel.storeState = st;
+        logger.info("card readable " + (SystemClock.uptimeMillis() - cardStateSince) + " ms after launch: "
+                + (st.activeRoll != null ? "open roll " + st.activeRoll.rollId() + " (" + st.activeRoll.shotCount()
+                + "/" + st.activeRoll.exposures + ")" : "no open roll") + ", " + st.favorites.size() + " favorites");
+        for (int i = 0; i < st.recoveryNotes.size(); i++) {
+            logger.info("recovery: " + st.recoveryNotes.get(i));
+        }
+        overlay.applyLanguage();
+        resetShelfSelection();
+        refreshSystemTelemetry();
+        applyCardStateToCamera();
+        startOnCardState();
+        // the shelf that stands in for a roll that was not known yet gives way to it, as at a normal start
+        if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
+            // endBoot() goes to bootTarget and shows the banner
+        } else {
+            if (hasRoll() && uiModel.screen == MFilmOverlayView.SCREEN_SHELF
+                    && bootTarget == MFilmOverlayView.SCREEN_SHOOTING) goShooting();
+            else if (uiModel.screen == MFilmOverlayView.SCREEN_HOME) uiModel.homeCursor = 0;
+            else if (uiModel.screen == MFilmOverlayView.SCREEN_DARK) dark.open();
+            showStartBanner();
+        }
+        if (interruptedSaving && hasRoll()) startReconcile();
+        else if (st.interruptedSaving) {
+            interruptedSaving = false;
+            clearShotPendingQuiet();
+        }
+        saveStateSoon();
+        logger.flushAtomic();
+        redraw();
+    }
+
+    /** True (and says so) while the card has not been read since launch: no roll can be started or shot yet. */
+    private boolean waitingForCard() {
+        if (storeState == null || !storeState.provisional) return false;
+        showBanner(Lang.t("PREPARING CARD - TRY AGAIN"), MFilmOverlayView.BANNER_INFO, 2000);
+        if (uiModel.screen == MFilmOverlayView.SCREEN_SHELF) shelfNote(Lang.t("PREPARING CARD - TRY AGAIN"), true);
+        return true;
     }
 
     private static String join(String[] parts) {
@@ -674,7 +765,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 DcimScanner.Snapshot snap = DcimScanner.Snapshot.EMPTY;
                 boolean timedOut = false;
                 while (!paused && gen == burstSettleGen) {
-                    snap = DcimScanner.takeBaseline(dir, true, lenientCard ? Long.MAX_VALUE : -1L);
+                    snap = DcimScanner.bestBaseline(dir, true, lenientCard ? Long.MAX_VALUE : -1L);
                     long sig = DcimScanner.settleSignature(dir, snap, exts);   // a growing file counts as a change
                     long now = SystemClock.uptimeMillis();
                     if (watch.update(sig, now)) {
@@ -872,7 +963,14 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (uiModel.driveNotSingle) {
             logger.info("WARN camera drive mode is " + drive + ", not single: one press can make several photos");
         }
-        if (!demoMode && camera != null && camera.canControlExposure()) {
+        applyCardStateToCamera();
+        redraw();
+    }
+
+    /** The exposure, flash and AF area remembered on the card go into the camera. */
+    private void applyCardStateToCamera() {
+        if (camera == null || (!uiModel.demoMode && !camera.isOpen())) return;   // onCameraReady does it
+        if (!uiModel.demoMode && camera.canControlExposure()) {
             int iso = storeState.iso;
             int filmIso = lockedFilmIso();
             if (filmIso > 0) iso = filmIso;      // Settings > Film ISO: Locked
@@ -881,7 +979,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         applyFlash();
         applyAfSetting();
         syncExposure(false);
-        redraw();
     }
 
     public void onCameraError(String message) {
@@ -923,6 +1020,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     public void onPreviewRestarted() {
         // File recording does NOT depend on preview restart (verified in probe 0.2.2/0.2.5).
         if (saving) shotEvent("live view back");
+        if (displayWatch != null) displayWatch.liveViewStarted();
         redraw();
     }
 
@@ -1362,6 +1460,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             shelfNote(Lang.t("Pick a film on another shelf first"), true);
             return;
         }
+        if (waitingForCard()) return;
         int cur = Math.max(0, Math.min(uiModel.filmCursor, films.size() - 1));
         FilmCatalog.Film film = films.get(cur);
         int res = Favorites.toggle(storeState.favorites, film.key);
@@ -1396,6 +1495,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
      */
     private void beginLoad() {
         if (uiModel.loading) return;
+        if (waitingForCard()) return;
         refreshSystemTelemetry();
         if (uiModel.cardFreeMb >= 0 && uiModel.cardFreeMb < MIN_CARD_FREE_MB) {
             showBanner(Lang.t("CARD LOW (<100 MB): CANNOT START ROLL"), MFilmOverlayView.BANNER_WARN, 3000);
@@ -1836,13 +1936,44 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
      */
     private void fitDisplay(float aspect) {
         overlay.setDisplayAspect(aspect);
-        float[] p = DisplayShape.picture(aspect, body.jpegOnlyBody() ? 4f / 3f : 3f / 2f);
+        shownAspect = aspect;
+        placeLiveView();
+        dark.displayChanged();
+    }
+
+    private float shownAspect;
+    /** {left, top, right, bottom} of live view in the 640x480 framebuffer as the firmware reports it, or null. */
+    private int[] shownVideo;
+
+    /**
+     * Where live view's picture lies under the grid and the AF point: where the firmware says it is, else the
+     * place worked out from the display's shape. Sony #19: on an a7 II's 4:3 LCD the picture is at the top with
+     * one bar below it, not in the middle.
+     */
+    private void placeLiveView() {
+        float img = body.jpegOnlyBody() ? 4f / 3f : 3f / 2f;
+        float[] p = DisplayShape.reportedPicture(shownVideo, shownAspect, img);
+        boolean reported = p != null;
+        if (!reported) {
+            p = displayWatch != null && displayWatch.onFinder()
+                    ? DisplayShape.picture(shownAspect, img) : DisplayShape.panelPicture(shownAspect, img);
+        }
         uiModel.lvL = p[0];
         uiModel.lvT = p[1];
         uiModel.lvR = p[2];
         uiModel.lvB = p[3];
-        dark.displayChanged();
+        String line = "live view: " + (reported ? "from the camera" : "worked out") + " "
+                + Math.round(p[0]) + "," + Math.round(p[1]) + "-" + Math.round(p[2]) + "," + Math.round(p[3]);
+        if (liveViewLines < 12 && !line.equals(lastLiveViewLine)) {
+            liveViewLines++;
+            logger.info(line);
+        }
+        lastLiveViewLine = line;
+        redraw();
     }
+
+    private String lastLiveViewLine;
+    private int liveViewLines;
 
     /**
      * A tap on the screen of the a5100 or a6500 while shooting: with AF point = Movable (a tap also turns it
@@ -2065,6 +2196,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     private void handleShutterFullDown() {
+        if (!hasRoll() && waitingForCard()) return;
         if (!bringToShooting()) return;
         if (saving) return;
         if (burstSettling) {
@@ -2605,7 +2737,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     // ------------------------------------------------------------ Helpers
 
     private void saveStateQuiet(String op) {
-        if (storeState == null) return;
+        if (storeState == null || storeState.provisional) return;   // never over a STATE.TXT that was not read
         try {
             rollStore.saveState(storeState);
         } catch (IOException e) {
