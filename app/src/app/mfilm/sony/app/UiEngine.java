@@ -17,10 +17,16 @@ final class UiEngine {
     static final byte[] PROBE_BYTES = {0x11, 0x22, 0x33, (byte) 0xFF};
     /** The test oval: black at OVAL_ALPHA over an opaque white 1x1 picture, covering it whole. */
     static final int OVAL_ALPHA = 128;
-    /** What the oval leaves, read back with Bitmap.getPixel: (128 << 24) + white * 128 / 256, as mf_ui.c does. */
+    /**
+     * What the oval leaves, read back with Bitmap.getPixel: (128 << 24) + white * 128 / 256, as mf_ui.c does.
+     * tools/native_ui_check.sh draws it with the real mfu_oval (tools/uicheck/oval_check.c) and fails when this
+     * value, OVAL_ALPHA or OVAL_SLACK no longer match it. Keep them on one line each: the script reads them.
+     */
     static final int OVAL_WANT = 0xFF7F7F7F;
     /** Slack a channel for the oval's read-back. */
     static final int OVAL_SLACK = 2;
+    /** ovalRc when the oval was not drawn (the probe failed first). */
+    static final int OVAL_NOT_RUN = -100;
 
     /** Who draws, and the "ui engine: ..." log line's text. */
     static final class Choice {
@@ -44,9 +50,10 @@ final class UiEngine {
      * @param probeError why the probe could not be run, or null
      * @param ovalRc     NativeUi.oval's return code on the test picture (0 = drawn)
      * @param ovalPixel  the test picture's pixel after the oval, from getPixel
+     * @param ovalError  what the oval or its test picture threw, or null
      */
     static Choice choose(boolean javaUiFile, boolean libOk, String libState, byte[] probe, String probeError,
-                         int ovalRc, int ovalPixel) {
+                         int ovalRc, int ovalPixel, String ovalError) {
         if (javaUiFile) return new Choice(false, "java (MFILM/JAVAUI.TXT)");
         if (!libOk) return new Choice(false, libState);
         if (probeError != null) return new Choice(false, "java (pixel order not read: " + probeError + "; " + libState + ")");
@@ -54,6 +61,7 @@ final class UiEngine {
             return new Choice(false, "java (pixel order " + hex(probe) + ", C wants " + hex(PROBE_BYTES) + "; "
                     + libState + ")");
         }
+        if (ovalError != null) return new Choice(false, "java (C test oval threw: " + ovalError + "; " + libState + ")");
         if (ovalRc != 0) return new Choice(false, "java (C test oval failed: " + ovalRc + "; " + libState + ")");
         if (!ovalOk(ovalPixel)) {
             return new Choice(false, "java (C test pixel " + argb(ovalPixel) + ", want " + argb(OVAL_WANT) + "; "

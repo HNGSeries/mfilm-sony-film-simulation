@@ -38,11 +38,10 @@ final class NativeUi {
      * the order of a pixel's bytes and a C oval on a 1x1 test picture. UI thread, once at launch.
      */
     static UiEngine.Choice pick(boolean javaUiFile) {
-        if (javaUiFile || !OK) return UiEngine.choose(javaUiFile, OK, STATE, null, null, 0, 0);
+        if (javaUiFile || !OK) return UiEngine.choose(javaUiFile, OK, STATE, null, null, 0, 0, null);
         byte[] probe = null;
         String probeError = null;
-        int ovalRc = -100, ovalPixel = 0;
-        Bitmap p = null, o = null;
+        Bitmap p = null;
         try {
             p = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
             p.setPixel(0, 0, UiEngine.PROBE);
@@ -50,19 +49,28 @@ final class NativeUi {
             p.copyPixelsToBuffer(buf);
             probe = new byte[Math.min(4, buf.capacity())];
             System.arraycopy(buf.array(), 0, probe, 0, probe.length);
-            if (UiEngine.orderOk(probe)) {
-                o = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-                o.eraseColor(0xFFFFFFFF);
-                ovalRc = oval(o, -1f, -1f, 2f, 2f, UiEngine.OVAL_ALPHA);
-                ovalPixel = o.getPixel(0, 0);
-            }
         } catch (Throwable e) {
             probeError = String.valueOf(e);
         } finally {
             if (p != null) p.recycle();
-            if (o != null) o.recycle();
         }
-        return UiEngine.choose(false, true, STATE, probe, probeError, ovalRc, ovalPixel);
+        // the oval on its own, so that its failure is logged as the oval's and not as the probe's
+        int ovalRc = UiEngine.OVAL_NOT_RUN, ovalPixel = 0;
+        String ovalError = null;
+        if (probeError == null && UiEngine.orderOk(probe)) {
+            Bitmap o = null;
+            try {
+                o = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+                o.eraseColor(0xFFFFFFFF);
+                ovalRc = oval(o, -1f, -1f, 2f, 2f, UiEngine.OVAL_ALPHA);
+                ovalPixel = o.getPixel(0, 0);
+            } catch (Throwable e) {
+                ovalError = String.valueOf(e);
+            } finally {
+                if (o != null) o.recycle();
+            }
+        }
+        return UiEngine.choose(false, true, STATE, probe, probeError, ovalRc, ovalPixel, ovalError);
     }
 
     static native String hello();

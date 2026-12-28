@@ -56,7 +56,7 @@ public final class UiEngineTests {
         UiEngine.Choice pick() {
             byte[] probe = bytes(word(UiEngine.PROBE));
             int oval = UiEngine.orderOk(probe) ? argb(ovalOverWhite(word(0xFFFFFFFF), UiEngine.OVAL_ALPHA)) : 0;
-            return UiEngine.choose(false, true, LIB, probe, null, 0, oval);
+            return UiEngine.choose(false, true, LIB, probe, null, 0, oval, null);
         }
     }
 
@@ -67,7 +67,10 @@ public final class UiEngineTests {
         return ((((p & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((p >>> 8) & 0xff00ff) * k) & 0xff00ff00);
     }
 
-    /** mf_ui.c's mfu_oval on a pixel it covers whole: d = (a << 24) + mul256(d, 256 - a). */
+    /**
+     * mf_ui.c's mfu_oval on a pixel it covers whole: d = (a << 24) + mul256(d, 256 - a). A port, to model the
+     * other byte orders; tools/uicheck/oval_check.c checks OVAL_WANT against the real mfu_oval.
+     */
     static int ovalOverWhite(int d, int alpha) {
         return (alpha << 24) + mul256(d, 256 - alpha);
     }
@@ -80,9 +83,9 @@ public final class UiEngineTests {
                 "PROBE_BYTES is Android's order");
 
         // the card file and the library come first, with the log lines they always had
-        UiEngine.Choice c = UiEngine.choose(true, true, LIB, null, null, 0, 0);
+        UiEngine.Choice c = UiEngine.choose(true, true, LIB, null, null, 0, 0, null);
         check(!c.c && "java (MFILM/JAVAUI.TXT)".equals(c.log), "JAVAUI.TXT keeps Java, same log: " + c.log);
-        c = UiEngine.choose(false, false, "not loaded: java.lang.UnsatisfiedLinkError: x", null, null, 0, 0);
+        c = UiEngine.choose(false, false, "not loaded: java.lang.UnsatisfiedLinkError: x", null, null, 0, 0, null);
         check(!c.c && c.log.equals("not loaded: java.lang.UnsatisfiedLinkError: x"), "no library: Java, same log");
 
         // a body in Android's order keeps C, as before
@@ -102,17 +105,22 @@ public final class UiEngineTests {
         check(!c.c && c.log.startsWith("java (pixel order 33 22 11 ff"), "B,G,R,A order goes to Java: " + c.log);
 
         // the bytes look right but C still draws wrong: Java
-        c = UiEngine.choose(false, true, LIB, UiEngine.PROBE_BYTES.clone(), null, 0, 0x7FFF7F7F);
+        c = UiEngine.choose(false, true, LIB, UiEngine.PROBE_BYTES.clone(), null, 0, 0x7FFF7F7F, null);
         check(!c.c && c.log.equals("java (C test pixel 0x7fff7f7f, want 0xff7f7f7f; " + LIB + ")"), "bad oval: " + c.log);
-        c = UiEngine.choose(false, true, LIB, UiEngine.PROBE_BYTES.clone(), null, -3, 0);
+        c = UiEngine.choose(false, true, LIB, UiEngine.PROBE_BYTES.clone(), null, -3, 0, null);
         check(!c.c && c.log.startsWith("java (C test oval failed: -3"), "oval error code: " + c.log);
+        // the oval (not the probe) threw: logged as the oval's, not as "pixel order not read"
+        c = UiEngine.choose(false, true, LIB, UiEngine.PROBE_BYTES.clone(), null, UiEngine.OVAL_NOT_RUN, 0,
+                "java.lang.OutOfMemoryError");
+        check(!c.c && c.log.equals("java (C test oval threw: java.lang.OutOfMemoryError; " + LIB + ")"),
+                "oval threw: " + c.log);
 
         // the probe could not be run or read
-        c = UiEngine.choose(false, true, LIB, null, "java.lang.OutOfMemoryError", -100, 0);
+        c = UiEngine.choose(false, true, LIB, null, "java.lang.OutOfMemoryError", -100, 0, null);
         check(!c.c && c.log.startsWith("java (pixel order not read: java.lang.OutOfMemoryError"), "probe error: " + c.log);
-        c = UiEngine.choose(false, true, LIB, null, null, -100, 0);
+        c = UiEngine.choose(false, true, LIB, null, null, -100, 0, null);
         check(!c.c && c.log.startsWith("java (pixel order none"), "no probe bytes: " + c.log);
-        c = UiEngine.choose(false, true, LIB, new byte[]{0x11, 0x22}, null, 0, UiEngine.OVAL_WANT);
+        c = UiEngine.choose(false, true, LIB, new byte[]{0x11, 0x22}, null, 0, UiEngine.OVAL_WANT, null);
         check(!c.c, "two probe bytes are not enough");
         byte[] longer = {0x11, 0x22, 0x33, (byte) 0xFF, 0x55};
         check(UiEngine.orderOk(longer), "extra bytes after the pixel do not matter");
