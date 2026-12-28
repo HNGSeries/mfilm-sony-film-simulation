@@ -38,11 +38,13 @@ new app versions.
 `.github/workflows/installer.yml` builds Windows, Mac Apple Silicon and Mac Intel, runs
 `--selftest` (APK parses, local server starts, USB drivers load, Tk loads; no camera), takes a screenshot of
 the window, and uploads the files to the draft release "M-Film Sony test build" (made by the workflow if it is missing).
-The APK comes from `installer/apk/mfilm-*.apk` if one is committed there (0.1.3, versionCode 112, is; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
+The APK comes from `installer/apk/mfilm-*.apk` if one is committed there (`mfilm-sony-0.1.4-beta.apk`, versionCode 132, is; keep exactly one; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
 else from the release: run it from Actions with an APK name, or empty for the newest `mfilm-<camera>-<version>.apk` there.
 
 For a public release (`v0.1.3` and later): commit the new APK to `installer/apk/`, let this workflow build, then
 put its three installers next to the five `build\mfilm-<camera>-<version>[_BETA].apk` files on the release.
+A Beta goes up by hand as a pre-release, as 0.1.1 and 0.1.2 Beta did: `.github/workflows/publish.yml` makes a normal
+release marked latest, and names the tested cameras' files without `_BETA`, unlike the Beta notes.
 
 By hand:
 
