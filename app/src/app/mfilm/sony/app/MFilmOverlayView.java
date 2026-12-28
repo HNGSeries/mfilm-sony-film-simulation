@@ -686,7 +686,7 @@ final class MFilmOverlayView extends View {
     final RectF spDst = new RectF();
 
     // ---- The shelf's moving part drawn in C (NativeUi), UI thread only
-    /** Set at launch: libmfilmui loaded and MFILM/JAVAUI.TXT is not on the card. */
+    /** Set at launch: libmfilmui loaded, no MFILM/JAVAUI.TXT, and the body's pixels suit C (UiEngine). */
     boolean nativeShelf;
     /** Device rows [bandY0, bandY1) that C draws whole on each shelf frame: the static layer, shadows, canisters,
      *  stars and the film's text. */

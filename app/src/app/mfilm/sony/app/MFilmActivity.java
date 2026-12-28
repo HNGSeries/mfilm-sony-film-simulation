@@ -298,12 +298,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 + " (-1 OPAQUE, -2 TRANSPARENT, -3 TRANSLUCENT, 1 RGBA_8888, 4 RGB_565) cpu: "
                 + CameraBody.cpuFeatures() + " cores=" + Runtime.getRuntime().availableProcessors());
         logger.info("darkroom engine: " + app.mfilm.sony.dark.FilmDeveloper.nativeState());
-        // the shelf's moving part and the dithering in C; MFILM/JAVAUI.TXT on the card keeps them in Java
-        boolean javaUi = new File(mfilmDir, "JAVAUI.TXT").exists();
-        boolean cUi = !javaUi && NativeUi.OK;
-        Dither.nativeOn = cUi;
-        overlay.nativeShelf = cUi;
-        logger.info("ui engine: " + (javaUi ? "java (MFILM/JAVAUI.TXT)" : NativeUi.STATE));
+        // the shelf's moving part and the dithering in C; MFILM/JAVAUI.TXT on the card keeps them in Java, and so
+        // does a body whose pixels are not in the byte order the C code takes (the NEX-5T, #328)
+        UiEngine.Choice engine = NativeUi.pick(new File(mfilmDir, "JAVAUI.TXT").exists());
+        Dither.nativeOn = engine.c;
+        overlay.nativeShelf = engine.c;
+        logger.info("ui engine: " + engine.log);
 
         rollStore = new RollStore(mfilmDir);
         storeState = rollStore.loadAndRecover(storageMounted());
