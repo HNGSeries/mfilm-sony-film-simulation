@@ -15,7 +15,10 @@ import android.graphics.Bitmap;
 final class Dither {
     private static final int[] BAYER = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
-    /** Set at launch when libmfilmui loaded (and MFILM/JAVAUI.TXT is not on the card): the C loops, same pixels. */
+    /**
+     * Set at launch when libmfilmui loaded, MFILM/JAVAUI.TXT is not on the card and the body's pixels suit C
+     * ({@link UiEngine}): the C loops, same pixels.
+     */
     static boolean nativeOn;
 
     private Dither() {
