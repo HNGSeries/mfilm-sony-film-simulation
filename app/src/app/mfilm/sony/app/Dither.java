@@ -16,8 +16,9 @@ final class Dither {
     private static final int[] BAYER = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
     /**
-     * Set at launch when libmfilmui loaded, MFILM/JAVAUI.TXT is not on the card and the body's pixels suit C
-     * ({@link UiEngine}): the C loops, same pixels.
+     * Set at launch when libmfilmui loaded, MFILM/JAVAUI.TXT is not on the card and the body's Bitmap pixels suit
+     * the shelf's C code ({@link UiEngine}): the C loops, same pixels. These loops take Java int[] and do not
+     * depend on the byte order themselves; they follow the shelf's choice only to keep one set-up per body.
      */
     static boolean nativeOn;
 

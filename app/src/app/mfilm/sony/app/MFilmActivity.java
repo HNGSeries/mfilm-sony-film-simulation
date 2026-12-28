@@ -299,7 +299,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 + CameraBody.cpuFeatures() + " cores=" + Runtime.getRuntime().availableProcessors());
         logger.info("darkroom engine: " + app.mfilm.sony.dark.FilmDeveloper.nativeState());
         // the shelf's moving part and the dithering in C; MFILM/JAVAUI.TXT on the card keeps them in Java, and so
-        // does a body whose pixels are not in the byte order the C code takes (the NEX-5T, #328)
+        // does a body whose Bitmap pixels are not in the byte order the shelf's C code takes (the NEX-5T, #328).
+        // The dithering works on Java int[] and would be right on any order: it goes along only to match the
+        // JAVAUI.TXT set-up that is known to work there
         UiEngine.Choice engine = NativeUi.pick(new File(mfilmDir, "JAVAUI.TXT").exists());
         Dither.nativeOn = engine.c;
         overlay.nativeShelf = engine.c;
