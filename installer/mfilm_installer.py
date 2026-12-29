@@ -290,6 +290,8 @@ MSG = {
     'install': 'Installing… Don\'t unplug the camera.',
     'done': 'Done! M-Film is installed. Unplug the camera and find it in MENU › Application List.',
     'fail': 'The install didn\'t finish. Unplug the camera, plug it back in and press "Try again".',
+    'battery': 'The camera\'s battery is too low to install. Unplug the camera, charge the battery (or put in a full '
+               'one), then plug it back in and press "Try again".',
     'busy': 'A camera is connected, but the Mac won\'t let the installer use it (Access denied). Quit Photos, '
             'Image Capture, Preview and any other camera app, check that USB Connection is set to MTP, then unplug '
             'the camera and plug it back in.',
@@ -345,6 +347,11 @@ def _access_denied(e):
             return True
         e = e.__cause__ or e.__context__
     return False
+
+
+def _low_battery(e):
+    """True if the camera refused the install for its battery: 'Communication error 505: ... (Low battery for install)'."""
+    return 'low battery' in str(e).lower()
 
 
 def _milestone(n):
@@ -674,6 +681,10 @@ def selftest(report_path):
                 raise Exception('not recognised: %s' % line)
         if _access_denied(Exception('Communication error 1: x')):
             raise Exception('false Access denied')
+        # an a5000, 2026-12-29: the whole app was sent, then the camera said this
+        if not _low_battery(Exception('Communication error 505: Error completed (Low battery for install)')) \
+                or _low_battery(Exception('Communication error 1: x')):
+            raise Exception('low battery not told apart')
         return 'Access denied seen through PMCA-RE\'s empty exception'
     step('USB error reporting', errors)
 
@@ -819,7 +830,7 @@ def gui():
             apk_label.config(text='Will install %s  (%s)' % (a.label, where), fg=DIM)
 
     def set_status(kind, text, percent):
-        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED, 'busy': RED}.get(kind, AMBER)
+        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED, 'busy': RED, 'battery': RED}.get(kind, AMBER)
         if kind == 'ask':
             anyway.pack(side='left', padx=(0, 8), after=retry)
         else:
@@ -840,9 +851,9 @@ def gui():
                 _log_queue.put(('end', False))
             elif ok:
                 _log_queue.put(('end', True))
-        except Exception:
+        except Exception as e:
             traceback.print_exc()
-            _say('fail', percent=0)
+            _say('battery' if _low_battery(e) else 'fail', percent=0)
             _log_queue.put(('end', False))
 
     def start():
