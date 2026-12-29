@@ -54,7 +54,7 @@ import app.mfilm.sony.roll.ShotWait;
  * writes its prints to MFILM/ROLLnnn/ and nowhere else.
  */
 public class MFilmActivity extends Activity implements SonyCameraController.Listener {
-    static final String VERSION = "0.1.4-beta";
+    static final String VERSION = "0.1.4";
 
     private static final long MIN_CARD_FREE_MB = 100L;
     private static final long FILE_TIMEOUT_MS = 15000L;
@@ -321,10 +321,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         overlay.applyLanguage();
         logger.info("language: " + overlay.langState() + " | camera locale=" + camLocale + " default="
                 + Locale.getDefault() + localeProps());
-        // The full version on bodies already run with this build (CameraBody.TESTED), Beta on the others.
-        // A "-beta" version (build_app.ps1 -Version) is Beta on every body.
+        // The same version on every body: releases are full (no Beta) since 0.1.4. Only a "-beta" version
+        // (build_app.ps1 -Version, test builds) still shows Beta.
         String plain = appVersion.replaceAll("(?i)-beta$", "");
-        String shown = body.tested() && plain.equals(appVersion) ? appVersion : plain + " Beta";
+        String shown = plain.equals(appVersion) ? appVersion : plain + " Beta";
         uiModel.versionText = shown;
         uiModel.dBootLine = "SONY · FULL " + shown.toUpperCase(Locale.US);
         sounds = new SoundBox(this, logger);

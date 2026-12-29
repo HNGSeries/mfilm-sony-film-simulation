@@ -25,8 +25,13 @@ final class CameraBody {
         "NEX-5R", "NEX-5T", "NEX-6",
         "DSC-HX60", "DSC-HX60V", "DSC-HX90", "DSC-HX90V", "DSC-HX400", "DSC-HX400V", "DSC-WX500",
     };
-    /** Bodies this version is released as full (not Beta) for; same list as -Tested in tools/build_app.ps1. */
-    static final String[] TESTED = {"ILCE-5000", "ILCE-6000"};
+    /**
+     * Bodies someone has run M-Film on (team or user reports, any version); only written to the log. Same list as
+     * the True rows of CAMERAS in installer/mfilm_installer.py. Every body gets the same full version.
+     */
+    static final String[] TESTED = {
+        "ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500", "ILCE-7M2", "NEX-5R", "NEX-5T",
+    };
     /** Bodies without RAW: frames are kept from their JPEGs and the darkroom develops those. */
     static final String[] JPEG_ONLY = {
         "DSC-HX60", "DSC-HX60V", "DSC-HX90", "DSC-HX90V", "DSC-HX400", "DSC-HX400V", "DSC-WX500",
@@ -124,7 +129,7 @@ final class CameraBody {
         return DisplayShape.WIDE;
     }
 
-    /** True on the bodies in TESTED: Settings > About shows the version without "Beta". */
+    /** True on the bodies in TESTED (the log's tested= field). */
     boolean tested() {
         String m = model.trim().toUpperCase(Locale.US);
         for (String s : TESTED) {

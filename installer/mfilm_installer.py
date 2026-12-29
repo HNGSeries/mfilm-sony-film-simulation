@@ -200,19 +200,20 @@ def best_apk(apks):
 
 # ---------------------------------------------------------------- cameras
 
-# Bodies M-Film is made for (same list as app/.../CameraBody.SUPPORTED). Tested = run on a real body.
+# Bodies M-Film is made for (same list as app/.../CameraBody.SUPPORTED). Tested = someone has run M-Film on a
+# real one (same list as CameraBody.TESTED); the others only get a "please send us MFILM.LOG" line.
 # The last field is the first app build (versionCode) that knows the body: 110 = 1.0.0 rc1 (the a5100,
 # a6000, a6300 and a6500), 120 = 0.1.0 for every body (the a7, RX, NEX and HX/WX bodies).
 CAMERAS = (
     ('ILCE-5000', 'Sony a5000', True, 0),
     ('ILCE-6000', 'Sony a6000', True, 110),
-    ('ILCE-5100', 'Sony a5100', False, 110),
-    ('ILCE-6300', 'Sony a6300', False, 110),
-    ('ILCE-6500', 'Sony a6500', False, 110),
+    ('ILCE-5100', 'Sony a5100', True, 110),
+    ('ILCE-6300', 'Sony a6300', True, 110),
+    ('ILCE-6500', 'Sony a6500', True, 110),
     ('ILCE-7', 'Sony a7', False, 120),
     ('ILCE-7R', 'Sony a7R', False, 120),
     ('ILCE-7S', 'Sony a7S', False, 120),
-    ('ILCE-7M2', 'Sony a7 II', False, 120),
+    ('ILCE-7M2', 'Sony a7 II', True, 120),
     ('ILCE-7RM2', 'Sony a7R II', False, 120),
     ('ILCE-7SM2', 'Sony a7S II', False, 120),
     ('DSC-RX100M3', 'Sony RX100 III', False, 120),
@@ -221,8 +222,8 @@ CAMERAS = (
     ('DSC-RX10M2', 'Sony RX10 II', False, 120),
     ('DSC-RX10M3', 'Sony RX10 III', False, 120),
     ('DSC-RX1RM2', 'Sony RX1R II', False, 120),
-    ('NEX-5R', 'Sony NEX-5R', False, 120),
-    ('NEX-5T', 'Sony NEX-5T', False, 120),
+    ('NEX-5R', 'Sony NEX-5R', True, 120),
+    ('NEX-5T', 'Sony NEX-5T', True, 120),
     ('NEX-6', 'Sony NEX-6', False, 120),
     ('DSC-HX60', 'Sony HX60', False, 120),
     ('DSC-HX60V', 'Sony HX60V', False, 120),
@@ -656,8 +657,8 @@ def selftest(report_path):
     step('TLS handshake, AES-CBC', handshake('AES128-SHA:@SECLEVEL=0'))
     step('TLS handshake, AES-GCM', handshake('AES128-GCM-SHA256:@SECLEVEL=0'))
 
-    step('camera list', lambda: '%s; ILCE-6000 -> %s; ILCE-7M2 -> %s' % (
-        supported_line(), camera_note('ILCE-6000', apk)[0], camera_note('ILCE-7M2', apk)[0]))
+    step('camera list', lambda: '%s; ILCE-6000 -> %s; DSC-RX100M3 -> %s' % (
+        supported_line(), camera_note('ILCE-6000', apk)[0], camera_note('DSC-RX100M3', apk)[0]))
 
     def errors():
         # issue #16: a libusb Access denied hidden inside PMCA-RE's empty GenericUsbException must still be seen

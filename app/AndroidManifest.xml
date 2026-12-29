@@ -5,7 +5,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.mfilm.sony"
     android:versionCode="132"
-    android:versionName="0.1.4-beta">
+    android:versionName="0.1.4">
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />

@@ -14,9 +14,9 @@
 [![ลองในเบราว์เซอร์](https://img.shields.io/badge/%E0%B8%A5%E0%B8%AD%E0%B8%87%E0%B9%83%E0%B8%99%E0%B9%80%E0%B8%9A%E0%B8%A3%E0%B8%B2%E0%B8%A7%E0%B9%8C%E0%B9%80%E0%B8%8B%E0%B8%AD%E0%B8%A3%E0%B9%8C-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.0 Full](https://img.shields.io/badge/version-0.1.0%20Full-3b352f)](../../releases)
+[![Version 0.1.4](https://img.shields.io/badge/version-0.1.4-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
-[![Cameras](https://img.shields.io/badge/cameras-2%20ready%20%C2%B7%2022%20beta-3b352f)](#กล้องที่รองรับ)
+[![Cameras](https://img.shields.io/badge/cameras-24%20%C2%B7%208%20tried%20on%20a%20real%20one-3b352f)](#กล้องที่รองรับ)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#ฟิล์ม-79-แบบ)
 
 [![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
@@ -33,8 +33,9 @@
 
 ---
 
-> **a5000 และ a6000 พร้อมใช้ รุ่นอื่นๆ เป็น Beta** รุ่น Beta ผ่านการทดสอบบนคอมแล้ว แต่ยังไม่มีใครลองบนกล้องจริง
-> ถ้ามีกล้อง[รุ่นเหล่านี้](#กล้องที่รองรับ) ช่วยลองแล้วเล่าให้ฟังได้ จะได้ออกจาก Beta เร็วขึ้น
+> **ทุกรุ่นในรายการได้เวอร์ชันเดียวกัน ไม่มี Beta แล้ว** มีคนใช้ M-Film บนกล้องจริงแล้วกับ a5000, a5100, a6000, a6300,
+> a6500, a7 II, NEX-5R และ NEX-5T รุ่นอื่นผ่านการทดสอบบนคอมแล้ว แต่ยังไม่มีใครเล่าว่าลองบนกล้องจริง
+> ถ้ามีกล้อง[รุ่นเหล่านี้](#กล้องที่รองรับ) ช่วยลองแล้วเล่าให้ฟังได้
 
 ## กล้องฟิล์ม อยู่ในกล้องของคุณ
 
@@ -96,29 +97,34 @@ M-Film เป็นแอปที่รันบนตัวกล้องเ�
 
 ## กล้องที่รองรับ
 
-✅ **พร้อมใช้** · 🧪 **Beta** ทดสอบบนคอมแล้ว รอคนลองบนกล้องจริง ·
-❌ **ใช้ไม่ได้** กล้องไม่มีระบบแอป
+✅ **มีคนลองแล้ว** มีคนใช้ M-Film บนกล้องรุ่นนี้จริงและเล่าให้เราฟัง · ⏳ **ยังไม่มีคนลอง** ทดสอบบนคอมแล้ว
+รอคนลองบนกล้องจริง · ❌ **ใช้ไม่ได้** กล้องไม่มีระบบแอป
 
-### พร้อมใช้และ Beta
+### รุ่นที่รองรับ
 
-| กล้อง | รุ่น | สถานะ | ไฟล์ |
+ทุกรุ่นได้เวอร์ชันเดียวกัน (ไม่มี Beta แล้ว) ใน issue บอกว่าลองอะไรไปบ้างและใช้เวอร์ชันไหน
+
+| กล้อง | รุ่น | ลองบนกล้องจริงแล้ว? | ไฟล์ |
 |---|---|---|---|
-| Sony a5000 | ILCE-5000 | ✅ พร้อมใช้ | `mfilm-a5000-<เวอร์ชัน>.apk` |
-| Sony a6000 | ILCE-6000 | ✅ พร้อมใช้ | `mfilm-a6000-<เวอร์ชัน>.apk` |
-| Sony a5100 | ILCE-5100 | 🧪 Beta | `mfilm-a5100-<เวอร์ชัน>_BETA.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
-| Sony a6500 | ILCE-6500 | 🧪 Beta | `mfilm-a6500-<เวอร์ชัน>_BETA.apk` |
-| Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
-| Sony a7 II, a7R II, a7S II | ILCE-7M2, 7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
-| Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` (ไม่ใช่ RX100 VA) |
-| Sony RX10 II, III | DSC-RX10M2, M3 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` |
-| Sony RX1R II | DSC-RX1RM2 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` |
-| Sony NEX-5R, NEX-5T, NEX-6 | NEX-5R, 5T, 6 | 🧪 Beta | `mfilm-nex-<เวอร์ชัน>_BETA.apk` |
-| Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | 🧪 Beta | `mfilm-hx-wx-<เวอร์ชัน>_BETA.apk` (JPEG อย่างเดียว) |
+| Sony a5000 | ILCE-5000 | ✅ กล้องทดสอบของเรา, [EOS #305](https://github.com/HNGSeries/mfilm-canon-film-simulation/issues/305) | `mfilm-a5000-<เวอร์ชัน>.apk` |
+| Sony a5100 | ILCE-5100 | ✅ [#11](../../issues/11) | `mfilm-a5100-<เวอร์ชัน>.apk` |
+| Sony a6000 | ILCE-6000 | ✅ [EOS #285](https://github.com/HNGSeries/mfilm-canon-film-simulation/issues/285), [#16](../../issues/16) | `mfilm-a6000-<เวอร์ชัน>.apk` |
+| Sony a6300 | ILCE-6300 | ✅ [EOS #332](https://github.com/HNGSeries/mfilm-canon-film-simulation/issues/332) (บน 0.1.0 ตัวนับค้างที่ 0) | `mfilm-a6300-<เวอร์ชัน>.apk` |
+| Sony a6500 | ILCE-6500 | ✅ [EOS #293](https://github.com/HNGSeries/mfilm-canon-film-simulation/issues/293) | `mfilm-a6500-<เวอร์ชัน>.apk` |
+| Sony a7, a7R, a7S | ILCE-7, 7R, 7S | ⏳ ยังไม่มีคนลอง | `mfilm-a7-<เวอร์ชัน>.apk` |
+| Sony a7 II | ILCE-7M2 | ✅ [#19](../../issues/19) | `mfilm-a7-<เวอร์ชัน>.apk` |
+| Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | ⏳ ยังไม่มีคนลอง | `mfilm-a7-<เวอร์ชัน>.apk` |
+| Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | ⏳ ยังไม่มีคนลอง | `mfilm-rx-<เวอร์ชัน>.apk` (ไม่ใช่ RX100 VA) |
+| Sony RX10 II, III | DSC-RX10M2, M3 | ⏳ ยังไม่มีคนลอง | `mfilm-rx-<เวอร์ชัน>.apk` |
+| Sony RX1R II | DSC-RX1RM2 | ⏳ ยังไม่มีคนลอง | `mfilm-rx-<เวอร์ชัน>.apk` |
+| Sony NEX-5R | NEX-5R | ✅ [EOS #317](https://github.com/HNGSeries/mfilm-canon-film-simulation/issues/317) | `mfilm-nex-<เวอร์ชัน>.apk` |
+| Sony NEX-5T | NEX-5T | ✅ [EOS #328](https://github.com/HNGSeries/mfilm-canon-film-simulation/issues/328), [#21](../../issues/21) (แก้ชั้นวางฟิล์มใน 0.1.4 แล้ว ยังไม่มีคนยืนยัน) | `mfilm-nex-<เวอร์ชัน>.apk` |
+| Sony NEX-6 | NEX-6 | ⏳ ยังไม่มีคนลอง | `mfilm-nex-<เวอร์ชัน>.apk` |
+| Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | ⏳ ยังไม่มีคนลอง | `mfilm-hx-wx-<เวอร์ชัน>.apk` (JPEG อย่างเดียว) |
 
-a5000 คือกล้องที่ใช้พัฒนา M-Film และ a6000 ลองบนกล้องจริงแล้ว รุ่น Beta ทุกรุ่นมีสีและปุ่มของรุ่นนั้นแล้ว
+a5000 คือกล้องที่ใช้พัฒนา M-Film ทุกรุ่นมีสีและปุ่มของรุ่นนั้นแล้ว
 ทุกไฟล์คือแอปเดียวกัน แค่ตั้งชื่อตามรุ่นกล้องให้หยิบง่าย ไฟล์เดียวใช้ได้ทุกเฟิร์มแวร์
-รุ่น HX และ WX ไม่มี RAW ห้องมืดจะล้างจาก JPEG แทน
+รุ่น HX และ WX ไม่มี RAW ห้องมืดจะล้างจาก JPEG แทน ปัญหาที่รู้แล้วของแต่ละรุ่นอยู่ใน[บันทึกการออกรุ่น](docs/release/0.1.4.md)
 
 **ใช้ไม่ได้** ❌ กล้องที่ไม่มี PlayMemories Camera Apps หรือเฟิร์มแวร์ล็อก: a6400, a6600, a7 III, a7R III, a7R IV, a7C,
 a9, a9 II, ZV-1, ZV-E10, RX100 VA, RX10 IV, NEX-7, NEX-5N, RX100 และ RX100 II, RX1 และ RX1R, กล้อง SLT และ A-mount
@@ -126,9 +132,9 @@ QX1 ลงได้ (กด **Install anyway**) แต่ไม่มีจอ�
 
 ข้อมูลรุ่นที่ลงแอปได้: [OpenMemories](https://openmemories.readthedocs.io/devices.html)
 
-### ช่วยทดสอบรุ่น Beta
+### ช่วยลองกล้องให้หน่อย
 
-มีกล้องรุ่น Beta? ลองตาม[คู่มือทดสอบ](docs/group1-test-th.md) (ราว 15 นาที) แล้วส่งไฟล์ `MFILM\MFILM.LOG` จากการ์ดกลับมา
+มีกล้องรุ่น ⏳? ลง M-Film ถ่ายสักสองสามรูปแล้วล้างหนึ่งรูป จากนั้นส่งไฟล์ `MFILM\MFILM.LOG` จากการ์ดกลับมา
 กล้องรุ่นนั้นจะได้ขึ้นเป็น ✅ [เปิด issue](../../issues/new) เล่าว่าอะไรใช้ได้ อะไรยังไม่ได้
 
 ---
@@ -160,7 +166,7 @@ QX1 ลงได้ (กด **Install anyway**) แต่ไม่มีจอ�
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.0.apk
+pmca-console install -f mfilm-a5000-0.1.4.apk
 ```
 
 ### ก่อนถ่าย
@@ -235,7 +241,7 @@ M-Film เป็นแอปกล้อง ลงแบบเดียวกั
 
 ## ไปต่อ
 
-- **มีกล้องรุ่น Beta?** ลองแล้วเล่าให้ฟัง กล้องรุ่นนั้นจะได้เป็น ✅
+- **มีกล้องรุ่นที่ยังไม่มีคนลอง?** ลองแล้วเล่าให้ฟัง กล้องรุ่นนั้นจะได้เป็น ✅
 - **เจอปัญหา?** [เปิด issue](../../issues/new) แล้วแนบ `MFILM\MFILM.LOG` จากการ์ด
 - **build เอง อ่านโค้ด หรือพอร์ตไปกล้อง Sony รุ่นอื่น:** [docs/DEVELOPING.md](docs/DEVELOPING.md)
 - **เว็บไซต์:** [mfilm.app](https://mfilm.app) รวมทุกกล้องที่ M-Film รองรับ
