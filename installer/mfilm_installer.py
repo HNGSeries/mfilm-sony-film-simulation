@@ -206,13 +206,13 @@ def best_apk(apks):
 CAMERAS = (
     ('ILCE-5000', 'Sony a5000', True, 0),
     ('ILCE-6000', 'Sony a6000', True, 110),
-    ('ILCE-5100', 'Sony a5100', False, 110),
+    ('ILCE-5100', 'Sony a5100', True, 110),
     ('ILCE-6300', 'Sony a6300', False, 110),
-    ('ILCE-6500', 'Sony a6500', False, 110),
+    ('ILCE-6500', 'Sony a6500', True, 110),
     ('ILCE-7', 'Sony a7', False, 120),
     ('ILCE-7R', 'Sony a7R', False, 120),
     ('ILCE-7S', 'Sony a7S', False, 120),
-    ('ILCE-7M2', 'Sony a7 II', False, 120),
+    ('ILCE-7M2', 'Sony a7 II', True, 120),
     ('ILCE-7RM2', 'Sony a7R II', False, 120),
     ('ILCE-7SM2', 'Sony a7S II', False, 120),
     ('DSC-RX100M3', 'Sony RX100 III', False, 120),
@@ -221,7 +221,7 @@ CAMERAS = (
     ('DSC-RX10M2', 'Sony RX10 II', False, 120),
     ('DSC-RX10M3', 'Sony RX10 III', False, 120),
     ('DSC-RX1RM2', 'Sony RX1R II', False, 120),
-    ('NEX-5R', 'Sony NEX-5R', False, 120),
+    ('NEX-5R', 'Sony NEX-5R', True, 120),
     ('NEX-5T', 'Sony NEX-5T', False, 120),
     ('NEX-6', 'Sony NEX-6', False, 120),
     ('DSC-HX60', 'Sony HX60', False, 120),
@@ -290,6 +290,8 @@ MSG = {
     'install': 'Installing… Don\'t unplug the camera.',
     'done': 'Done! M-Film is installed. Unplug the camera and find it in MENU › Application List.',
     'fail': 'The install didn\'t finish. Unplug the camera, plug it back in and press "Try again".',
+    'battery': 'The camera\'s battery is too low to install. Unplug the camera, charge the battery (or put in a full '
+               'one), then plug it back in and press "Try again".',
     'busy': 'A camera is connected, but the Mac won\'t let the installer use it (Access denied). Quit Photos, '
             'Image Capture, Preview and any other camera app, check that USB Connection is set to MTP, then unplug '
             'the camera and plug it back in.',
@@ -345,6 +347,11 @@ def _access_denied(e):
             return True
         e = e.__cause__ or e.__context__
     return False
+
+
+def _low_battery(e):
+    """True if the camera refused the install for its battery: 'Communication error 505: ... (Low battery for install)'."""
+    return 'low battery' in str(e).lower()
 
 
 def _milestone(n):
@@ -656,8 +663,8 @@ def selftest(report_path):
     step('TLS handshake, AES-CBC', handshake('AES128-SHA:@SECLEVEL=0'))
     step('TLS handshake, AES-GCM', handshake('AES128-GCM-SHA256:@SECLEVEL=0'))
 
-    step('camera list', lambda: '%s; ILCE-6000 -> %s; ILCE-7M2 -> %s' % (
-        supported_line(), camera_note('ILCE-6000', apk)[0], camera_note('ILCE-7M2', apk)[0]))
+    step('camera list', lambda: '%s; ILCE-6000 -> %s; ILCE-7R -> %s' % (
+        supported_line(), camera_note('ILCE-6000', apk)[0], camera_note('ILCE-7R', apk)[0]))
 
     def errors():
         # issue #16: a libusb Access denied hidden inside PMCA-RE's empty GenericUsbException must still be seen
@@ -674,6 +681,10 @@ def selftest(report_path):
                 raise Exception('not recognised: %s' % line)
         if _access_denied(Exception('Communication error 1: x')):
             raise Exception('false Access denied')
+        # an a5000, 2026-12-29: the whole app was sent, then the camera said this
+        if not _low_battery(Exception('Communication error 505: Error completed (Low battery for install)')) \
+                or _low_battery(Exception('Communication error 1: x')):
+            raise Exception('low battery not told apart')
         return 'Access denied seen through PMCA-RE\'s empty exception'
     step('USB error reporting', errors)
 
@@ -819,7 +830,7 @@ def gui():
             apk_label.config(text='Will install %s  (%s)' % (a.label, where), fg=DIM)
 
     def set_status(kind, text, percent):
-        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED, 'busy': RED}.get(kind, AMBER)
+        color = {'done': GREEN, 'fail': RED, 'noapps': RED, 'old': RED, 'busy': RED, 'battery': RED}.get(kind, AMBER)
         if kind == 'ask':
             anyway.pack(side='left', padx=(0, 8), after=retry)
         else:
@@ -840,9 +851,9 @@ def gui():
                 _log_queue.put(('end', False))
             elif ok:
                 _log_queue.put(('end', True))
-        except Exception:
+        except Exception as e:
             traceback.print_exc()
-            _say('fail', percent=0)
+            _say('battery' if _low_battery(e) else 'fail', percent=0)
             _log_queue.put(('end', False))
 
     def start():
