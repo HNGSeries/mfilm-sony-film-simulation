@@ -12,15 +12,17 @@ param(
     [string]$Keystore = "$env:USERPROFILE\.mfilm-sony\probe-debug.keystore",
     [string]$Ndk = "D:\Claude\_tools\android-ndk-r16b",
     [switch]$NoNative,
-    [string]$Version = "0.1.3-beta",
-    [int]$VersionCode = 130,
+    [string]$Version = "0.1.4",
+    [int]$VersionCode = 133,
     # One file per camera, named as M-Film Canon names its zips: mfilm-<camera>-<version>.apk, with _BETA
-    # on a beta version and on cameras not yet tried with this version (all the same APK inside).
+    # on a beta version and on cameras nobody has confirmed on a real one yet (all the same APK inside).
     # Canon's names also carry the firmware, because Magic Lantern is built per firmware; this APK is not.
-    # The a7, RX, NEX and HX/WX bodies get one file a family (the same APK again): a7 = a7, a7R, a7S and their
-    # Mark II; rx = RX100 III-V, RX10 II-III, RX1R II; nex = NEX-5R, 5T, 6; hx-wx = HX60, HX90, HX400, WX500.
-    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500", "a7", "rx", "nex", "hx-wx"),
-    [string[]]$Tested = @("a5000", "a6000")   # same list as CameraBody.TESTED in the app
+    # The a7, RX, NEX and HX/WX bodies get one file a family (the same APK again): a7 = a7, a7R, a7S,
+    # a7R II, a7S II; rx = RX100 III-V, RX10 II-III, RX1R II; nex = NEX-5T, 6; hx-wx = HX60, HX90, HX400, WX500.
+    # A body that left beta before its family has its own file: a7-ii, nex-5r.
+    [string[]]$Cameras = @("a5000", "a5100", "a6000", "a6300", "a6500", "a7-ii", "a7", "rx", "nex-5r", "nex",
+                          "hx-wx"),
+    [string[]]$Tested = @("a5000", "a5100", "a6000", "a6500", "a7-ii", "nex-5r")   # same list as CameraBody.TESTED in the app
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -127,7 +129,7 @@ $hash = (Get-FileHash -Algorithm SHA256 $final).Hash
 $bytes = (Get-Item $final).Length
 Write-Output "APK: $final ($bytes bytes) SHA256=$hash"
 
-# 8. One copy per camera, Canon style: build\mfilm-a6000-0.1.3_BETA.apk ...
+# 8. One copy per camera, Canon style: build\mfilm-a6000-0.1.4.apk, mfilm-a6300-0.1.4_BETA.apk ...
 foreach ($cam in $Cameras) {
     $beta = $isBeta -or -not ($Tested -contains $cam)
     $name = "mfilm-$cam-$fileVersion" + $(if ($beta) { "_BETA" } else { "" }) + ".apk"

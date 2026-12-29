@@ -14,9 +14,9 @@
 [![ลองในเบราว์เซอร์](https://img.shields.io/badge/%E0%B8%A5%E0%B8%AD%E0%B8%87%E0%B9%83%E0%B8%99%E0%B9%80%E0%B8%9A%E0%B8%A3%E0%B8%B2%E0%B8%A7%E0%B9%8C%E0%B9%80%E0%B8%8B%E0%B8%AD%E0%B8%A3%E0%B9%8C-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.0 Full](https://img.shields.io/badge/version-0.1.0%20Full-3b352f)](../../releases)
+[![Version 0.1.4 Full](https://img.shields.io/badge/version-0.1.4%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
-[![Cameras](https://img.shields.io/badge/cameras-2%20ready%20%C2%B7%2022%20beta-3b352f)](#กล้องที่รองรับ)
+[![Cameras](https://img.shields.io/badge/cameras-6%20ready%20%C2%B7%2018%20beta-3b352f)](#กล้องที่รองรับ)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#ฟิล์ม-79-แบบ)
 
 [![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
@@ -33,8 +33,8 @@
 
 ---
 
-> **a5000 และ a6000 พร้อมใช้ รุ่นอื่นๆ เป็น Beta** รุ่น Beta ผ่านการทดสอบบนคอมแล้ว แต่ยังไม่มีใครลองบนกล้องจริง
-> ถ้ามีกล้อง[รุ่นเหล่านี้](#กล้องที่รองรับ) ช่วยลองแล้วเล่าให้ฟังได้ จะได้ออกจาก Beta เร็วขึ้น
+> **พร้อมใช้บน a5000, a5100, a6000, a6500, a7 II และ NEX-5R** มีเจ้าของกล้องถ่ายด้วย M-Film บนกล้องจริงแล้วทุกรุ่น
+> **รุ่นอื่นๆ เป็น Beta** ทดสอบบนคอมแล้ว ถ้ามีกล้อง[รุ่นเหล่านี้](#กล้องที่รองรับ) ช่วยลองแล้วเล่าให้ฟังได้ จะได้ออกจาก Beta เร็วขึ้น
 
 ## กล้องฟิล์ม อยู่ในกล้องของคุณ
 
@@ -96,7 +96,7 @@ M-Film เป็นแอปที่รันบนตัวกล้องเ�
 
 ## กล้องที่รองรับ
 
-✅ **พร้อมใช้** · 🧪 **Beta** ทดสอบบนคอมแล้ว รอคนลองบนกล้องจริง ·
+✅ **พร้อมใช้** · 🧪 **Beta** ทดสอบบนคอมแล้ว รอคนยืนยันบนกล้องจริง ·
 ❌ **ใช้ไม่ได้** กล้องไม่มีระบบแอป
 
 ### พร้อมใช้และ Beta
@@ -105,18 +105,20 @@ M-Film เป็นแอปที่รันบนตัวกล้องเ�
 |---|---|---|---|
 | Sony a5000 | ILCE-5000 | ✅ พร้อมใช้ | `mfilm-a5000-<เวอร์ชัน>.apk` |
 | Sony a6000 | ILCE-6000 | ✅ พร้อมใช้ | `mfilm-a6000-<เวอร์ชัน>.apk` |
-| Sony a5100 | ILCE-5100 | 🧪 Beta | `mfilm-a5100-<เวอร์ชัน>_BETA.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
-| Sony a6500 | ILCE-6500 | 🧪 Beta | `mfilm-a6500-<เวอร์ชัน>_BETA.apk` |
+| Sony a5100 | ILCE-5100 | ✅ พร้อมใช้ | `mfilm-a5100-<เวอร์ชัน>.apk` |
+| Sony a6500 | ILCE-6500 | ✅ พร้อมใช้ | `mfilm-a6500-<เวอร์ชัน>.apk` |
+| Sony a7 II | ILCE-7M2 | ✅ พร้อมใช้ | `mfilm-a7-ii-<เวอร์ชัน>.apk` |
+| Sony NEX-5R | NEX-5R | ✅ พร้อมใช้ | `mfilm-nex-5r-<เวอร์ชัน>.apk` |
+| Sony a6300 | ILCE-6300 | 🧪 Beta: a6300 เครื่องหนึ่งตัวนับค้างที่ 0/36 กับ 0.1.0 | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
 | Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
-| Sony a7 II, a7R II, a7S II | ILCE-7M2, 7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
+| Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
 | Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` (ไม่ใช่ RX100 VA) |
 | Sony RX10 II, III | DSC-RX10M2, M3 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` |
 | Sony RX1R II | DSC-RX1RM2 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` |
-| Sony NEX-5R, NEX-5T, NEX-6 | NEX-5R, 5T, 6 | 🧪 Beta | `mfilm-nex-<เวอร์ชัน>_BETA.apk` |
+| Sony NEX-5T, NEX-6 | NEX-5T, 6 | 🧪 Beta | `mfilm-nex-<เวอร์ชัน>_BETA.apk` |
 | Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | 🧪 Beta | `mfilm-hx-wx-<เวอร์ชัน>_BETA.apk` (JPEG อย่างเดียว) |
 
-a5000 คือกล้องที่ใช้พัฒนา M-Film และ a6000 ลองบนกล้องจริงแล้ว รุ่น Beta ทุกรุ่นมีสีและปุ่มของรุ่นนั้นแล้ว
+a5000 คือกล้องที่ใช้พัฒนา M-Film ส่วน a5100, a6000, a6500, a7 II และ NEX-5R มีเจ้าของกล้องถ่ายจริงแล้ว รุ่น Beta ทุกรุ่นมีสีและปุ่มของรุ่นนั้นแล้ว
 ทุกไฟล์คือแอปเดียวกัน แค่ตั้งชื่อตามรุ่นกล้องให้หยิบง่าย ไฟล์เดียวใช้ได้ทุกเฟิร์มแวร์
 รุ่น HX และ WX ไม่มี RAW ห้องมืดจะล้างจาก JPEG แทน
 
@@ -160,7 +162,7 @@ QX1 ลงได้ (กด **Install anyway**) แต่ไม่มีจอ�
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.0.apk
+pmca-console install -f mfilm-a5000-0.1.4.apk
 ```
 
 ### ก่อนถ่าย

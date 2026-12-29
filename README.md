@@ -14,9 +14,9 @@ Free and open source, for everyone.
 [![Try it in your browser](https://img.shields.io/badge/Try%20it%20in%20your%20browser-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.0 Full](https://img.shields.io/badge/version-0.1.0%20Full-3b352f)](../../releases)
+[![Version 0.1.4 Full](https://img.shields.io/badge/version-0.1.4%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
-[![Cameras](https://img.shields.io/badge/cameras-2%20ready%20%C2%B7%2022%20beta-3b352f)](#cameras)
+[![Cameras](https://img.shields.io/badge/cameras-6%20ready%20%C2%B7%2018%20beta-3b352f)](#cameras)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#79-films)
 
 [![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
@@ -33,8 +33,8 @@ Free and open source, for everyone.
 
 ---
 
-> **a5000 and a6000: ready. Every other camera below: beta.** The beta cameras are built and tested on a computer,
-> but nobody has tried them on a real camera yet. If you have one, you can help it out of beta: try it and tell us how it went.
+> **Ready on the a5000, a5100, a6000, a6500, a7 II and NEX-5R:** owners have shot with M-Film on a real one of each.
+> **Every other camera below: beta**, built and tested on a computer. If you have one, you can help it out of beta: try it and tell us how it went.
 
 ## A film camera, inside your camera
 
@@ -97,7 +97,7 @@ in Darkrooms.
 
 ## Cameras
 
-✅ **Ready** · 🧪 **Beta**, built and tested on a computer, waiting for someone to try it on a real camera ·
+✅ **Ready** · 🧪 **Beta**, built and tested on a computer, waiting for someone to confirm it on a real camera ·
 ❌ **Can't**, no app support
 
 ### Ready and in beta
@@ -106,19 +106,21 @@ in Darkrooms.
 |---|---|---|---|
 | Sony a5000 | ILCE-5000 | ✅ Ready | `mfilm-a5000-<version>.apk` |
 | Sony a6000 | ILCE-6000 | ✅ Ready | `mfilm-a6000-<version>.apk` |
-| Sony a5100 | ILCE-5100 | 🧪 Beta | `mfilm-a5100-<version>_BETA.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta | `mfilm-a6300-<version>_BETA.apk` |
-| Sony a6500 | ILCE-6500 | 🧪 Beta | `mfilm-a6500-<version>_BETA.apk` |
+| Sony a5100 | ILCE-5100 | ✅ Ready | `mfilm-a5100-<version>.apk` |
+| Sony a6500 | ILCE-6500 | ✅ Ready | `mfilm-a6500-<version>.apk` |
+| Sony a7 II | ILCE-7M2 | ✅ Ready | `mfilm-a7-ii-<version>.apk` |
+| Sony NEX-5R | NEX-5R | ✅ Ready | `mfilm-nex-5r-<version>.apk` |
+| Sony a6300 | ILCE-6300 | 🧪 Beta: on one a6300 the counter stayed at 0/36 with 0.1.0 | `mfilm-a6300-<version>_BETA.apk` |
 | Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
-| Sony a7 II, a7R II, a7S II | ILCE-7M2, 7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
+| Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
 | Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` (not the RX100 VA) |
 | Sony RX10 II, III | DSC-RX10M2, M3 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` |
 | Sony RX1R II | DSC-RX1RM2 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` |
-| Sony NEX-5R, NEX-5T, NEX-6 | NEX-5R, 5T, 6 | 🧪 Beta | `mfilm-nex-<version>_BETA.apk` |
+| Sony NEX-5T, NEX-6 | NEX-5T, 6 | 🧪 Beta | `mfilm-nex-<version>_BETA.apk` |
 | Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | 🧪 Beta | `mfilm-hx-wx-<version>_BETA.apk` (JPEG only) |
 
-M-Film was made on the a5000, and the a6000 has been tried on a real camera too. Every beta camera has its own
-colour and buttons. The files are the same app with your camera's name on it, so you can tell them apart. One
+M-Film was made on the a5000. Owners of the a5100, a6000, a6500, a7 II and NEX-5R have shot with it on their own
+cameras. Every beta camera has its own colour and buttons. The files are the same app with your camera's name on it, so you can tell them apart. One
 file works on every firmware. The HX and WX zooms shoot no RAW: the darkroom develops their JPEGs instead.
 
 **Can't run it** ❌: cameras without PlayMemories Camera Apps, or with locked firmware: a6400, a6600,
@@ -161,7 +163,7 @@ Take the `.apk` for your camera from the [releases page](../../releases) and ins
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.0.apk
+pmca-console install -f mfilm-a5000-0.1.4.apk
 ```
 
 ### Before you shoot
