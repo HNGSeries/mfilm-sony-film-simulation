@@ -14,9 +14,9 @@ Free and open source, for everyone.
 [![Try it in your browser](https://img.shields.io/badge/Try%20it%20in%20your%20browser-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.4 Full](https://img.shields.io/badge/version-0.1.4%20Full-3b352f)](../../releases)
+[![Version 0.1.5 Full](https://img.shields.io/badge/version-0.1.5%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
-[![Cameras](https://img.shields.io/badge/cameras-6%20ready%20%C2%B7%2018%20beta-3b352f)](#cameras)
+[![Cameras](https://img.shields.io/badge/cameras-9%20ready%20%C2%B7%2015%20beta-3b352f)](#cameras)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#79-films)
 
 [![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
@@ -91,6 +91,9 @@ in Darkrooms.
 - **Two print sizes** in the camera: Small (1/4 of the RAW each way) or Medium (1/2, twice as long to develop): 1364 × 908 / 2728 × 1816 on the a5000, 1500 × 1000 / 3000 × 2000 on the a6000.
 - **Date stamp**, film grain, and sounds when the roll rewinds.
 - **Movable AF point.** *Settings › AF point › Movable*: ENTER on the viewfinder, then the arrows or the dial move it. A tap works on touch screens.
+- **In focus.** Hold the shutter button half down: a green dot lights at the top right when the camera has focused.
+- **Manual lenses.** On manual focus, ENTER magnifies live view, the arrows move around in it, and TRASH or a half-press ends it. MENU takes you Home.
+- **The zoom lever** drives a power zoom lens (HX, WX, RX100, RX10), optical zoom only.
 - **One frame per press.** The app sets single shooting while it runs and gives your drive mode back when you leave.
 
 ---
@@ -110,16 +113,18 @@ in Darkrooms.
 | Sony a6500 | ILCE-6500 | ✅ Ready | `mfilm-a6500-<version>.apk` |
 | Sony a7 II | ILCE-7M2 | ✅ Ready | `mfilm-a7-ii-<version>.apk` |
 | Sony NEX-5R | NEX-5R | ✅ Ready | `mfilm-nex-5r-<version>.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta: works on one a6300. With 0.1.0 its counter stayed at 0/36 until the photo names started with DSC; 0.1.4 counts other names too | `mfilm-a6300-<version>_BETA.apk` |
+| Sony a6300 | ILCE-6300 | ✅ Ready | `mfilm-a6300-<version>.apk` |
+| Sony RX100 IV | DSC-RX100M4 | ✅ Ready | `mfilm-rx100-iv-<version>.apk` |
+| Sony HX90V | DSC-HX90V | ✅ Ready | `mfilm-hx90v-<version>.apk` (JPEG only) |
 | Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
 | Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
-| Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` (not the RX100 VA) |
+| Sony RX100 III, V | DSC-RX100M3, M5 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` (not the RX100 VA) |
 | Sony RX10 II, III | DSC-RX10M2, M3 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` |
 | Sony RX1R II | DSC-RX1RM2 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` |
 | Sony NEX-5T, NEX-6 | NEX-5T, 6 | 🧪 Beta | `mfilm-nex-<version>_BETA.apk` |
 | Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | 🧪 Beta | `mfilm-hx-wx-<version>_BETA.apk` (JPEG only) |
 
-M-Film was made on the a5000. Owners of the a5100, a6000, a6500, a7 II and NEX-5R have shot with it on their own
+M-Film was made on the a5000. Owners of the a5100, a6000, a6300, a6500, a7 II, RX100 IV, NEX-5R and HX90V have shot with it on their own
 cameras. Every beta camera has its own colour and buttons. The files are the same app with your camera's name on it, so you can tell them apart. One
 file works on every firmware. The HX and WX zooms shoot no RAW: the darkroom develops their JPEGs instead.
 
@@ -163,7 +168,7 @@ Take the `.apk` for your camera from the [releases page](../../releases) and ins
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.4.apk
+pmca-console install -f mfilm-a5000-0.1.5.apk
 ```
 
 ### Before you shoot

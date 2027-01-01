@@ -29,8 +29,8 @@ jobs:
       VERSION: ${{ github.event.inputs.version }}
       SOURCE_TAG: ${{ github.event.inputs.source_tag }}
       # one file a camera, and one a family for the other a7, RX, NEX and HX/WX bodies (tools/build_app.ps1)
-      CAMERAS: 'a5000 a5100 a6000 a6300 a6500 a7-ii a7 rx nex-5r nex hx-wx'
-      TESTED: 'a5000 a5100 a6000 a6500 a7-ii nex-5r'   # same list as CameraBody.TESTED in the app
+      CAMERAS: 'a5000 a5100 a6000 a6300 a6500 a7-ii a7 rx100-iv rx nex-5r nex hx90v hx-wx'
+      TESTED: 'a5000 a5100 a6000 a6300 a6500 a7-ii rx100-iv nex-5r hx90v'   # same list as CameraBody.TESTED in the app
     steps:
       - uses: actions/checkout@v4
 

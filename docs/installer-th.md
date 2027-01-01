@@ -14,8 +14,8 @@
 
 | กล้อง | โปรแกรมขึ้นว่า |
 |---|---|
-| a5000, a5100, a6000, a6500, a7 II, NEX-5R | `Sony a5000 found.` (ทดสอบบนกล้องจริงแล้ว) |
-| a6300, a7, a7R, a7S, a7R II, a7S II, RX100 III-V, RX10 II-III, RX1R II, NEX-5T/6, HX60/HX90/HX400/WX500 | `Sony a6300 found. Made for this camera, not yet tested on one...` ลงต่อเลย ลงเสร็จช่วยส่ง `MFILM\MFILM.LOG` กลับมา |
+| a5000, a5100, a6000, a6300, a6500, a7 II, RX100 IV, NEX-5R, HX90V | `Sony a5000 found.` (ทดสอบบนกล้องจริงแล้ว) |
+| a7, a7R, a7S, a7R II, a7S II, RX100 III และ V, RX10 II-III, RX1R II, NEX-5T/6, HX60/HX90/HX400/WX500 | `Sony a7 found. Made for this camera, not yet tested on one...` ลงต่อเลย ลงเสร็จช่วยส่ง `MFILM\MFILM.LOG` กลับมา |
 | รุ่นอื่นที่ลงแอปได้ เช่น QX1 | หยุดรอ และขึ้นปุ่ม **"Install anyway"** เพราะ M-Film ไม่ได้ทำสำหรับรุ่นนั้น สีตอนล้างจะเพี้ยน |
 
 ถ้าไฟล์แอปในโปรแกรมเก่าเกินไปสำหรับกล้อง (ตัวที่ทำไว้แค่ A5000 กับ a5100 ถึง a6500 หรือตัวที่เก่ากว่า 0.1.0 Full กับ a7, RX, NEX, HX/WX) โปรแกรมจะไม่ลง และบอกให้ใช้ไฟล์ที่ใหม่กว่า
