@@ -25,6 +25,17 @@ public class CameraEx {
         void onError(int error, CameraEx camera);
     }
 
+    /** Reached by reflection only; here so the PC tests can answer as the camera does. */
+    public interface AutoFocusDoneListener {
+        int STATUS_CLEAR = 0;
+        int STATUS_LOCK = 1;
+        int STATUS_LOCK_WARN = 2;
+        int STATUS_WORKING = 3;
+        int STATUS_CONTINUOUS = 4;
+
+        void onDone(int status, int[] areas, CameraEx camera);
+    }
+
     /** Reached by reflection only; these are here so the PC tests can answer as the camera does. */
     public static final int ZOOM_DIRECTION_TELE = 0;
     public static final int ZOOM_DIRECTION_WIDE = 1;
@@ -46,17 +57,5 @@ public class CameraEx {
 
     public interface ZoomChangeListener {
         void onChanged(ZoomInfo info, CameraEx camera);
-    }
-}
-
-    /** Reached by reflection only; here so the PC tests can answer as the camera does. */
-    public interface AutoFocusDoneListener {
-        int STATUS_CLEAR = 0;
-        int STATUS_LOCK = 1;
-        int STATUS_LOCK_WARN = 2;
-        int STATUS_WORKING = 3;
-        int STATUS_CONTINUOUS = 4;
-
-        void onDone(int status, int[] areas, CameraEx camera);
     }
 }
