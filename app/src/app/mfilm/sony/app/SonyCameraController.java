@@ -53,6 +53,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         void onPreviewRestarted();
         /** Mode/SS/F/ISO/EV changed (always delivered on the UI thread). */
         void onExposureChanged();
+        /** Live view is magnified, or no longer is (UI thread); see {@link #getMagFactor}. */
+        void onMagnifyChanged();
         /** The pop-up flash went up or down, or started/finished charging (UI thread). */
         void onFlashChanged();
         /** The camera says it is in focus, or no longer is (UI thread); see {@link #isFocusLocked}. */
@@ -276,6 +278,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         });
         wireFocusWatch();
         setReviewControl();
+        wireMagnify();
         setReflectionListener(camEx, "setShutterSpeedChangeListener", new CallbackDispatch() {
             public void onCall(Object[] args) {
                 Object info = firstNonCameraArg(args);
@@ -973,6 +976,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         clearReflectionListener(camEx, "setZoomChangeListener");
         clearReflectionListener(camEx, "setShutterSpeedChangeListener");
         clearReflectionListener(camEx, "setApertureChangeListener");
+        clearReflectionListener(camEx, "setPreviewMagnificationListener");
         if (reviewControl != null) {
             clearReflectionListener(reviewControl, "setPictureReviewInfoListener");
             reviewControl = null;
@@ -1396,9 +1400,10 @@ final class SonyCameraController implements SurfaceHolder.Callback {
     boolean takePicture() {
         if (demoMode) return true;
         if (cam == null) return false;
-        stopZoom("shot");
         endFocus();
+        stopZoom("shot");
         try {
+            stopMagnify("shot");
             cam.takePicture(null, null, null);
             pictureCalledSinceS2 = true;
             shotAt = android.os.SystemClock.uptimeMillis();
@@ -1408,6 +1413,182 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             if (listener != null) listener.onCameraError("Shutter failed: " + t.getMessage());
             return false;
         }
+    }
+
+    // ------------------------------------------------------------------ magnified live view (#25, test build)
+
+    private static final int MAG_LOG_MAX = 40;
+    /** The levels the camera offers ("prv-mag-values=100,200"): names, not how many times larger. */
+    private int[] magLevels;
+    /** Index into magLevels while live view is magnified, or -1. */
+    private int magAt = -1;
+    /** How many times larger, x 100, as the camera says; 0 until it does. */
+    private int magFactor;
+    private int magX;
+    private int magY;
+    private int magLogs;
+    /** The camera's last word; a stop is also sent when only it says magnified, so no shot is framed wrongly. */
+    private boolean magOn;
+
+    private void magLog(String s) {
+        if (magLogs >= MAG_LOG_MAX) return;
+        magLogs++;
+        log.info("magnify: " + s + (magLogs == MAG_LOG_MAX ? " (no more magnify lines this session)" : ""));
+    }
+
+    private void wireMagnify() {
+        magAt = -1;
+        magFactor = 0;
+        magOn = false;
+        magLevels = null;
+        setReflectionListener(camEx, "setPreviewMagnificationListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                // onChanged(on, factor, level, position, camera); onInfoUpdated(on, position, camera) is only logged
+                if (args == null || args.length < 3) return;
+                final Object[] a = args.clone();
+                ui.post(new Runnable() {
+                    public void run() {
+                        onMagnified(a);
+                    }
+                });
+            }
+        });
+    }
+
+    private void onMagnified(Object[] a) {
+        if (camEx == null) return;
+        if (a.length < 5 || !(a[0] instanceof Boolean) || !(a[1] instanceof Number)) {
+            magLog("info on=" + a[0] + " at " + pairText(a[1]));
+            return;
+        }
+        boolean on = ((Boolean) a[0]).booleanValue();
+        magLog("camera says on=" + on + " factor=" + a[1] + " level=" + a[2] + " at " + pairText(a[3]));
+        magOn = on;
+        if (on && magAt >= 0) magFactor = ((Number) a[1]).intValue();
+        else if (!on) magAt = -1;       // the camera ended it by itself
+        if (listener != null) listener.onMagnifyChanged();
+    }
+
+    private static String pairText(Object o) {
+        if (!(o instanceof android.util.Pair)) return String.valueOf(o);
+        android.util.Pair<?, ?> p = (android.util.Pair<?, ?>) o;
+        return p.first + "," + p.second;
+    }
+
+    /** True when the camera does not focus by itself: MF, or a lens without contacts (probe 0.2.1, A5000). */
+    boolean isManualFocus() {
+        if (demoMode || cam == null) return false;
+        try {
+            return "manual".equals(cam.getParameters().get("focus-mode"));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    boolean isMagnified() {
+        return magAt >= 0;
+    }
+
+    /** How many times larger live view is, x 100; 0 when it is not, or the camera has not said. */
+    int getMagFactor() {
+        return magAt >= 0 ? magFactor : 0;
+    }
+
+    /** Next level, and after the last one back to the whole picture. False when this camera cannot magnify. */
+    boolean cycleMagnify() {
+        if (demoMode || camEx == null || cam == null || !previewing) return false;
+        if (magLevels == null) readMagLevels();
+        if (magLevels.length == 0) return false;
+        if (magAt + 1 >= magLevels.length) {
+            stopMagnify("after the last level");
+            return true;
+        }
+        int next = magAt + 1;
+        if (magAt < 0) {
+            magX = 0;
+            magY = 0;
+        }
+        // until the listener says: getPreviewMagnificationRatio(level)
+        int ratio = magRatio(magLevels[next]);
+        if (!setMagnification(magLevels[next])) return false;
+        magAt = next;
+        magFactor = Math.max(0, ratio);
+        clampMag();
+        magLog("asked level " + magLevels[next] + " (ratio " + ratio + ") at " + magX + "," + magY);
+        if (listener != null) listener.onMagnifyChanged();
+        return true;
+    }
+
+    /** Moves the magnified part half its own width or height; dx, dy are -1, 0 or 1. */
+    void moveMagnify(int dx, int dy) {
+        if (magAt < 0) return;
+        int f = magFactor > 100 ? magFactor : 400;
+        int step = Math.max(10, 100000 / f);
+        int wasX = magX, wasY = magY;
+        magX += dx * step;
+        magY += dy * step;
+        clampMag();
+        if (magX == wasX && magY == wasY) return;
+        if (!setMagnification(magLevels[magAt])) {
+            magX = wasX;
+            magY = wasY;
+        }
+    }
+
+    /**
+     * The position counts -1000..1000 from the middle, and the magnified part has to stay inside the picture:
+     * at most 1000 - 1000 / factor from the middle.
+     */
+    private void clampMag() {
+        int max = Math.max(0, 1000 - 100000 / (magFactor > 100 ? magFactor : 400));
+        magX = Math.max(-max, Math.min(max, magX));
+        magY = Math.max(-max, Math.min(max, magY));
+    }
+
+    void stopMagnify(String why) {
+        if (magAt < 0 && !magOn) return;
+        magAt = -1;
+        magFactor = 0;
+        magOn = false;
+        if (camEx == null) return;
+        boolean ok = invokeNoArg(camEx, "stopPreviewMagnification");
+        magLog("stop (" + why + ")" + (ok ? "" : " FAILED"));
+        if (listener != null) listener.onMagnifyChanged();
+    }
+
+    private boolean setMagnification(int level) {
+        try {
+            camEx.getClass().getMethod("setPreviewMagnification", int.class, android.util.Pair.class)
+                    .invoke(camEx, level, new android.util.Pair<Integer, Integer>(magX, magY));
+            return true;
+        } catch (Throwable t) {
+            magLog("setPreviewMagnification(" + level + ") failed: " + t);
+            return false;
+        }
+    }
+
+    private int magRatio(int level) {
+        try {
+            Object r = camEx.getClass().getMethod("getPreviewMagnificationRatio", int.class).invoke(camEx, level);
+            return r instanceof Number ? ((Number) r).intValue() : -1;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private void readMagLevels() {
+        int[] l = null;
+        try {
+            l = ExposureModel.parseIntList(cam.getParameters().get("prv-mag-values"));
+        } catch (Throwable t) {
+            magLog("levels unreadable: " + t);
+        }
+        magLevels = l != null ? l : new int[0];
+        StringBuilder sb = new StringBuilder("levels");
+        for (int i = 0; i < magLevels.length; i++) {
+            sb.append(' ').append(magLevels[i]).append(" (ratio ").append(magRatio(magLevels[i])).append(')');
+        }
+        magLog(magLevels.length > 0 ? sb.toString() : "not offered by this camera");
     }
 
     void cancelTakePictureOnRelease() {
@@ -1428,9 +1609,10 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         }
         if (camEx == null) return;
         long t0 = System.currentTimeMillis();
-        stopZoom(reason);
         endFocus();
+        stopZoom(reason);
         try {
+            stopMagnify(reason);
             clearCallbacks();
             if (pictureCalledSinceS2) {
                 pictureCalledSinceS2 = false;

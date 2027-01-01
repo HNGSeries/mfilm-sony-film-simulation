@@ -58,6 +58,7 @@ public class FocusMarkTest {
                     public void onPreviewRestarted() { }
                     public void onExposureChanged() { }
                     public void onFlashChanged() { }
+                    public void onMagnifyChanged() {}
                     public void onFocusChanged() { changes++; }
                 });
         set(c, "camEx", sony);

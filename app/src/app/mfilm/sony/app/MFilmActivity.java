@@ -1066,6 +1066,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         return "mem " + mem + " load=" + load + " nat=" + nat + "MB";
     }
 
+    public void onMagnifyChanged() {
+        uiModel.magnified = camera != null && camera.isMagnified();
+        int f = camera != null ? camera.getMagFactor() : 0;
+        uiModel.dMag = f > 0 ? String.format(Locale.US, "%.1f\u00d7", f / 100f) : "";
+        redraw();
+    }
+
     public void onExposureChanged() {
         syncExposure(true);
         redraw();
@@ -1220,6 +1227,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
+        noteKey(keyCode, sc, true);
         if (sc == SonyKeys.SC_ZOOM_OFF) {
             zoomOffSeen = true;
             stopZoom("lever let go");
@@ -1234,7 +1242,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             }
             return true;
         }
-        noteKey(keyCode, sc, true);
         if (SonyKeys.isShutterHalf(sc)) {
             if (camera != null) {
                 camera.cancelAutoFocus();
@@ -1252,21 +1259,6 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return true;
         }
         return true;
-    }
-
-    /** Longer than the gap between two codes of a held lever. */
-    private static final long ZOOM_RELEASE_MS = 300L;
-    /** This body sends 645 when the zoom lever is let go (an HX90V does, #23). */
-    private boolean zoomOffSeen;
-    private final Runnable zoomReleaseTask = new Runnable() {
-        public void run() {
-            if (!zoomOffSeen) stopZoom("lever key released");
-        }
-    };
-
-    private void stopZoom(String why) {
-        ui.removeCallbacks(zoomReleaseTask);
-        if (camera != null) camera.stopZoom(why);
     }
 
     /**
@@ -1304,6 +1296,21 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         finish();
     }
 
+    /** Longer than the gap between two codes of a held lever. */
+    private static final long ZOOM_RELEASE_MS = 300L;
+    /** This body sends 645 when the zoom lever is let go (an HX90V does, #23). */
+    private boolean zoomOffSeen;
+    private final Runnable zoomReleaseTask = new Runnable() {
+        public void run() {
+            if (!zoomOffSeen) stopZoom("lever key released");
+        }
+    };
+
+    private void stopZoom(String why) {
+        ui.removeCallbacks(zoomReleaseTask);
+        if (camera != null) camera.stopZoom(why);
+    }
+
     private boolean hasRoll() {
         return storeState != null && storeState.activeRoll != null;
     }
@@ -1315,6 +1322,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         }
         if (uiModel.screen == MFilmOverlayView.SCREEN_SHOOTING && uiModel.afMoving) {
             moveAf(-uiModel.afX, -uiModel.afY);     // back to the middle
+            return;
+        }
+        if (uiModel.magnified && camera != null) {
+            camera.stopMagnify("TRASH");        // back to the whole picture, not out of the app
             return;
         }
         if (uiModel.rewinding || uiModel.loading) return;
@@ -1362,6 +1373,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         if (from != screen) stopZoom("left the viewfinder");
         if (from != screen && dark != null) dark.leaving(from);
         if (from == MFilmOverlayView.SCREEN_SHOOTING && from != screen && camera != null) camera.endFocus();
+        if (from == MFilmOverlayView.SCREEN_SHOOTING && from != screen && camera != null) {
+            camera.stopMagnify("left the viewfinder");
+        }
         if (from == MFilmOverlayView.SCREEN_SUPPORT && from != screen) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
@@ -1930,6 +1944,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             else adjustFocusedSlot(dialNext ? 1 : -1);
             return;
         }
+        if (uiModel.magnified && moveMagnified(keyCode, sc)) return;
         if (uiModel.afMoving && handleAfKey(keyCode, sc, rep)) return;
         if (rep != 0) return;
         int buttonRow = SonyKeys.buttonRow(sc);
@@ -1954,6 +1969,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         if (saving) return;
+        if (SonyKeys.isEnter(keyCode, sc) && !(hasRoll() && storeState.activeRoll.isFull())
+                && camera != null && (uiModel.magnified || camera.isManualFocus()) && camera.cycleMagnify()) {
+            return;     // #25: on manual focus the middle button looks closer, closer still, and back
+        }
         if (SonyKeys.isUp(keyCode, sc)) {
             cycleHud();
         } else if (SonyKeys.isMenu(keyCode, sc)) {
@@ -1965,6 +1984,15 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         } else if (SonyKeys.isPlayback(keyCode, sc)) {
             goRoll(false, false);
         }
+    }
+
+    /** The arrows move the magnified part of live view; the dials stay on the exposure. True when used. */
+    private boolean moveMagnified(int keyCode, int sc) {
+        int dx = SonyKeys.isRight(keyCode, sc) ? 1 : SonyKeys.isLeft(keyCode, sc) ? -1 : 0;
+        int dy = SonyKeys.isDown(keyCode, sc) ? 1 : SonyKeys.isUp(keyCode, sc) ? -1 : 0;
+        if (dx == 0 && dy == 0) return false;
+        camera.moveMagnify(dx, dy);
+        return true;
     }
 
     // ---- AF POINT (Settings > AF point = Movable)
@@ -2293,6 +2321,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
 
     private void handleShutterHalfDown() {
         stopZoom("shutter button");
+        if (camera != null) camera.stopMagnify("half-press");
         if (!bringToShooting()) return;
         uiModel.afMoving = false;
         if (saving || reconciling || burstSettling || storeState.activeRoll.isFull()) return;
