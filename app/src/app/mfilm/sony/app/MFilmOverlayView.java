@@ -122,6 +122,7 @@ final class MFilmOverlayView extends View {
     static final int C_AMBER = 0xFFECA834;
     static final int C_AMBER_DIM = 0xFF9C6E20;
     static final int C_RED = 0xFFE0442F;
+    static final int C_GREEN = 0xFF33DD66;
     static final int C_DIMMED = 0xFF5C5852;
     static final int C_KEYCAP = 0xFF4A4742;
     static final int C_HUD_BAR = 0xE60B0B0A;
@@ -319,6 +320,8 @@ final class MFilmOverlayView extends View {
         boolean afMoving;
         int afX;
         int afY;
+        /** The shutter button is held half and the camera says it is in focus: the green dot. */
+        boolean inFocus;
         /** Where live view's picture lies on the screen, in the layout (854 wide, 480 high or more). */
         float lvL = 66.7f, lvT = 0f, lvR = 787.3f, lvB = 480f;
         /** Goes up each time the flash comes up or starts charging: the mark blinks on a change. */
@@ -2846,6 +2849,7 @@ final class MFilmOverlayView extends View {
         if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
         if (m.afShown) drawAfPoint(c);
         if (hud != Settings.HUD_OFF) drawFlashMark(c);
+        if (m.inFocus) drawFocusDot(c);
         switch (hud) {
             case Settings.HUD_MINIMAL:
                 drawMinimal(c, batt);
@@ -2873,7 +2877,7 @@ final class MFilmOverlayView extends View {
         float cx = m.lvL + (m.afX + 1000) * (m.lvR - m.lvL) / 2000f;
         float cy = m.lvT + (m.afY + 1000) * (m.lvB - m.lvT) / 2000f;
         float hw = 30f, hh = 22f, leg = 10f;
-        int col = m.afMoving ? C_AMBER : 0xCCF2EFE8;
+        int col = m.afMoving ? C_AMBER : m.inFocus ? C_GREEN : 0xCCF2EFE8;
         float l = cx - hw, t = cy - hh, r = cx + hw, b = cy + hh;
         line(c, l, t, l + leg, t, col, 2f);
         line(c, l, t, l, t + leg, col, 2f);
@@ -2899,6 +2903,18 @@ final class MFilmOverlayView extends View {
         float ww = Math.min(tp.measureText(hint), 780f) + 32f;
         roundRect(c, 427f - ww / 2f, 372f + ex, 427f + ww / 2f, 404f + ex, 14f, C_HUD_BAR);
         fit(c, hint, 427f, 394f + ex, 780f, 1);
+    }
+
+    /**
+     * In focus (#24, #25): a green dot low in the middle of the picture, where a film SLR has its focus lamp, in
+     * every viewfinder style. It is clear of the banners (top), the readouts (bottom) and the flash mark.
+     */
+    void drawFocusDot(Canvas c) {
+        float y = 386f + snap(ex);
+        fill.setColor(a(0xB3000000));
+        c.drawCircle(427f, y, 13f, fill);
+        fill.setColor(a(C_GREEN));
+        c.drawCircle(427f, y, 9f, fill);
     }
 
     static final int FLASH_BLINK_MS = 500;

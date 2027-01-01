@@ -1054,6 +1054,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         redraw();
     }
 
+    public void onFocusChanged() {
+        uiModel.inFocus = camera != null && camera.isFocusLocked();
+        redraw();
+    }
+
     public void onFlashChanged() {
         syncFlash();
         redraw();
@@ -1266,6 +1271,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     void setScreen(int screen) {
         int from = uiModel.screen;
         if (from != screen && dark != null) dark.leaving(from);
+        if (from == MFilmOverlayView.SCREEN_SHOOTING && from != screen && camera != null) camera.endFocus();
         if (from == MFilmOverlayView.SCREEN_SUPPORT && from != screen) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
