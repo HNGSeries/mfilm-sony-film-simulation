@@ -24,4 +24,10 @@ public class CameraEx {
     public interface ErrorCallback {
         void onError(int error, CameraEx camera);
     }
+
+    /** Reached by reflection only; here so the PC tests can answer as the camera does. */
+    public interface PreviewMagnificationListener {
+        void onChanged(boolean on, int factor, int level, android.util.Pair position, CameraEx camera);
+        void onInfoUpdated(boolean on, android.util.Pair position, CameraEx camera);
+    }
 }

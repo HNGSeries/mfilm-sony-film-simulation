@@ -480,6 +480,13 @@ public class RenderTest {
             m.afX = -500;
             m.afY = 125;
         });
+        // ---- magnified live view (#25): the mark, and no grid or AF point over it
+        still("hud-magnified", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            Settings.set(m.storeState, Settings.FOCUS, 2);
+            m.afShown = true;
+            m.magnified = true;
+            m.dMag = "5.9\u00d7";
+        });
         still("hud-drive", MFilmOverlayView.SCREEN_SHOOTING, m -> m.driveNotSingle = true);
         still("settings-afpoint", MFilmOverlayView.SCREEN_SETTINGS, m -> {
             Settings.set(m.storeState, Settings.AF_POINT, Settings.AF_MOVABLE);

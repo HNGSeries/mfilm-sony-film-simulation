@@ -325,6 +325,9 @@ final class MFilmOverlayView extends View {
         int flashPops;
         /** The camera says the flash is charging. */
         boolean flashCharging;
+        /** Live view shows a magnified part of the picture, and how many times larger ("5.9x", "" if not known). */
+        boolean magnified;
+        String dMag = "";
         boolean expPill;
         /** Settings > Film ISO is Locked and a roll is loaded: the ISO slot cannot be chosen. */
         boolean isoLocked;
@@ -2843,8 +2846,10 @@ final class MFilmOverlayView extends View {
         int hud = Settings.get(m.storeState, Settings.HUD);
         int focus = Settings.get(m.storeState, Settings.FOCUS);
         boolean batt = Settings.on(m.storeState, Settings.BATTERY);
-        if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
-        if (m.afShown) drawAfPoint(c);
+        // grid and AF point belong to the whole picture
+        if (focus != 0 && !m.magnified) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
+        if (m.afShown && !m.magnified) drawAfPoint(c);
+        if (m.magnified) drawMagMark(c);
         if (hud != Settings.HUD_OFF) drawFlashMark(c);
         switch (hud) {
             case Settings.HUD_MINIMAL:
@@ -2899,6 +2904,19 @@ final class MFilmOverlayView extends View {
         float ww = Math.min(tp.measureText(hint), 780f) + 32f;
         roundRect(c, 427f - ww / 2f, 372f + ex, 427f + ww / 2f, 404f + ex, 14f, C_HUD_BAR);
         fit(c, hint, 427f, 394f + ex, 780f, 1);
+    }
+
+    /** Top right while live view is magnified: a magnifying glass and how many times. */
+    void drawMagMark(Canvas c) {
+        text(20f, C_AMBER, true);
+        float r = 840f, l = r - 46f - (m.dMag.length() > 0 ? tp.measureText(m.dMag) + 8f : 0f);
+        roundRect(c, l, 14f, r, 56f, 8f, C_HUD_BAR);
+        text(20f, C_AMBER, true);
+        c.drawText(m.dMag, l + 42f, 42f, tp);
+        stroke.setColor(a(C_AMBER));
+        stroke.setStrokeWidth(2.5f);
+        c.drawCircle(l + 21f, 32f, 8f, stroke);
+        line(c, l + 27f, 38f, l + 34f, 45f, C_AMBER, 3f);
     }
 
     static final int FLASH_BLINK_MS = 500;

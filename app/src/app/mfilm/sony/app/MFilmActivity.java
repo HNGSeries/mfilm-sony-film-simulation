@@ -1049,6 +1049,13 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         return "mem " + mem + " load=" + load + " nat=" + nat + "MB";
     }
 
+    public void onMagnifyChanged() {
+        uiModel.magnified = camera != null && camera.isMagnified();
+        int f = camera != null ? camera.getMagFactor() : 0;
+        uiModel.dMag = f > 0 ? String.format(Locale.US, "%.1f\u00d7", f / 100f) : "";
+        redraw();
+    }
+
     public void onExposureChanged() {
         syncExposure(true);
         redraw();
@@ -1223,6 +1230,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             moveAf(-uiModel.afX, -uiModel.afY);     // back to the middle
             return;
         }
+        if (uiModel.magnified && camera != null) {
+            camera.stopMagnify("TRASH");        // back to the whole picture, not out of the app
+            return;
+        }
         if (uiModel.rewinding || uiModel.loading) return;
         if (saving) {
             showBanner(Lang.t("WAIT: SAVING FRAME TO CARD"), MFilmOverlayView.BANNER_WARN, 2000);
@@ -1266,6 +1277,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     void setScreen(int screen) {
         int from = uiModel.screen;
         if (from != screen && dark != null) dark.leaving(from);
+        if (from == MFilmOverlayView.SCREEN_SHOOTING && from != screen && camera != null) {
+            camera.stopMagnify("left the viewfinder");
+        }
         if (from == MFilmOverlayView.SCREEN_SUPPORT && from != screen) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
@@ -1829,6 +1843,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             else adjustFocusedSlot(dialNext ? 1 : -1);
             return;
         }
+        if (uiModel.magnified && moveMagnified(keyCode, sc)) return;
         if (uiModel.afMoving && handleAfKey(keyCode, sc, rep)) return;
         if (rep != 0) return;
         int buttonRow = SonyKeys.buttonRow(sc);
@@ -1853,6 +1868,10 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return;
         }
         if (saving) return;
+        if (SonyKeys.isEnter(keyCode, sc) && !(hasRoll() && storeState.activeRoll.isFull())
+                && camera != null && (uiModel.magnified || camera.isManualFocus()) && camera.cycleMagnify()) {
+            return;     // #25: on manual focus the middle button looks closer, closer still, and back
+        }
         if (SonyKeys.isUp(keyCode, sc)) {
             cycleHud();
         } else if (SonyKeys.isMenu(keyCode, sc)) {
@@ -1864,6 +1883,15 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         } else if (SonyKeys.isPlayback(keyCode, sc)) {
             goRoll(false, false);
         }
+    }
+
+    /** The arrows move the magnified part of live view; the dials stay on the exposure. True when used. */
+    private boolean moveMagnified(int keyCode, int sc) {
+        int dx = SonyKeys.isRight(keyCode, sc) ? 1 : SonyKeys.isLeft(keyCode, sc) ? -1 : 0;
+        int dy = SonyKeys.isDown(keyCode, sc) ? 1 : SonyKeys.isUp(keyCode, sc) ? -1 : 0;
+        if (dx == 0 && dy == 0) return false;
+        camera.moveMagnify(dx, dy);
+        return true;
     }
 
     // ---- AF POINT (Settings > AF point = Movable)
@@ -2191,6 +2219,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     private void handleShutterHalfDown() {
+        if (camera != null) camera.stopMagnify("half-press");
         if (!bringToShooting()) return;
         uiModel.afMoving = false;
         if (saving || reconciling || burstSettling || storeState.activeRoll.isFull()) return;
