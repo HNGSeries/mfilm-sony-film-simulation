@@ -110,7 +110,7 @@ in Darkrooms.
 | Sony a6500 | ILCE-6500 | ✅ Ready | `mfilm-a6500-<version>.apk` |
 | Sony a7 II | ILCE-7M2 | ✅ Ready | `mfilm-a7-ii-<version>.apk` |
 | Sony NEX-5R | NEX-5R | ✅ Ready | `mfilm-nex-5r-<version>.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta: on one a6300 the counter stayed at 0/36 with 0.1.0 | `mfilm-a6300-<version>_BETA.apk` |
+| Sony a6300 | ILCE-6300 | 🧪 Beta: works on one a6300. With 0.1.0 its counter stayed at 0/36 until the photo names started with DSC; 0.1.4 counts other names too | `mfilm-a6300-<version>_BETA.apk` |
 | Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
 | Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<version>_BETA.apk` |
 | Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<version>_BETA.apk` (not the RX100 VA) |

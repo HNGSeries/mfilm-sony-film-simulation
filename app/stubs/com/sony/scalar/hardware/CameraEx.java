@@ -48,3 +48,15 @@ public class CameraEx {
         void onChanged(ZoomInfo info, CameraEx camera);
     }
 }
+
+    /** Reached by reflection only; here so the PC tests can answer as the camera does. */
+    public interface AutoFocusDoneListener {
+        int STATUS_CLEAR = 0;
+        int STATUS_LOCK = 1;
+        int STATUS_LOCK_WARN = 2;
+        int STATUS_WORKING = 3;
+        int STATUS_CONTINUOUS = 4;
+
+        void onDone(int status, int[] areas, CameraEx camera);
+    }
+}
