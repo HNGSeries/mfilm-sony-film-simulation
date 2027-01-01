@@ -109,7 +109,7 @@ M-Film เป็นแอปที่รันบนตัวกล้องเ�
 | Sony a6500 | ILCE-6500 | ✅ พร้อมใช้ | `mfilm-a6500-<เวอร์ชัน>.apk` |
 | Sony a7 II | ILCE-7M2 | ✅ พร้อมใช้ | `mfilm-a7-ii-<เวอร์ชัน>.apk` |
 | Sony NEX-5R | NEX-5R | ✅ พร้อมใช้ | `mfilm-nex-5r-<เวอร์ชัน>.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta: a6300 เครื่องหนึ่งตัวนับค้างที่ 0/36 กับ 0.1.0 | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
+| Sony a6300 | ILCE-6300 | 🧪 Beta: ใช้ได้แล้วบน a6300 หนึ่งเครื่อง ตอนใช้ 0.1.0 ตัวนับค้างที่ 0/36 จนกว่าจะตั้งชื่อไฟล์ให้ขึ้นต้นด้วย DSC ส่วน 0.1.4 นับชื่ออื่นด้วย | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
 | Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
 | Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
 | Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` (ไม่ใช่ RX100 VA) |
