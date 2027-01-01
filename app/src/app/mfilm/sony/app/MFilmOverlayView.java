@@ -122,6 +122,7 @@ final class MFilmOverlayView extends View {
     static final int C_AMBER = 0xFFECA834;
     static final int C_AMBER_DIM = 0xFF9C6E20;
     static final int C_RED = 0xFFE0442F;
+    static final int C_GREEN = 0xFF33DD66;
     static final int C_DIMMED = 0xFF5C5852;
     static final int C_KEYCAP = 0xFF4A4742;
     static final int C_HUD_BAR = 0xE60B0B0A;
@@ -319,6 +320,8 @@ final class MFilmOverlayView extends View {
         boolean afMoving;
         int afX;
         int afY;
+        /** The shutter button is held half and the camera says it is in focus: the green dot. */
+        boolean inFocus;
         /** Where live view's picture lies on the screen, in the layout (854 wide, 480 high or more). */
         float lvL = 66.7f, lvT = 0f, lvR = 787.3f, lvB = 480f;
         /** Goes up each time the flash comes up or starts charging: the mark blinks on a change. */
@@ -2868,6 +2871,7 @@ final class MFilmOverlayView extends View {
                 drawClassic(c, r, batt);
                 break;
         }
+        if (m.inFocus) drawFocusDot(c);     // last: a banner must not hide it
     }
 
     /**
@@ -2904,6 +2908,17 @@ final class MFilmOverlayView extends View {
         float ww = Math.min(tp.measureText(hint), 780f) + 32f;
         roundRect(c, 427f - ww / 2f, 372f + ex, 427f + ww / 2f, 404f + ex, 14f, C_HUD_BAR);
         fit(c, hint, 427f, 394f + ex, 780f, 1);
+    }
+
+    /**
+     * In focus (#24, #25): a green dot at the top right, in every viewfinder style. On a 16:9 screen that is beside
+     * a 3:2 picture, not on it. Banner text ends at x = 807, so the dot is clear of the longest one.
+     */
+    void drawFocusDot(Canvas c) {
+        fill.setColor(a(0xB3000000));
+        c.drawCircle(820f, 35f, 13f, fill);
+        fill.setColor(a(C_GREEN));
+        c.drawCircle(820f, 35f, 9f, fill);
     }
 
     /** Top right while live view is magnified: a magnifying glass and how many times. */

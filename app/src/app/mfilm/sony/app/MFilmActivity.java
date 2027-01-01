@@ -95,6 +95,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     private final java.util.HashSet<Integer> loggedKeys = new java.util.HashSet<Integer>();
     /** Custom-button rows whose first press this session has been logged (noteButton). */
     private final java.util.HashSet<Integer> loggedButtons = new java.util.HashSet<Integer>();
+    /**
+     * #25 (a6000: "the camera went black and returned to the normal software" at the first shot, and the log showed
+     * only a normal close): which key, if any, closed the app, and whether the shutter button ever reached it.
+     */
+    private static final int SHUTTER_KEY_LINES = 6;
+    private int halfPressLines;
+    private int fullPressLines;
+    private int lastKeyScan;
+    private int lastKeyCode;
+    private boolean lastKeyUp;
+    private long lastKeyAt;
     /** The APK's versionName (VERSION if it cannot be read), for the launch line and the About screen. */
     private String appVersion = VERSION;
     private String startBanner;
@@ -458,6 +469,8 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     protected void onResume() {
         super.onResume();
         paused = false;
+        halfPressLines = 0;
+        fullPressLines = 0;
         // Guarantee SAVING state is never left locked across pause/resume.
         synchronized (shotLock) {
             activeShotSeq++;
@@ -500,6 +513,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     protected void onPause() {
         boolean wasSaving = saving;
         paused = true;
+        // #25: finishing = M-Film closed itself (an "exit:" line says by which key); not finishing = the camera did it
+        logger.info("onPause: " + (isFinishing() ? "finishing" : "NOT finishing (the camera paused the app)")
+                + " screen=" + uiModel.screen + " saving=" + wasSaving + " last key: " + lastKey());
         // Invalidate any active shot watcher / reconcile immediately and unlock the saving UI state.
         synchronized (shotLock) {
             activeShotSeq++;
@@ -553,6 +569,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         // Flush a pending debounced exposure save before the camera settings are restored.
         ui.removeCallbacks(saveExposureTask);
         saveStateQuiet("onPause exposure");
+        stopZoom("onPause");
         setAutoPowerOff(true);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (camera != null) {
@@ -1061,6 +1078,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         redraw();
     }
 
+    public void onFocusChanged() {
+        uiModel.inFocus = camera != null && camera.isFocusLocked();
+        redraw();
+    }
+
     public void onFlashChanged() {
         syncFlash();
         redraw();
@@ -1143,10 +1165,17 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
         int rep = event.getRepeatCount();
+        if (rep == 0) noteKey(keyCode, sc, false);
         if (rep == 0 && sc != 0 && !SonyKeys.isUsed(sc) && loggedKeys.size() < 32 && loggedKeys.add(sc)) {
             logger.info("key: extra scanCode=" + sc + " keyCode=" + keyCode);
         }
         if (rep == 0 && displayWatch != null) displayWatch.poll();
+        // the lever let go: before anything else can swallow it, the lens must never be left running
+        if (sc == SonyKeys.SC_ZOOM_OFF) {
+            zoomOffSeen = true;
+            stopZoom("lever let go");
+            return true;
+        }
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
         }
@@ -1198,6 +1227,21 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
+        noteKey(keyCode, sc, true);
+        if (sc == SonyKeys.SC_ZOOM_OFF) {
+            zoomOffSeen = true;
+            stopZoom("lever let go");
+            return true;
+        }
+        if (SonyKeys.isZoom(sc)) {
+            // A body that says 645 when the lever is let go is left to say so: its T and W may come as quick
+            // press-and-release pairs while the lever is held. Without a 645 the release of T or W has to do.
+            if (!zoomOffSeen) {
+                ui.removeCallbacks(zoomReleaseTask);
+                ui.postDelayed(zoomReleaseTask, ZOOM_RELEASE_MS);
+            }
+            return true;
+        }
         if (SonyKeys.isShutterHalf(sc)) {
             if (camera != null) {
                 camera.cancelAutoFocus();
@@ -1211,17 +1255,67 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return true;
         }
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
-            handleBackOrTrash();
+            handleBackOrTrash(keyCode, sc);
             return true;
         }
         return true;
+    }
+
+    /**
+     * #25: remembers the last key for the onPause line, and logs the first shutter presses after each resume.
+     * Buffer only, never a card write here: the shutter must not wait for the log.
+     */
+    private void noteKey(int keyCode, int sc, boolean up) {
+        lastKeyScan = sc;
+        lastKeyCode = keyCode;
+        lastKeyUp = up;
+        lastKeyAt = SystemClock.uptimeMillis();
+        if (up) return;
+        if (SonyKeys.isShutterHalf(sc)) {
+            if (halfPressLines < SHUTTER_KEY_LINES) {
+                halfPressLines++;
+                logger.info("key: shutter half-press " + halfPressLines + " screen=" + uiModel.screen);
+            }
+        } else if (SonyKeys.isShutterFull(keyCode, sc)) {
+            if (fullPressLines < SHUTTER_KEY_LINES) {
+                fullPressLines++;
+                logger.info("key: shutter full press " + fullPressLines + " screen=" + uiModel.screen);
+            }
+        }
+    }
+
+    private String lastKey() {
+        if (lastKeyAt == 0L) return "none";
+        return "scanCode=" + lastKeyScan + " keyCode=" + lastKeyCode + (lastKeyUp ? " released " : " pressed ")
+                + (SystemClock.uptimeMillis() - lastKeyAt) + " ms before";
+    }
+
+    /** Closes the app at a key, and says which one and where (#25). onPause writes the log to the card. */
+    private void exitByKey(int keyCode, int sc) {
+        logger.info("exit: key scanCode=" + sc + " keyCode=" + keyCode + " screen=" + uiModel.screen);
+        finish();
+    }
+
+    /** Longer than the gap between two codes of a held lever. */
+    private static final long ZOOM_RELEASE_MS = 300L;
+    /** This body sends 645 when the zoom lever is let go (an HX90V does, #23). */
+    private boolean zoomOffSeen;
+    private final Runnable zoomReleaseTask = new Runnable() {
+        public void run() {
+            if (!zoomOffSeen) stopZoom("lever key released");
+        }
+    };
+
+    private void stopZoom(String why) {
+        ui.removeCallbacks(zoomReleaseTask);
+        if (camera != null) camera.stopZoom(why);
     }
 
     private boolean hasRoll() {
         return storeState != null && storeState.activeRoll != null;
     }
 
-    private void handleBackOrTrash() {
+    private void handleBackOrTrash(int keyCode, int sc) {
         if (uiModel.screen == MFilmOverlayView.SCREEN_BOOT) {
             endBoot();
             return;
@@ -1249,11 +1343,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 dark.back();
                 break;
             case MFilmOverlayView.SCREEN_SHOOTING:
-                finish();
+                exitByKey(keyCode, sc);
                 break;
             case MFilmOverlayView.SCREEN_HOME:
                 if (hasRoll()) goShooting();
-                else finish();
+                else exitByKey(keyCode, sc);
                 break;
             case MFilmOverlayView.SCREEN_SHELF:
                 goHome();
@@ -1266,7 +1360,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                 goHome();
                 break;
             default:
-                finish();
+                exitByKey(keyCode, sc);
                 break;
         }
     }
@@ -1276,7 +1370,9 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     /** Every change of screen goes through here, so a darkroom screen that is left gives its pictures back. */
     void setScreen(int screen) {
         int from = uiModel.screen;
+        if (from != screen) stopZoom("left the viewfinder");
         if (from != screen && dark != null) dark.leaving(from);
+        if (from == MFilmOverlayView.SCREEN_SHOOTING && from != screen && camera != null) camera.endFocus();
         if (from == MFilmOverlayView.SCREEN_SHOOTING && from != screen && camera != null) {
             camera.stopMagnify("left the viewfinder");
         }
@@ -1420,7 +1516,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
                     redraw();
                     break;
                 case MFilmOverlayView.HOME_EXIT:
-                    finish();
+                    exitByKey(keyCode, sc);
                     break;
                 default:
                     break;
@@ -1429,7 +1525,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             if (hasRoll()) goRoll(false, false);
         } else if (SonyKeys.isMenu(keyCode, sc)) {
             if (hasRoll()) goShooting();
-            else finish();
+            else exitByKey(keyCode, sc);
         }
     }
 
@@ -1835,6 +1931,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     // ---- SHOOTING
 
     private void handleShootingKey(int keyCode, int sc, int rep) {
+        if (SonyKeys.isZoom(sc)) {
+            ui.removeCallbacks(zoomReleaseTask);
+            if (!saving && !burstSettling && camera != null) camera.startZoom(sc == SonyKeys.SC_ZOOM_TELE);
+            return;
+        }
         boolean dialPrev = SonyKeys.isDialPrev(sc);
         boolean dialNext = SonyKeys.isDialNext(sc);
         if (dialPrev || dialNext) {
@@ -2219,6 +2320,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     private void handleShutterHalfDown() {
+        stopZoom("shutter button");
         if (camera != null) camera.stopMagnify("half-press");
         if (!bringToShooting()) return;
         uiModel.afMoving = false;

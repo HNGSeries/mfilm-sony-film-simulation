@@ -26,6 +26,40 @@ public class CameraEx {
     }
 
     /** Reached by reflection only; here so the PC tests can answer as the camera does. */
+    public interface AutoFocusDoneListener {
+        int STATUS_CLEAR = 0;
+        int STATUS_LOCK = 1;
+        int STATUS_LOCK_WARN = 2;
+        int STATUS_WORKING = 3;
+        int STATUS_CONTINUOUS = 4;
+
+        void onDone(int status, int[] areas, CameraEx camera);
+    }
+
+    /** Reached by reflection only; these are here so the PC tests can answer as the camera does. */
+    public static final int ZOOM_DIRECTION_TELE = 0;
+    public static final int ZOOM_DIRECTION_WIDE = 1;
+
+    public interface PowerZoomListener {
+        int STATUS_AVAILABLE = 1;
+        int STATUS_UNAVAILABLE = 2;
+        int STATUS_INAPPLICABLE = 3;
+
+        void onChanged(int status, CameraEx camera);
+    }
+
+    public static class ZoomInfo {
+        public int opticalPosition;
+        public int opticalMagnification;
+        public int digitalMagnification;
+        public boolean stopped;
+    }
+
+    public interface ZoomChangeListener {
+        void onChanged(ZoomInfo info, CameraEx camera);
+    }
+
+    /** Reached by reflection only; here so the PC tests can answer as the camera does. */
     public interface PreviewMagnificationListener {
         void onChanged(boolean on, int factor, int level, android.util.Pair position, CameraEx camera);
         void onInfoUpdated(boolean on, android.util.Pair position, CameraEx camera);

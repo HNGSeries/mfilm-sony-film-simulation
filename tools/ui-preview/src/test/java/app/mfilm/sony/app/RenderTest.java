@@ -480,12 +480,28 @@ public class RenderTest {
             m.afX = -500;
             m.afY = 125;
         });
+        // ---- in focus (#24): the green dot in every style, and beside the longest banner
+        for (int i = 0; i < hud.length; i++) {
+            final int style = i;
+            still("hud-infocus-" + hud[i], MFilmOverlayView.SCREEN_SHOOTING, m -> {
+                Settings.set(m.storeState, Settings.HUD, style);
+                m.inFocus = true;
+                m.afShown = style == 0;
+                m.afX = 375;
+                m.afY = -250;
+            });
+        }
         // ---- magnified live view (#25): the mark, and no grid or AF point over it
         still("hud-magnified", MFilmOverlayView.SCREEN_SHOOTING, m -> {
             Settings.set(m.storeState, Settings.FOCUS, 2);
             m.afShown = true;
             m.magnified = true;
             m.dMag = "5.9\u00d7";
+        });
+        still("hud-infocus-banner", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            m.inFocus = true;
+            m.bannerText = "SHOT INTERRUPTED - COULD NOT SAVE FRAME: DSC05541.ARW AND MORE, SO THAT IT IS SHRUNK";
+            m.bannerKind = MFilmOverlayView.BANNER_WARN;
         });
         still("hud-drive", MFilmOverlayView.SCREEN_SHOOTING, m -> m.driveNotSingle = true);
         still("settings-afpoint", MFilmOverlayView.SCREEN_SETTINGS, m -> {
