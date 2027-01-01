@@ -30,7 +30,8 @@ final class CameraBody {
      * -Tested in tools/build_app.ps1, TESTED in .github/workflows/publish.yml and CAMERAS in the installer.
      */
     static final String[] TESTED = {
-        "ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6500", "ILCE-7M2", "NEX-5R",
+        "ILCE-5000", "ILCE-5100", "ILCE-6000", "ILCE-6300", "ILCE-6500", "ILCE-7M2", "NEX-5R",
+        "DSC-RX100M4", "DSC-HX90V",
     };
     /** Bodies without RAW: frames are kept from their JPEGs and the darkroom develops those. */
     static final String[] JPEG_ONLY = {

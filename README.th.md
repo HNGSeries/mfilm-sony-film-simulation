@@ -14,9 +14,9 @@
 [![ลองในเบราว์เซอร์](https://img.shields.io/badge/%E0%B8%A5%E0%B8%AD%E0%B8%87%E0%B9%83%E0%B8%99%E0%B9%80%E0%B8%9A%E0%B8%A3%E0%B8%B2%E0%B8%A7%E0%B9%8C%E0%B9%80%E0%B8%8B%E0%B8%AD%E0%B8%A3%E0%B9%8C-mfilm.app-3b352f?style=for-the-badge)](https://mfilm.app/try.html?cam=sony)
 [![Buy the developer a coffee](https://img.shields.io/badge/Buy%20the%20developer%20a%20coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02)
 
-[![Version 0.1.4 Full](https://img.shields.io/badge/version-0.1.4%20Full-3b352f)](../../releases)
+[![Version 0.1.5 Full](https://img.shields.io/badge/version-0.1.5%20Full-3b352f)](../../releases)
 [![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3b352f)](LICENSE)
-[![Cameras](https://img.shields.io/badge/cameras-6%20ready%20%C2%B7%2018%20beta-3b352f)](#กล้องที่รองรับ)
+[![Cameras](https://img.shields.io/badge/cameras-9%20ready%20%C2%B7%2015%20beta-3b352f)](#กล้องที่รองรับ)
 [![Films](https://img.shields.io/badge/films-79-3b352f)](#ฟิล์ม-79-แบบ)
 
 [![Instagram](https://img.shields.io/badge/Instagram-%40mfilm.official-3b352f?logo=instagram&logoColor=white)](https://www.instagram.com/mfilm.official/)
@@ -90,6 +90,9 @@ M-Film เป็นแอปที่รันบนตัวกล้องเ�
 - **ขนาดรูป 2 แบบ** เมื่อล้างในกล้อง: Small (1/4 ของ RAW ต่อด้าน) หรือ Medium (1/2 ใช้เวลาล้างนานขึ้นเท่าตัว): a5000 ได้ 1364 × 908 / 2728 × 1816, a6000 ได้ 1500 × 1000 / 3000 × 2000
 - **ตราวันที่** เกรนฟิล์ม และเสียงตอนกรอฟิล์ม
 - **ย้ายจุดโฟกัสได้** *Settings › AF point › Movable* กด ENTER ที่หน้าถ่าย แล้วใช้ปุ่มลูกศรหรือวงล้อย้ายจุด จอสัมผัสแตะได้เลย
+- **บอกว่าโฟกัสเข้าแล้ว** กดชัตเตอร์ค้างครึ่งหนึ่ง จุดเขียวจะขึ้นที่มุมขวาบนเมื่อกล้องโฟกัสได้
+- **เลนส์แมนนวล** ตอนเป็น manual focus กด ENTER เพื่อขยายภาพ ใช้ลูกศรเลื่อนดู กด TRASH หรือกดชัตเตอร์ครึ่งหนึ่งเพื่อเลิกขยาย ส่วนหน้า Home ใช้ปุ่ม MENU
+- **คันซูม** สั่งเลนส์ซูมไฟฟ้าได้ (HX, WX, RX100, RX10) ซูมด้วยเลนส์เท่านั้น
 - **กดหนึ่งครั้งได้หนึ่งเฟรม** แอปตั้งกล้องเป็นถ่ายทีละภาพตอนเปิดแอป และคืนโหมดเดิมให้ตอนออก
 
 ---
@@ -109,16 +112,18 @@ M-Film เป็นแอปที่รันบนตัวกล้องเ�
 | Sony a6500 | ILCE-6500 | ✅ พร้อมใช้ | `mfilm-a6500-<เวอร์ชัน>.apk` |
 | Sony a7 II | ILCE-7M2 | ✅ พร้อมใช้ | `mfilm-a7-ii-<เวอร์ชัน>.apk` |
 | Sony NEX-5R | NEX-5R | ✅ พร้อมใช้ | `mfilm-nex-5r-<เวอร์ชัน>.apk` |
-| Sony a6300 | ILCE-6300 | 🧪 Beta: ใช้ได้แล้วบน a6300 หนึ่งเครื่อง ตอนใช้ 0.1.0 ตัวนับค้างที่ 0/36 จนกว่าจะตั้งชื่อไฟล์ให้ขึ้นต้นด้วย DSC ส่วน 0.1.4 นับชื่ออื่นด้วย | `mfilm-a6300-<เวอร์ชัน>_BETA.apk` |
+| Sony a6300 | ILCE-6300 | ✅ พร้อมใช้ | `mfilm-a6300-<เวอร์ชัน>.apk` |
+| Sony RX100 IV | DSC-RX100M4 | ✅ พร้อมใช้ | `mfilm-rx100-iv-<เวอร์ชัน>.apk` |
+| Sony HX90V | DSC-HX90V | ✅ พร้อมใช้ | `mfilm-hx90v-<เวอร์ชัน>.apk` (JPEG อย่างเดียว) |
 | Sony a7, a7R, a7S | ILCE-7, 7R, 7S | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
 | Sony a7R II, a7S II | ILCE-7RM2, 7SM2 | 🧪 Beta | `mfilm-a7-<เวอร์ชัน>_BETA.apk` |
-| Sony RX100 III, IV, V | DSC-RX100M3, M4, M5 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` (ไม่ใช่ RX100 VA) |
+| Sony RX100 III, V | DSC-RX100M3, M5 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` (ไม่ใช่ RX100 VA) |
 | Sony RX10 II, III | DSC-RX10M2, M3 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` |
 | Sony RX1R II | DSC-RX1RM2 | 🧪 Beta | `mfilm-rx-<เวอร์ชัน>_BETA.apk` |
 | Sony NEX-5T, NEX-6 | NEX-5T, 6 | 🧪 Beta | `mfilm-nex-<เวอร์ชัน>_BETA.apk` |
 | Sony HX60, HX90, HX400, WX500 | DSC-HX60, HX90, HX400, WX500 | 🧪 Beta | `mfilm-hx-wx-<เวอร์ชัน>_BETA.apk` (JPEG อย่างเดียว) |
 
-a5000 คือกล้องที่ใช้พัฒนา M-Film ส่วน a5100, a6000, a6500, a7 II และ NEX-5R มีเจ้าของกล้องถ่ายจริงแล้ว รุ่น Beta ทุกรุ่นมีสีและปุ่มของรุ่นนั้นแล้ว
+a5000 คือกล้องที่ใช้พัฒนา M-Film ส่วน a5100, a6000, a6300, a6500, a7 II, RX100 IV, NEX-5R และ HX90V มีเจ้าของกล้องถ่ายจริงแล้ว รุ่น Beta ทุกรุ่นมีสีและปุ่มของรุ่นนั้นแล้ว
 ทุกไฟล์คือแอปเดียวกัน แค่ตั้งชื่อตามรุ่นกล้องให้หยิบง่าย ไฟล์เดียวใช้ได้ทุกเฟิร์มแวร์
 รุ่น HX และ WX ไม่มี RAW ห้องมืดจะล้างจาก JPEG แทน
 
@@ -162,7 +167,7 @@ QX1 ลงได้ (กด **Install anyway**) แต่ไม่มีจอ�
 [pmca-console](https://github.com/ma1co/Sony-PMCA-RE):
 
 ```
-pmca-console install -f mfilm-a5000-0.1.4.apk
+pmca-console install -f mfilm-a5000-0.1.5.apk
 ```
 
 ### ก่อนถ่าย

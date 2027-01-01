@@ -38,7 +38,7 @@ new app versions.
 `.github/workflows/installer.yml` builds Windows, Mac Apple Silicon and Mac Intel, runs
 `--selftest` (APK parses, local server starts, USB drivers load, Tk loads; no camera), takes a screenshot of
 the window, and uploads the files to the draft release "M-Film Sony test build" (made by the workflow if it is missing).
-The APK comes from `installer/apk/mfilm-*.apk` if one is committed there (0.1.4, versionCode 133, is; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
+The APK comes from `installer/apk/mfilm-*.apk` if one is committed there (0.1.5, versionCode 134, is; `apk/` is git-ignored, so add a new one with `git add -f`) (it is also copied to the release),
 else from the release: run it from Actions with an APK name, or empty for the newest `mfilm-<camera>-<version>.apk` there.
 
 For a public release (`v0.1.3` and later): commit the new APK to `installer/apk/`, let this workflow build, then
