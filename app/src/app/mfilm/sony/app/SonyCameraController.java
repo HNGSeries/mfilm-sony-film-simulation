@@ -295,6 +295,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
                 }
             }
         });
+        wireZoom();
         setReflectionListener(camEx, "setApertureChangeListener", new CallbackDispatch() {
             public void onCall(Object[] args) {
                 Object info = firstNonCameraArg(args);
@@ -968,6 +969,8 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         clearReflectionListener(camEx, "setSettingChangedListener");
         clearReflectionListener(camEx, "setAutoFocusDoneListener");
         clearReflectionListener(camEx, "setPreviewStartListener");
+        clearReflectionListener(camEx, "setPowerZoomListener");
+        clearReflectionListener(camEx, "setZoomChangeListener");
         clearReflectionListener(camEx, "setShutterSpeedChangeListener");
         clearReflectionListener(camEx, "setApertureChangeListener");
         if (reviewControl != null) {
@@ -1238,9 +1241,162 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         }
     }
 
+    // ------------------------------------------------------------------ zoom lever (#23)
+
+    private static final int ZOOM_NONE = 0;
+    private static final int ZOOM_TELE = 1;
+    private static final int ZOOM_WIDE = 2;
+    private static final int ZOOM_UNKNOWN = -99;
+    private static final int ZOOM_LOG_MAX = 30;
+    /** The way the lens is being driven now, so that a lever sending its code again and again starts it once. */
+    private int zooming = ZOOM_NONE;
+    /** PowerZoomListener's answer and the number it uses for "available"; ZOOM_UNKNOWN until it speaks. */
+    private int powerZoom = ZOOM_UNKNOWN;
+    private int powerZoomAvailable = ZOOM_UNKNOWN;
+    /** The camera's own zoom-drive-type while M-Film holds it at optical; null when nothing to put back. */
+    private String zoomDriveRestore;
+    private boolean zoomDriveAsked;
+    private int zoomLogs;
+
+    private void zoomLog(String s) {
+        if (zoomLogs >= ZOOM_LOG_MAX) return;
+        zoomLogs++;
+        log.info("zoom: " + s + (zoomLogs == ZOOM_LOG_MAX ? " (no more zoom lines this session)" : ""));
+    }
+
+    private void wireZoom() {
+        zooming = ZOOM_NONE;
+        powerZoom = ZOOM_UNKNOWN;
+        zoomDriveAsked = false;
+        zoomDriveRestore = null;
+        try {
+            powerZoomAvailable = Class.forName("com.sony.scalar.hardware.CameraEx$PowerZoomListener")
+                    .getField("STATUS_AVAILABLE").getInt(null);
+        } catch (Throwable t) {
+            powerZoomAvailable = ZOOM_UNKNOWN;
+        }
+        setReflectionListener(camEx, "setPowerZoomListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                Object v = firstNonCameraArg(args);
+                if (!(v instanceof Number)) return;
+                final int st = ((Number) v).intValue();
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (camEx == null) return;
+                        powerZoom = st;
+                        zoomLog("power zoom status " + st + (st == powerZoomAvailable ? " (available)" : " (not available)"));
+                        if (!powerZoomUsable()) stopZoom("power zoom gone");
+                    }
+                });
+            }
+        });
+        setReflectionListener(camEx, "setZoomChangeListener", new CallbackDispatch() {
+            public void onCall(Object[] args) {
+                final Object info = firstNonCameraArg(args);
+                if (info == null) return;
+                final int optical = intField(info, "opticalPosition");
+                final int opticalMag = intField(info, "opticalMagnification");
+                final int digitalMag = intField(info, "digitalMagnification");
+                final boolean stopped = Boolean.TRUE.equals(fieldOf(info, "stopped"));
+                ui.post(new Runnable() {
+                    public void run() {
+                        onZoomMoved(optical, opticalMag, digitalMag, stopped);
+                    }
+                });
+            }
+        });
+    }
+
+    private boolean powerZoomUsable() {
+        return powerZoom == ZOOM_UNKNOWN || powerZoomAvailable == ZOOM_UNKNOWN || powerZoom == powerZoomAvailable;
+    }
+
+    private void onZoomMoved(int optical, int opticalMag, int digitalMag, boolean stopped) {
+        if (camEx == null) return;
+        if (stopped) zoomLog("lens at position " + optical + " x" + opticalMag + "/100, digital x" + digitalMag + "/100");
+        // 100 = no digital zoom. It would crop the picture, so the lens stops at its long end instead.
+        if (zooming == ZOOM_TELE && digitalMag > 100) {
+            stopZoom("digital zoom began, x" + digitalMag + "/100");
+            invokeNoArg(camEx, "resetDigitalZoom");
+        }
+    }
+
+    /**
+     * Drives the lens towards T or W until {@link #stopZoom}. CameraEx.startZoom(direction, speed) and
+     * max-zoom-speed are in the A5000's API (probe 0.2.1); an HX90V's log showed the lever's keys reach M-Film
+     * (#23). The call has not run on any camera yet, so each start and stop is logged.
+     */
+    void startZoom(boolean tele) {
+        int way = tele ? ZOOM_TELE : ZOOM_WIDE;
+        if (demoMode || camEx == null || cam == null || !previewing || zooming == way) return;
+        stopZoom("the other way");
+        if (halfActive) return;     // focus and exposure are held for a shot
+        if (!powerZoomUsable()) return;
+        int max = 0;
+        String drive = null;
+        try {
+            Camera.Parameters p = cam.getParameters();
+            max = parseIntOr(p.get("max-zoom-speed"), 0);
+            drive = p.get("zoom-drive-type");
+        } catch (Throwable t) {
+            log.info("zoom: params unreadable: " + t);
+        }
+        if (max <= 0 && powerZoom == ZOOM_UNKNOWN) {
+            zoomLog("no power zoom here (max-zoom-speed=" + max + ")");
+            return;
+        }
+        opticalZoomOnly(drive);
+        int speed = Math.max(1, (max + 1) / 2);     // half speed: slow enough to frame with
+        try {
+            int dir = camEx.getClass().getField(tele ? "ZOOM_DIRECTION_TELE" : "ZOOM_DIRECTION_WIDE").getInt(null);
+            camEx.getClass().getMethod("startZoom", int.class, int.class).invoke(camEx, dir, speed);
+            zooming = way;
+            zoomLog("start " + (tele ? "T" : "W") + " speed " + speed + " of " + max);
+        } catch (Throwable t) {
+            zoomLog("startZoom failed: " + t);
+        }
+    }
+
+    /** Stops the lens if M-Film is driving it. Safe to call at any time. */
+    void stopZoom(String why) {
+        if (zooming == ZOOM_NONE) return;
+        zooming = ZOOM_NONE;
+        if (camEx == null) return;
+        boolean ok = invokeNoArg(camEx, "stopZoom");
+        zoomLog("stop (" + why + ")" + (ok ? "" : " FAILED"));
+    }
+
+    /** Once per open, at the first use of the lever: zoom-drive-type=optical, the camera's own at release. */
+    private void opticalZoomOnly(String drive) {
+        if (zoomDriveAsked) return;
+        zoomDriveAsked = true;
+        if (drive == null || "optical".equals(drive)) return;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return;
+        p.set("zoom-drive-type", "optical");
+        if (!commit(p, "zoom-drive-type=optical (camera had " + drive + ")")) return;
+        zoomDriveRestore = drive;
+        try {
+            zoomLog("zoom-drive-type now " + cam.getParameters().get("zoom-drive-type"));
+        } catch (Throwable t) {
+            zoomLog("zoom-drive-type unreadable: " + t);
+        }
+    }
+
+    private void restoreZoomDrive(String reason) {
+        String back = zoomDriveRestore;
+        zoomDriveRestore = null;
+        if (back == null || cam == null) return;
+        Camera.Parameters p = emptyParams();
+        if (p == null) return;
+        p.set("zoom-drive-type", back);
+        if (commit(p, null)) log.info("zoom-drive-type restored (" + reason + "): " + back);
+    }
+
     boolean takePicture() {
         if (demoMode) return true;
         if (cam == null) return false;
+        stopZoom("shot");
         endFocus();
         try {
             cam.takePicture(null, null, null);
@@ -1272,6 +1428,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
         }
         if (camEx == null) return;
         long t0 = System.currentTimeMillis();
+        stopZoom(reason);
         endFocus();
         try {
             clearCallbacks();
@@ -1284,6 +1441,7 @@ final class SonyCameraController implements SurfaceHolder.Callback {
             }
             restoreExposure(reason);
             restoreDrive(reason);
+            restoreZoomDrive(reason);
             // before readColorState, so the close check compares the camera's own format with itself
             restoreStorage(reason);
             restoreSelfTimer(reason);
