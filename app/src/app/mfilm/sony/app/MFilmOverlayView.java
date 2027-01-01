@@ -2849,7 +2849,6 @@ final class MFilmOverlayView extends View {
         if (focus != 0) hudP.focusScreen(c, focus, hud == Settings.HUD_RANGEFINDER);
         if (m.afShown) drawAfPoint(c);
         if (hud != Settings.HUD_OFF) drawFlashMark(c);
-        if (m.inFocus) drawFocusDot(c);
         switch (hud) {
             case Settings.HUD_MINIMAL:
                 drawMinimal(c, batt);
@@ -2867,6 +2866,7 @@ final class MFilmOverlayView extends View {
                 drawClassic(c, r, batt);
                 break;
         }
+        if (m.inFocus) drawFocusDot(c);     // last: a banner must not hide it
     }
 
     /**
@@ -2877,7 +2877,7 @@ final class MFilmOverlayView extends View {
         float cx = m.lvL + (m.afX + 1000) * (m.lvR - m.lvL) / 2000f;
         float cy = m.lvT + (m.afY + 1000) * (m.lvB - m.lvT) / 2000f;
         float hw = 30f, hh = 22f, leg = 10f;
-        int col = m.afMoving ? C_AMBER : m.inFocus ? C_GREEN : 0xCCF2EFE8;
+        int col = m.afMoving ? C_AMBER : 0xCCF2EFE8;
         float l = cx - hw, t = cy - hh, r = cx + hw, b = cy + hh;
         line(c, l, t, l + leg, t, col, 2f);
         line(c, l, t, l, t + leg, col, 2f);
@@ -2906,15 +2906,14 @@ final class MFilmOverlayView extends View {
     }
 
     /**
-     * In focus (#24, #25): a green dot low in the middle of the picture, where a film SLR has its focus lamp, in
-     * every viewfinder style. It is clear of the banners (top), the readouts (bottom) and the flash mark.
+     * In focus (#24, #25): a green dot at the top right, in every viewfinder style. On a 16:9 screen that is beside
+     * a 3:2 picture, not on it. Banner text ends at x = 807, so the dot is clear of the longest one.
      */
     void drawFocusDot(Canvas c) {
-        float y = 386f + snap(ex);
         fill.setColor(a(0xB3000000));
-        c.drawCircle(427f, y, 13f, fill);
+        c.drawCircle(820f, 35f, 13f, fill);
         fill.setColor(a(C_GREEN));
-        c.drawCircle(427f, y, 9f, fill);
+        c.drawCircle(820f, 35f, 9f, fill);
     }
 
     static final int FLASH_BLINK_MS = 500;

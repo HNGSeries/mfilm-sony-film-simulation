@@ -480,7 +480,7 @@ public class RenderTest {
             m.afX = -500;
             m.afY = 125;
         });
-        // ---- in focus (#24): the green dot in every style, green AF point marks
+        // ---- in focus (#24): the green dot in every style, and beside the longest banner
         for (int i = 0; i < hud.length; i++) {
             final int style = i;
             still("hud-infocus-" + hud[i], MFilmOverlayView.SCREEN_SHOOTING, m -> {
@@ -491,6 +491,11 @@ public class RenderTest {
                 m.afY = -250;
             });
         }
+        still("hud-infocus-banner", MFilmOverlayView.SCREEN_SHOOTING, m -> {
+            m.inFocus = true;
+            m.bannerText = "SHOT INTERRUPTED - COULD NOT SAVE FRAME: DSC05541.ARW AND MORE, SO THAT IT IS SHRUNK";
+            m.bannerKind = MFilmOverlayView.BANNER_WARN;
+        });
         still("hud-drive", MFilmOverlayView.SCREEN_SHOOTING, m -> m.driveNotSingle = true);
         still("settings-afpoint", MFilmOverlayView.SCREEN_SETTINGS, m -> {
             Settings.set(m.storeState, Settings.AF_POINT, Settings.AF_MOVABLE);
