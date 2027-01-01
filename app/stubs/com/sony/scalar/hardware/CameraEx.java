@@ -24,4 +24,27 @@ public class CameraEx {
     public interface ErrorCallback {
         void onError(int error, CameraEx camera);
     }
+
+    /** Reached by reflection only; these are here so the PC tests can answer as the camera does. */
+    public static final int ZOOM_DIRECTION_TELE = 0;
+    public static final int ZOOM_DIRECTION_WIDE = 1;
+
+    public interface PowerZoomListener {
+        int STATUS_AVAILABLE = 1;
+        int STATUS_UNAVAILABLE = 2;
+        int STATUS_INAPPLICABLE = 3;
+
+        void onChanged(int status, CameraEx camera);
+    }
+
+    public static class ZoomInfo {
+        public int opticalPosition;
+        public int opticalMagnification;
+        public int digitalMagnification;
+        public boolean stopped;
+    }
+
+    public interface ZoomChangeListener {
+        void onChanged(ZoomInfo info, CameraEx camera);
+    }
 }

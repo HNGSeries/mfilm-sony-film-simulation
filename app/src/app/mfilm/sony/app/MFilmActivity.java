@@ -553,6 +553,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
         // Flush a pending debounced exposure save before the camera settings are restored.
         ui.removeCallbacks(saveExposureTask);
         saveStateQuiet("onPause exposure");
+        stopZoom("onPause");
         setAutoPowerOff(true);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (camera != null) {
@@ -1140,6 +1141,12 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             logger.info("key: extra scanCode=" + sc + " keyCode=" + keyCode);
         }
         if (rep == 0 && displayWatch != null) displayWatch.poll();
+        // the lever let go: before anything else can swallow it, the lens must never be left running
+        if (sc == SonyKeys.SC_ZOOM_OFF) {
+            zoomOffSeen = true;
+            stopZoom("lever let go");
+            return true;
+        }
         if (SonyKeys.isBackOrTrash(keyCode, sc)) {
             return true; // handled on keyUp to match Sony/probe behavior
         }
@@ -1191,6 +1198,20 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         int sc = event.getScanCode();
+        if (sc == SonyKeys.SC_ZOOM_OFF) {
+            zoomOffSeen = true;
+            stopZoom("lever let go");
+            return true;
+        }
+        if (SonyKeys.isZoom(sc)) {
+            // A body that says 645 when the lever is let go is left to say so: its T and W may come as quick
+            // press-and-release pairs while the lever is held. Without a 645 the release of T or W has to do.
+            if (!zoomOffSeen) {
+                ui.removeCallbacks(zoomReleaseTask);
+                ui.postDelayed(zoomReleaseTask, ZOOM_RELEASE_MS);
+            }
+            return true;
+        }
         if (SonyKeys.isShutterHalf(sc)) {
             if (camera != null) {
                 camera.cancelAutoFocus();
@@ -1208,6 +1229,21 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
             return true;
         }
         return true;
+    }
+
+    /** Longer than the gap between two codes of a held lever. */
+    private static final long ZOOM_RELEASE_MS = 300L;
+    /** This body sends 645 when the zoom lever is let go (an HX90V does, #23). */
+    private boolean zoomOffSeen;
+    private final Runnable zoomReleaseTask = new Runnable() {
+        public void run() {
+            if (!zoomOffSeen) stopZoom("lever key released");
+        }
+    };
+
+    private void stopZoom(String why) {
+        ui.removeCallbacks(zoomReleaseTask);
+        if (camera != null) camera.stopZoom(why);
     }
 
     private boolean hasRoll() {
@@ -1265,6 +1301,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     /** Every change of screen goes through here, so a darkroom screen that is left gives its pictures back. */
     void setScreen(int screen) {
         int from = uiModel.screen;
+        if (from != screen) stopZoom("left the viewfinder");
         if (from != screen && dark != null) dark.leaving(from);
         if (from == MFilmOverlayView.SCREEN_SUPPORT && from != screen) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -1821,6 +1858,11 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     // ---- SHOOTING
 
     private void handleShootingKey(int keyCode, int sc, int rep) {
+        if (SonyKeys.isZoom(sc)) {
+            ui.removeCallbacks(zoomReleaseTask);
+            if (!saving && !burstSettling && camera != null) camera.startZoom(sc == SonyKeys.SC_ZOOM_TELE);
+            return;
+        }
         boolean dialPrev = SonyKeys.isDialPrev(sc);
         boolean dialNext = SonyKeys.isDialNext(sc);
         if (dialPrev || dialNext) {
@@ -2191,6 +2233,7 @@ public class MFilmActivity extends Activity implements SonyCameraController.List
     }
 
     private void handleShutterHalfDown() {
+        stopZoom("shutter button");
         if (!bringToShooting()) return;
         uiModel.afMoving = false;
         if (saving || reconciling || burstSettling || storeState.activeRoll.isFull()) return;

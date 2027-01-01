@@ -44,6 +44,10 @@ final class SonyKeys {
     static final int SC_C1 = 622;
     static final int SC_C2 = 623;
     static final int SC_C3 = 659;
+    // the zoom lever (ScalarInput ISV_KEY_ZOOM_TELE / _WIDE / _OFF); an HX90V sends all three (#23)
+    static final int SC_ZOOM_TELE = 610;
+    static final int SC_ZOOM_WIDE = 611;
+    static final int SC_ZOOM_OFF = 645;
 
     private SonyKeys() {}
 
@@ -116,6 +120,11 @@ final class SonyKeys {
 
     static boolean isPlayback(int keyCode, int sc) {
         return sc == SC_PLAYBACK || keyCode == KeyEvent.KEYCODE_P;
+    }
+
+    /** The zoom lever pushed to T or W. */
+    static boolean isZoom(int sc) {
+        return sc == SC_ZOOM_TELE || sc == SC_ZOOM_WIDE;
     }
 
     static boolean isMovie(int sc) {
